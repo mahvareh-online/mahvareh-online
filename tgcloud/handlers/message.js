@@ -13,6 +13,7 @@ import {
   lookupUser,
   parseUserId,
   forwardToOwner,
+  forwardPhotoToOwner,
 } from '../lib/support.js';
 import {
   isAdmin, fa, adminPanelMessage, getStats, formatStats,
@@ -74,19 +75,26 @@ export default async function (message) {
   // --- Admin commands (owner only) ---
   if (isAdmin(from)) {
     // Owner answering a support message: reply to the owner's copy of
-    // it in this chat and the text goes back to that user, with the
-    // prefix in the USER's language. Checked before the broadcast
-    // draft capture, so the reply is never swallowed as a draft.
+    // it in this chat and the text (or photo, with its caption) goes
+    // back to that user, with the prefix in the USER's language.
+    // Checked before the broadcast draft capture, so the reply is
+    // never swallowed as a draft.
     const replied = message.reply_to_message;
     if (replied) {
-      const targetId = (await lookupUser(replied.message_id)) || parseUserId(replied.text);
+      const targetId = (await lookupUser(replied.message_id)) || parseUserId(replied.text || replied.caption || '');
       if (targetId) {
-        if (!text) {
-          await api.sendMessage({ chat_id: chatId, text: 'پاسخ به کاربر باید متن باشه.' });
+        const targetLang = (await getUserLanguage(targetId)) || 'fa';
+        const prefix = t('supportReplyPrefix', targetLang);
+        const photo = message.photo?.length ? message.photo[message.photo.length - 1] : null;
+        if (photo) {
+          const caption = (message.caption || '').slice(0, 900);
+          await api.sendPhoto({ chat_id: targetId, photo: photo.file_id, caption: (prefix + caption).slice(0, 1024) });
+        } else if (text) {
+          await api.sendMessage({ chat_id: targetId, text: prefix + text });
+        } else {
+          await api.sendMessage({ chat_id: chatId, text: 'پاسخ به کاربر باید متن یا عکس باشه.' });
           return;
         }
-        const targetLang = (await getUserLanguage(targetId)) || 'fa';
-        await api.sendMessage({ chat_id: targetId, text: t('supportReplyPrefix', targetLang) + text });
         await api.sendMessage({ chat_id: chatId, text: '✅ پاسخ به کاربر ارسال شد.' });
         return;
       }
@@ -210,11 +218,15 @@ export default async function (message) {
       return;
     }
     if (await isAwaiting(from.id)) {
-      if (!text) {
+      const photo = message.photo?.length ? message.photo[message.photo.length - 1] : null;
+      if (photo) {
+        await forwardPhotoToOwner(from, photo.file_id, message.caption || '');
+      } else if (text) {
+        await forwardToOwner(from, text);
+      } else {
         await api.sendMessage({ chat_id: chatId, text: t('supportTextOnly', lang) });
         return;
       }
-      await forwardToOwner(from, text);
       await clearAwaiting(from.id);
       await api.sendMessage({
         chat_id: chatId,

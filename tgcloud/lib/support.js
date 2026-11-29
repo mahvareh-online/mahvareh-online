@@ -13,11 +13,12 @@ import { t, LANGS } from './i18n.js';
 //      on /start and after a language is picked, in their language)
 //      -> they are marked "awaiting" and get a prompt with a cancel
 //      button.
-//   2. Their next text message is sent to the owner as one composed
-//      message (name, handle, numeric id, text) and the owner's copy
-//      is mapped back to them in support_map.
+//   2. Their next text message — or photo — is sent to the owner as one
+//      composed message (name, handle, numeric id, text; a photo arrives
+//      with the composed text as its caption) and the owner's copy is
+//      mapped back to them in support_map.
 //   3. The owner replies to that message in the bot chat; the reply
-//      text is delivered to the user. The numeric id is also in the
+//      text (or photo, with its caption) is delivered to the user. The numeric id is also in the
 //      message text, so the reply still works if the map row is gone.
 //
 // All button labels depend on the user's language, so matching an
@@ -103,6 +104,20 @@ export async function forwardToOwner(from, text) {
   const sent = await api.sendMessage({
     chat_id: OWNER_ID,
     text: formatSupportMessage(from, text),
+  });
+  const ownerMsgId = sent?.message_id ?? sent?.result?.message_id;
+  if (ownerMsgId) await mapOwnerMessage(ownerMsgId, from.id);
+  return sent;
+}
+
+// Same, for a photo: the owner gets the photo with the composed text as
+// its caption. Telegram photo captions cap at 1024 chars, so the user's
+// caption is sliced to 900 first (header + footer take the rest).
+export async function forwardPhotoToOwner(from, photoFileId, caption) {
+  const sent = await api.sendPhoto({
+    chat_id: OWNER_ID,
+    photo: photoFileId,
+    caption: formatSupportMessage(from, (caption || '').slice(0, 900)).slice(0, 1024),
   });
   const ownerMsgId = sent?.message_id ?? sent?.result?.message_id;
   if (ownerMsgId) await mapOwnerMessage(ownerMsgId, from.id);
