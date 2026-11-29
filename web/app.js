@@ -40,6 +40,8 @@ const I18N = {
     favLabel: 'علاقه‌مندی',
     tryOther: 'منبع دیگه رو امتحان کن',
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
+    fsEnter: 'تمام صفحه',
+    fsExit: 'خروج از تمام صفحه',
   },
   en: {
     brandTitle: 'Watch Satellite TV',
@@ -69,6 +71,8 @@ const I18N = {
     favLabel: 'Favorite',
     tryOther: 'Try another source',
     altNone: 'No other source found for this channel.',
+    fsEnter: 'Fullscreen',
+    fsExit: 'Exit fullscreen',
   },
   zh: {
     brandTitle: '卫星直播',
@@ -98,6 +102,8 @@ const I18N = {
     favLabel: '收藏',
     tryOther: '试试其他来源',
     altNone: '没有找到该频道的其他来源。',
+    fsEnter: '全屏',
+    fsExit: '退出全屏',
   },
   ar: {
     brandTitle: 'البث الفضائي المباشر',
@@ -127,6 +133,8 @@ const I18N = {
     favLabel: 'مفضلة',
     tryOther: 'جرّب مصدرًا آخر',
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
+    fsEnter: 'ملء الشاشة',
+    fsExit: 'الخروج من ملء الشاشة',
   },
   ru: {
     brandTitle: 'Спутниковое ТВ',
@@ -156,6 +164,8 @@ const I18N = {
     favLabel: 'В избранное',
     tryOther: 'Другой источник',
     altNone: 'Других источников для этого канала нет.',
+    fsEnter: 'На весь экран',
+    fsExit: 'Выйти из полноэкранного режима',
   },
 };
 
@@ -204,6 +214,68 @@ const npGroupEl = document.getElementById('npGroup');
 const favBtn = document.getElementById('favBtn');
 const reportBtn = document.getElementById('reportBtn');
 const idleOverlay = document.getElementById('idleOverlay');
+const videoWrap = document.querySelector('.video-wrap');
+const fsBtn = document.getElementById('fsBtn');
+
+// Fullscreen: the native fullscreen button is dead inside Telegram's
+// Android WebView (the WebView never implements the fullscreen API, so
+// Chromium greys the button out). This custom button tries real
+// fullscreen first (desktop Chrome, iOS webkitEnterFullscreen) and
+// falls back to a CSS "pseudo-fullscreen" that fills the viewport,
+// plus WebApp.requestFullscreen() to hide Telegram's own chrome, and
+// the Telegram Back button to exit (Android system back fires it).
+let pseudoFs = false;
+
+function syncFsBtn() {
+  const active = pseudoFs || !!document.fullscreenElement;
+  fsBtn.textContent = active ? '✕' : '⛶';
+  fsBtn.setAttribute('aria-label', active ? S('fsExit') : S('fsEnter'));
+}
+
+async function enterRealFullscreen() {
+  try {
+    if (video.requestFullscreen) {
+      const p = video.requestFullscreen();
+      if (p && p.catch) await p;
+      return !!document.fullscreenElement;
+    }
+  } catch (e) { /* no fullscreen support in this WebView */ }
+  try {
+    if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return true; }
+  } catch (e) { /* iOS only */ }
+  return false;
+}
+
+function enterPseudoFullscreen() {
+  pseudoFs = true;
+  videoWrap.classList.add('fs-fallback');
+  try { if (tg && tg.requestFullscreen) tg.requestFullscreen(); } catch (e) { /* optional */ }
+  try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) { /* optional */ }
+  syncFsBtn();
+}
+
+function exitPseudoFullscreen() {
+  pseudoFs = false;
+  videoWrap.classList.remove('fs-fallback');
+  try { if (tg && tg.exitFullscreen) tg.exitFullscreen(); } catch (e) { /* optional */ }
+  try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) { /* optional */ }
+  syncFsBtn();
+}
+
+async function toggleFullscreen() {
+  if (pseudoFs) { exitPseudoFullscreen(); return; }
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch (e) { /* already out */ }
+    return;
+  }
+  if (!(await enterRealFullscreen())) enterPseudoFullscreen();
+  syncFsBtn();
+}
+
+fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
+document.addEventListener('fullscreenchange', syncFsBtn);
+try { if (tg && tg.onEvent) tg.onEvent('backButtonClicked', () => { if (pseudoFs) exitPseudoFullscreen(); }); } catch (e) { /* optional */ }
+syncFsBtn();
 const langSelect = document.getElementById('langSelect');
 const failActionsEl = document.getElementById('failActions');
 const altBtn = document.getElementById('altBtn');
@@ -390,6 +462,7 @@ function play(c, keepTried) {
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   idleOverlay.hidden = true;
+  fsBtn.hidden = false;
   setStatus(S('playing'));
   renderList();
   resetPlayer();
@@ -408,7 +481,9 @@ function play(c, keepTried) {
   // previous stream must not blank the current one.
   const fail = (msg) => {
     if (seq !== playSeq) return;
+    if (pseudoFs) exitPseudoFullscreen();
     idleOverlay.hidden = false;
+    fsBtn.hidden = true;
     setStatus(msg, true);
     if (!playedReported) sendFeedback('failed');
     // On failure only: show the «منبع دیگه» button — another source

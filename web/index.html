@@ -29,11 +29,12 @@
 
     <section class="player" id="playerBox">
       <div class="video-wrap">
-        <video id="video" controls playsinline preload="none"></video>
+        <video id="video" controls controlslist="nofullscreen" playsinline preload="none"></video>
         <div class="idle-overlay" id="idleOverlay">
           <span class="big-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span>
           <span class="idle-text" id="idleText">برای تماشا، یه شبکه رو انتخاب کن</span>
         </div>
+        <button type="button" class="fs-btn" id="fsBtn" aria-label="تمام صفحه" hidden>⛶</button>
       </div>
       <div class="now-playing" id="nowPlaying" hidden>
         <span class="np-name" id="npName"></span>
