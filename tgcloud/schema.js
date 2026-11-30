@@ -88,7 +88,21 @@ export const playbackFeedback = table('playback_feedback', {
 }, (t) => ({
   userChannelDayIdx: index('idx_feedback_user_channel_day').on(t.userId, t.channelId, t.day),
   channelIdx: index('idx_feedback_channel').on(t.channelId),
+  // Range scans on created_at (7-day stats) must not full-scan the
+  // table — the rows_read limit kills them. Covers GROUP BY outcome too.
+  createdAtOutcomeIdx: index('idx_feedback_created_outcome').on(t.createdAt, t.outcome),
 }));
+
+// Daily rollup of playback feedback (one row per day). The raw table
+// grows ~30k rows/day, so aggregating it per stats view hits the
+// rows_read limit no matter the index — the 7-day stats read this
+// tiny table instead (<= 7 rows). Maintained by the playbackFeedback
+// endpoint; backfilled once from the raw rows.
+export const feedbackDaily = table('feedback_daily', {
+  day: integer('day').primaryKey(),
+  played: integer('played').notNull().default(0),
+  failed: integer('failed').notNull().default(0),
+});
 
 // Tiny key/value store for the admin's multi-step flows (e.g. the
 // broadcast draft). Serverless handlers have no memory between calls,

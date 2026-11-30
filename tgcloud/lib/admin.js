@@ -56,7 +56,7 @@ export async function getStats() {
   const now = Math.floor(Date.now() / 1000);
   const todayStart = tehranDayStartUnix();
   const weekStart = now - 7 * 86400;
-  const [usersTotal, usersToday, users7d, activeToday, favTotal, repTotal, rep7d, chTotal, topReported, fb7d] =
+  const [usersTotal, usersToday, users7d, activeToday, favTotal, repTotal, rep7d, chTotal, topReported] =
     await Promise.all([
       db.get(sql`SELECT count(*) AS c FROM users`),
       db.get(sql`SELECT count(*) AS c FROM users WHERE created_at >= ${todayStart}`),
@@ -67,10 +67,20 @@ export async function getStats() {
       db.get(sql`SELECT count(*) AS c FROM reports WHERE created_at >= ${weekStart}`),
       db.get(sql`SELECT count(*) AS c FROM channels`),
       db.all(sql`SELECT channel_id, count(*) AS n FROM reports GROUP BY channel_id ORDER BY n DESC LIMIT 5`),
-      // Playback feedback, last 7 days: how many votes said played /
-      // failed (silent, from the app itself — nobody is asked).
-      db.all(sql`SELECT outcome, count(*) AS n FROM playback_feedback WHERE created_at >= ${weekStart} GROUP BY outcome`),
     ]);
+  // Playback feedback, last 7 days: how many votes said played /
+  // failed (silent, from the app itself — nobody is asked). Read from
+  // the daily rollup, NOT the raw table: the raw table grows ~30k
+  // rows/day and any aggregate over it hits the rows_read limit even
+  // with a covering index (proven 2026-11-30). Kept in try/catch so
+  // one slow query never kills the whole panel.
+  let fb = null;
+  try {
+    const weekDay = Math.floor(weekStart / 86400);
+    const rows = await db.all(sql`SELECT played, failed FROM feedback_daily WHERE day >= ${weekDay}`);
+    fb = { played: 0, failed: 0 };
+    for (const r of rows || []) { fb.played += r.played || 0; fb.failed += r.failed || 0; }
+  } catch (e) { console.error('stats feedback failed', e); }
   // Resolve the most-reported channel ids to names.
   const ids = (topReported || []).map((r) => r.channel_id);
   let names = {};
@@ -78,8 +88,6 @@ export async function getStats() {
     const rows = await db.select().from(channels).where(inArray(channels.id, ids)).all();
     names = Object.fromEntries(rows.map((r) => [r.id, r.name]));
   }
-  const fb = { played: 0, failed: 0 };
-  for (const r of fb7d || []) if (fb[r.outcome] !== undefined) fb[r.outcome] = r.n;
   return {
     usersTotal: usersTotal?.c ?? 0,
     usersToday: usersToday?.c ?? 0,
@@ -90,8 +98,8 @@ export async function getStats() {
     rep7d: rep7d?.c ?? 0,
     chTotal: chTotal?.c ?? 0,
     topReported: (topReported || []).map((r) => ({ name: names[r.channel_id] || ('#' + r.channel_id), n: r.n })),
-    fbPlayed7d: fb.played,
-    fbFailed7d: fb.failed,
+    fbPlayed7d: fb?.played ?? null,
+    fbFailed7d: fb?.failed ?? null,
   };
 }
 
@@ -100,6 +108,9 @@ export function formatStats(s) {
     ? '🚩 پرگزارش‌ترین شبکه‌ها:\n' +
       s.topReported.map((x, i) => `${fa(i + 1)}. ${x.name} — ${fa(x.n)} گزارش`).join('\n')
     : '🚩 پرگزارش‌ترین شبکه‌ها:\n— هنوز گزارشی نیست';
+  const fbLine = s.fbPlayed7d === null
+    ? '▶️ بازخورد پخش (این هفته): —\n\n'
+    : `▶️ بازخورد پخش (این هفته): ${fa(s.fbPlayed7d)} پخش شد | ${fa(s.fbFailed7d)} خراب\n\n`;
   return (
     '📊 آمار ماهواره زنده\n\n' +
     `👥 کاربرا: ${fa(s.usersTotal)} کل | ${fa(s.usersToday)} امروز | ${fa(s.users7d)} این هفته\n` +
@@ -107,7 +118,7 @@ export function formatStats(s) {
     `📺 شبکه‌های فعال: ${fa(s.chTotal)}\n` +
     `⭐ علاقه‌مندی‌ها: ${fa(s.favTotal)}\n` +
     `🚩 گزارش خرابی: ${fa(s.repTotal)} کل | ${fa(s.rep7d)} این هفته\n` +
-    `▶️ بازخورد پخش (این هفته): ${fa(s.fbPlayed7d)} پخش شد | ${fa(s.fbFailed7d)} خراب\n\n` +
+    fbLine +
     top
   );
 }

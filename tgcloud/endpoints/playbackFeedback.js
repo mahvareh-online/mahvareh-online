@@ -1,6 +1,6 @@
 import { db, EndpointError } from 'sdk';
-import { eq, and } from 'sdk/db';
-import { playbackFeedback } from '../schema.js';
+import { sql, eq, and } from 'sdk/db';
+import { playbackFeedback, feedbackDaily } from '../schema.js';
 import { ensureUser } from '../lib/users.js';
 
 // Silent playback feedback from the Mini App — the app itself knows
@@ -49,11 +49,35 @@ export default async function (input, ctx) {
       .set({ outcome, createdAt: now })
       .where(eq(playbackFeedback.id, existing.id))
       .run();
+    // Vote flipped outcome the same day: move one count between buckets.
+    if (existing.outcome !== outcome) {
+      await bumpRollup(day, existing.outcome, -1);
+      await bumpRollup(day, outcome, 1);
+    }
   } else {
     await db
       .insert(playbackFeedback)
       .values({ userId: user.id, channelId, outcome, day, createdAt: now })
       .run();
+    await bumpRollup(day, outcome, 1);
   }
   return { ok: true };
+}
+
+// Keep the daily rollup (feedback_daily) in sync: the 7-day stats read
+// it instead of aggregating the raw table (~30k rows/day — any scan
+// over it hits the rows_read limit). Upsert with the delta baked into
+// the insert values so the first vote of a day is counted too.
+async function bumpRollup(day, outcome, delta) {
+  const isPlayed = outcome === 'played';
+  await db
+    .insert(feedbackDaily)
+    .values({ day, played: isPlayed ? delta : 0, failed: isPlayed ? 0 : delta })
+    .onConflictDoUpdate({
+      target: feedbackDaily.day,
+      set: isPlayed
+        ? { played: sql`max(${feedbackDaily.played} + ${delta}, 0)` }
+        : { failed: sql`max(${feedbackDaily.failed} + ${delta}, 0)` },
+    })
+    .run();
 }
