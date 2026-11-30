@@ -13,9 +13,21 @@ import { PLAYABLE_FAS, PERSIANA_DEAD } from './probe.js';
 //   gone, not geo-blocked. Filtered here at insert time AND at read
 //   time (getFeedChannels / searchAll), so a stale row in a manual
 //   feed can never surface either.
+// Dead duplicates with a working alternate already in the app —
+// excluded at insert time (so the next refresh deletes the row) AND
+// at read time (getFeedChannels / searchAll), so they can never
+// surface. Added 2026-11-30 (broken-channels review):
+// - ncdn.telewebion.ir/ifilm — IFilm, 3 played / 271 failed; the
+//   «آی‌فیلم» row on live.presstv.co.uk already works (105/3).
+// - bitmovin-mbc-persia (edgenextcdn) — MBC Persia (1080p), 0/226,
+//   already hidden; «MBC Persia» on hls.mbcpersia.live works.
+const DEAD_URLS = new Set([
+  'https://ncdn.telewebion.ir/ifilm/live/playlist.m3u8',
+  'https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-persia/818ee8e4b592dc497608f066d825bfb4/index.m3u8',
+]);
 function isUnplayableUrl(url) {
   const u = String(url || '').toLowerCase().split(/[?#]/)[0];
-  return u.endsWith('.mpd') || u.includes('onetv.app');
+  return u.endsWith('.mpd') || u.includes('onetv.app') || DEAD_URLS.has(u);
 }
 
 // Hosts whose streams send no Access-Control-Allow-Origin header:
@@ -392,6 +404,14 @@ const EXTRA_FAS = [
   // already plays everywhere. Iran-side untested — the Telewebion
   // row stays as the fallback.
   { name: 'شبکه 3 (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/MWUxYmE4YjJhZTc4OWZiOTVkMzczODdkN2NjY2I4YjNiZTFjYjRiODM3NjhiMzcxOGI5YzdjMWNlODA3YjMzYg/default', group: '🇮🇷 ایران', url: 'https://cp11.adabmedia.com/hls2/tv3test.m3u8' },
+  // IRIB Varzesh alternate source (added 2026-11-30, broken-channels
+  // review): the Telewebion row (ncdn.telewebion.ir/varzesh) fails
+  // for 99.1% of users (played 1 / failed 114). LiveFarsi relay on
+  // adabmedia, probed 2026-11-30: HTTP 200 + CORS *, live HLS
+  // (media sequence advancing, segment 200). Same pattern as
+  // «شبکه 3 (جایگزین)». Iran-side untested — the Telewebion row
+  // stays as the fallback.
+  { name: 'ورزش (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/592f762d-695f-42bc-912f-ecc98546d6b5/default', group: '🇮🇷 ایران', url: 'https://cp11.adabmedia.com/hls2/varzeshtest.m3u8' },
   { name: 'خانه هنرمندان', logo: 'https://fatv.live/logo/khh.jpg', group: 'سرگرمی', url: 'https://ib.abntv.live/hls/khh.m3u8' },
   { name: 'پامیر', logo: 'https://fatv.live/logo/43a9a9f84ad94a72bfd54dff93d93c20-PamirTV.jpg', group: 'عمومی', url: 'https://ib.abntv.live/hls/pamirtv.m3u8' },
   // Deep sweep (2026-11-26): streamzhd + livefarsi + Quincunx
@@ -620,6 +640,8 @@ export async function getFeedChannels(feed, { force = false, includeHttp = false
     ...(String(platform || '').toLowerCase() === 'android' ? noCorsConditions() : []),
     sql`${channels.url} NOT LIKE '%.mpd%'`,
     sql`${channels.url} NOT LIKE '%onetv.app%'`,
+    sql`${channels.url} NOT LIKE '%ncdn.telewebion.ir/ifilm/%'`,
+    sql`${channels.url} NOT LIKE '%bitmovin-mbc-persia%'`,
   );
   const total = await db.$count(channels, whereClause);
   const rows = await db

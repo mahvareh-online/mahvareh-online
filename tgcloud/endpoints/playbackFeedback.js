@@ -70,6 +70,12 @@ export default async function (input, ctx) {
 // votes are >= 5 failed and 0 played, it is dead — hide it from the
 // feed lists and search (favorites are not filtered). A 'played' vote
 // on a hidden channel un-hides it, so a fixed stream comes back.
+// Since 2026-11-30 the rule also hides near-dead channels: >= 20
+// failed votes with a played rate under 5% (e.g. شبکه 3 at 1/273,
+// Persiana Sports 1 at 8/257) — the strict zero-played rule could
+// never hide those, and one stray 'played' vote kept them visible
+// forever. Flaky-but-alive channels (e.g. MBC Persia 199 played /
+// 23 failed, ~90% played) are far above the 5% line and stay visible.
 // The per-channel count uses idx_feedback_channel, so it stays small
 // no matter how big the table gets.
 async function maybeAutoHide(channelId, outcome, day) {
@@ -92,7 +98,11 @@ async function maybeAutoHide(channelId, outcome, day) {
       if (r.outcome === 'played') played = r.n;
       else if (r.outcome === 'failed') failed = r.n;
     }
-    if (failed >= 5 && played === 0) {
+    const total = played + failed;
+    if (
+      (failed >= 5 && played === 0) ||
+      (failed >= 20 && total > 0 && played / total < 0.05)
+    ) {
       await db
         .update(channels)
         .set({ hidden: 1 })

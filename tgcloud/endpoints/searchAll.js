@@ -30,7 +30,7 @@ export default async function (input, ctx) {
     .select()
     .from(channels)
     .where(and(
-      sql`${channels.tier} = 'https' AND ${channels.name} LIKE ${pattern} ESCAPE '\\' AND ${channels.url} NOT LIKE '%.mpd%' AND ${channels.url} NOT LIKE '%onetv.app%' AND ${channels.hidden} = 0`,
+      sql`${channels.tier} = 'https' AND ${channels.name} LIKE ${pattern} ESCAPE '\\' AND ${channels.url} NOT LIKE '%.mpd%' AND ${channels.url} NOT LIKE '%onetv.app%' AND ${channels.url} NOT LIKE '%ncdn.telewebion.ir/ifilm/%' AND ${channels.url} NOT LIKE '%bitmovin-mbc-persia%' AND ${channels.hidden} = 0`,
       ...(platform === 'android' ? noCorsConditions() : []),
     ))
     .orderBy(asc(channels.name))
