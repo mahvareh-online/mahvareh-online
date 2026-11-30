@@ -1,16 +1,20 @@
 import { db, EndpointError } from 'sdk';
-import { asc, sql } from 'sdk/db';
+import { asc, sql, and } from 'sdk/db';
 import { channels } from '../schema.js';
 import { ensureUser, getUserLanguage } from '../lib/users.js';
 import { feedLabel, effectiveLang } from '../lib/i18n.js';
+import { noCorsConditions } from '../lib/catalog.js';
 
 // Search ALL feeds by channel name — the "Search All" mode.
-// Input: { q: string }. Returns up to 200 https streams whose name
-// matches (min 2 chars), deduped by URL: the same stream listed in
-// several countries comes back once. Each row carries the feed it
-// was found in (labelled in the user's language) as its group, so
-// the user can tell the country/source apart and try the variants
-// when one source doesn't play.
+// Input: { q: string, platform?: string }. Returns up to 200 https
+// streams whose name matches (min 2 chars), deduped by URL: the same
+// stream listed in several countries comes back once. Each row carries
+// the feed it was found in (labelled in the user's language) as its
+// group, so the user can tell the country/source apart and try the
+// variants when one source doesn't play. Auto-hidden channels
+// (hidden = 1) are never returned; on Android the no-CORS hosts
+// (NO_CORS_HOSTS) are excluded too — any other platform, or a missing
+// platform, sees everything (fail open).
 export default async function (input, ctx) {
   const user = ctx.initData?.user;
   if (!user?.id) {
@@ -21,10 +25,14 @@ export default async function (input, ctx) {
   if (q.length < 2) return { ok: true, channels: [], total: 0 };
   const lang = effectiveLang(await getUserLanguage(user.id), user.language_code);
   const pattern = '%' + q.replace(/[\\%_]/g, (m) => '\\' + m) + '%';
+  const platform = typeof input?.platform === 'string' ? input.platform.toLowerCase() : '';
   const rows = await db
     .select()
     .from(channels)
-    .where(sql`${channels.tier} = 'https' AND ${channels.name} LIKE ${pattern} ESCAPE '\\' AND ${channels.url} NOT LIKE '%.mpd%' AND ${channels.url} NOT LIKE '%onetv.app%'`)
+    .where(and(
+      sql`${channels.tier} = 'https' AND ${channels.name} LIKE ${pattern} ESCAPE '\\' AND ${channels.url} NOT LIKE '%.mpd%' AND ${channels.url} NOT LIKE '%onetv.app%' AND ${channels.hidden} = 0`,
+      ...(platform === 'android' ? noCorsConditions() : []),
+    ))
     .orderBy(asc(channels.name))
     .limit(500)
     .all();

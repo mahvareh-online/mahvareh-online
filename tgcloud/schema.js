@@ -37,10 +37,18 @@ export const channels = table('channels', {
   // blocked, hidden by default until a proxy exists.
   tier: text('tier').notNull().default('https'),
   reports: integer('reports').notNull().default(0),
+  // Auto-hide (2026-11-30): 1 = the channel failed consistently
+  // (>= 5 failed votes, 0 played, last 7 days — see the
+  // playbackFeedback endpoint) and is excluded from the feed lists
+  // and search. A 'played' vote un-hides it. Favorites are NOT
+  // filtered, so an explicit favorite stays visible. refreshFeed
+  // never touches this flag (upserts only the content columns).
+  hidden: integer('hidden').notNull().default(0),
   checkedAt: integer('checked_at').default(sql`(unixepoch())`),
 }, (t) => ({
   feedUrlIdx: index('idx_channels_feed_url').on(t.feed, t.url),
   feedIdx: index('idx_channels_feed').on(t.feed),
+  hiddenIdx: index('idx_channels_hidden').on(t.hidden),
 }));
 
 // When a feed was last refreshed from iptv-org (key = feed name).

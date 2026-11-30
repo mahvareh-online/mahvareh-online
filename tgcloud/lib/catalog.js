@@ -18,6 +18,23 @@ function isUnplayableUrl(url) {
   return u.endsWith('.mpd') || u.includes('onetv.app');
 }
 
+// Hosts whose streams send no Access-Control-Allow-Origin header:
+// hls.js (Android/desktop) fetches playlists and segments with XHR,
+// so the browser refuses them — while iOS native HLS needs no CORS
+// at all and plays them fine. Add a host here when a probe proves it
+// is no-CORS; every listing query then hides its rows from Android
+// users only (iOS and other platforms see everything). Matched on
+// '://host/' and '://sub.host/' so a host like 'notabntv.live'
+// never matches 'abntv.live'.
+export const NO_CORS_HOSTS = ['abntv.live'];
+
+export function noCorsConditions() {
+  return NO_CORS_HOSTS.flatMap((h) => [
+    sql`${channels.url} NOT LIKE ${'%://' + h + '/%'}`,
+    sql`${channels.url} NOT LIKE ${'%://%.' + h + '/%'}`,
+  ]);
+}
+
 // Channel catalog — iptv-org playlists, fetched lazily and cached in
 // SQLite. There is no cron in tgcloud, so a feed refreshes on demand:
 // when a feed is opened and its cache is older than REFRESH_AFTER_S
@@ -563,8 +580,11 @@ async function refreshFeed(feed) {
 // in SQL: the US feed is 1,380 rows / ~346 KB in one call, and the
 // client renders page by page instead. `total` is the full playable
 // count for the feed; `stale` tells the client a background refresh
-// is worth firing.
-export async function getFeedChannels(feed, { force = false, includeHttp = false, noRefresh = false, limit = 100, offset = 0 } = {}) {
+// is worth firing. `platform` ('android' / 'ios' / ...) hides the
+// no-CORS hosts (NO_CORS_HOSTS) from Android only — anything else,
+// including a missing platform, shows everything (fail open).
+// Auto-hidden channels (hidden = 1) are always excluded here.
+export async function getFeedChannels(feed, { force = false, includeHttp = false, noRefresh = false, limit = 100, offset = 0, platform = '' } = {}) {
   const def = FEEDS[feed];
   if (!def) return { feed, channels: [], total: 0, updatedAt: null, refreshed: false, stale: false };
   limit = Math.min(Math.max(Number(limit) || 100, 10), 200);
@@ -588,6 +608,8 @@ export async function getFeedChannels(feed, { force = false, includeHttp = false
   const whereClause = and(
     eq(channels.feed, feed),
     includeHttp ? undefined : eq(channels.tier, 'https'),
+    eq(channels.hidden, 0),
+    ...(String(platform || '').toLowerCase() === 'android' ? noCorsConditions() : []),
     sql`${channels.url} NOT LIKE '%.mpd%'`,
     sql`${channels.url} NOT LIKE '%onetv.app%'`,
   );

@@ -10,6 +10,11 @@
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) { tg.ready(); tg.expand(); }
+// Device platform for the listing endpoints ('android', 'ios',
+// 'macos', ...): Android hides the no-CORS hosts (hls.js can't play
+// them) while iOS native HLS can. Empty outside Telegram — the
+// server treats a missing platform as "show everything".
+const PLATFORM = tg && typeof tg.platform === 'string' ? tg.platform.toLowerCase() : '';
 
 const I18N = {
   fa: {
@@ -536,7 +541,7 @@ async function tryAlternate() {
   if (!currentChannel) return;
   setStatus(S('searching'));
   try {
-    const res = await call('searchAll', { q: currentChannel.name });
+    const res = await call('searchAll', { q: currentChannel.name, platform: PLATFORM });
     const alt = (res.channels || []).find((x) => x.url !== currentChannel.url && !triedUrls.has(x.url));
     if (alt) play(alt, true);
     else setStatus(S('altNone'), true);
@@ -587,7 +592,7 @@ async function loadFeed() {
     // when the 12h cache is stale, so the first paint never waits on
     // a playlist fetch. If the cache WAS stale, a background
     // force-refresh warms it for the next open (result ignored).
-    const res = await call('getChannels', { feed: currentFeed, limit: PAGE_SIZE, offset: 0, noRefresh: true });
+    const res = await call('getChannels', { feed: currentFeed, limit: PAGE_SIZE, offset: 0, noRefresh: true, platform: PLATFORM });
     // The server is authoritative about the feed key: if the feed the
     // app had selected no longer exists (e.g. merged away), follow
     // what the server returned so the chips stay in sync.
@@ -601,7 +606,7 @@ async function loadFeed() {
     setStatus(res.refreshed ? S('refreshed') : (channels.length ? '' : S('noChannels')));
     renderList();
     if (res.stale) {
-      call('getChannels', { feed: currentFeed, force: true }).catch(() => {});
+      call('getChannels', { feed: currentFeed, force: true, platform: PLATFORM }).catch(() => {});
     }
   } catch (e) {
     setStatus(e.message === 'NOT_IN_TELEGRAM' ? S('notInTelegram') : S('loadFail'), true);
@@ -615,7 +620,7 @@ async function loadMore() {
   loadingMore = true;
   const feed = currentFeed;
   try {
-    const res = await call('getChannels', { feed, limit: PAGE_SIZE, offset: feedOffset });
+    const res = await call('getChannels', { feed, limit: PAGE_SIZE, offset: feedOffset, platform: PLATFORM });
     if (feed !== currentFeed || query.trim().length >= 2) return;
     const page = res.channels || [];
     channels = channels.concat(page);
@@ -664,7 +669,7 @@ searchEl.addEventListener('input', () => {
   const seq = ++searchSeq;
   searchTimer = setTimeout(async () => {
     try {
-      const res = await call('searchAll', { q });
+      const res = await call('searchAll', { q, platform: PLATFORM });
       if (seq !== searchSeq) return;
       allResults = res.channels || [];
       setStatus(allResults.length ? '' : S('empty'));

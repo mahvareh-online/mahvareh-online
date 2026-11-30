@@ -1,6 +1,6 @@
 import { db, EndpointError } from 'sdk';
 import { sql, eq, and } from 'sdk/db';
-import { playbackFeedback, feedbackDaily } from '../schema.js';
+import { playbackFeedback, feedbackDaily, channels } from '../schema.js';
 import { ensureUser } from '../lib/users.js';
 
 // Silent playback feedback from the Mini App — the app itself knows
@@ -61,7 +61,47 @@ export default async function (input, ctx) {
       .run();
     await bumpRollup(day, outcome, 1);
   }
+  // Auto-hide check (never allowed to break the vote recording).
+  await maybeAutoHide(channelId, outcome, day);
   return { ok: true };
+}
+
+// Auto-hide consistently failing channels: if the channel's last-7-days
+// votes are >= 5 failed and 0 played, it is dead — hide it from the
+// feed lists and search (favorites are not filtered). A 'played' vote
+// on a hidden channel un-hides it, so a fixed stream comes back.
+// The per-channel count uses idx_feedback_channel, so it stays small
+// no matter how big the table gets.
+async function maybeAutoHide(channelId, outcome, day) {
+  try {
+    if (outcome === 'played') {
+      await db
+        .update(channels)
+        .set({ hidden: 0 })
+        .where(and(eq(channels.id, channelId), eq(channels.hidden, 1)))
+        .run();
+      return;
+    }
+    const weekDay = day - 7;
+    const rows = await db.all(
+      sql`SELECT outcome, count(*) AS n FROM playback_feedback WHERE channel_id = ${channelId} AND day >= ${weekDay} GROUP BY outcome`,
+    );
+    let played = 0;
+    let failed = 0;
+    for (const r of rows || []) {
+      if (r.outcome === 'played') played = r.n;
+      else if (r.outcome === 'failed') failed = r.n;
+    }
+    if (failed >= 5 && played === 0) {
+      await db
+        .update(channels)
+        .set({ hidden: 1 })
+        .where(and(eq(channels.id, channelId), eq(channels.hidden, 0)))
+        .run();
+    }
+  } catch (e) {
+    console.error('auto-hide check failed', e);
+  }
 }
 
 // Keep the daily rollup (feedback_daily) in sync: the 7-day stats read

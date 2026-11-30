@@ -81,6 +81,13 @@ export async function getStats() {
     fb = { played: 0, failed: 0 };
     for (const r of rows || []) { fb.played += r.played || 0; fb.failed += r.failed || 0; }
   } catch (e) { console.error('stats feedback failed', e); }
+  // Auto-hidden channels (hidden = 1). Separate try/catch like the
+  // feedback rollup above: one slow query must not kill the panel.
+  let hiddenTotal = null;
+  try {
+    const h = await db.get(sql`SELECT count(*) AS c FROM channels WHERE hidden = 1`);
+    hiddenTotal = h?.c ?? 0;
+  } catch (e) { console.error('stats hidden count failed', e); }
   // Resolve the most-reported channel ids to names.
   const ids = (topReported || []).map((r) => r.channel_id);
   let names = {};
@@ -100,6 +107,7 @@ export async function getStats() {
     topReported: (topReported || []).map((r) => ({ name: names[r.channel_id] || ('#' + r.channel_id), n: r.n })),
     fbPlayed7d: fb?.played ?? null,
     fbFailed7d: fb?.failed ?? null,
+    hiddenTotal,
   };
 }
 
@@ -111,6 +119,9 @@ export function formatStats(s) {
   const fbLine = s.fbPlayed7d === null
     ? '▶️ بازخورد پخش (این هفته): —\n\n'
     : `▶️ بازخورد پخش (این هفته): ${fa(s.fbPlayed7d)} پخش شد | ${fa(s.fbFailed7d)} خراب\n\n`;
+  const hiddenLine = s.hiddenTotal === null
+    ? '🙈 مخفی‌شده خودکار: —\n'
+    : `🙈 مخفی‌شده خودکار: ${fa(s.hiddenTotal)}\n`;
   return (
     '📊 آمار ماهواره زنده\n\n' +
     `👥 کاربرا: ${fa(s.usersTotal)} کل | ${fa(s.usersToday)} امروز | ${fa(s.users7d)} این هفته\n` +
@@ -118,6 +129,7 @@ export function formatStats(s) {
     `📺 شبکه‌های فعال: ${fa(s.chTotal)}\n` +
     `⭐ علاقه‌مندی‌ها: ${fa(s.favTotal)}\n` +
     `🚩 گزارش خرابی: ${fa(s.repTotal)} کل | ${fa(s.rep7d)} این هفته\n` +
+    hiddenLine +
     fbLine +
     top
   );
