@@ -384,6 +384,14 @@ const EXTRA_FAS = [
   // plays everywhere including Android. Iran-side reachability is
   // untested — the abntv row above stays as the fallback.
   { name: 'بی‌بی‌سی فارسی (HD)', logo: 'https://fatv.live/logo/9c5bdcdde5c74a9bb8a694245d9d08b1-bbcper.jpg', group: 'خبر', url: 'https://vs-hls-pushb-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_persian_tv/mobile_wifi_main_hd_abr_v2.m3u8' },
+  // IRIB 3 alternate source (added 2026-11-30, Reza's ask): the
+  // Telewebion row (ncdn.telewebion.ir/tv3) fails for 99.6% of users
+  // (played 1 / failed 258). LiveFarsi relay on adabmedia, probed
+  // 2026-11-30: HTTP 200 + CORS *, live HLS (media sequence
+  // advancing, segments serve). Same CDN family as GEM Sport, which
+  // already plays everywhere. Iran-side untested — the Telewebion
+  // row stays as the fallback.
+  { name: 'شبکه 3 (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/MWUxYmE4YjJhZTc4OWZiOTVkMzczODdkN2NjY2I4YjNiZTFjYjRiODM3NjhiMzcxOGI5YzdjMWNlODA3YjMzYg/default', group: '🇮🇷 ایران', url: 'https://cp11.adabmedia.com/hls2/tv3test.m3u8' },
   { name: 'خانه هنرمندان', logo: 'https://fatv.live/logo/khh.jpg', group: 'سرگرمی', url: 'https://ib.abntv.live/hls/khh.m3u8' },
   { name: 'پامیر', logo: 'https://fatv.live/logo/43a9a9f84ad94a72bfd54dff93d93c20-PamirTV.jpg', group: 'عمومی', url: 'https://ib.abntv.live/hls/pamirtv.m3u8' },
   // Deep sweep (2026-11-26): streamzhd + livefarsi + Quincunx
