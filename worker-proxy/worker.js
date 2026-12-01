@@ -38,6 +38,31 @@
 
 const PAGES = 'https://mahvareh-online.github.io/app';
 
+// --- /fonts/*: webfonts from this Worker's Static Assets ---
+// The two variable webfonts live in ./assets/fonts/ (deployed with
+// this Worker only — never in the GitHub repo). Only the two known
+// files are served; anything else under /fonts/ is 404. CORS * so
+// the GitHub Pages copy of the site can load them too. No Referer
+// check here: the privacy tests forbid reading request headers
+// (see test.mjs "never reads the request headers"), and a Referer
+// check would not stop a determined download anyway.
+const FONT_FILES = new Set(['body-vf.woff2', 'headings-vf.woff2']);
+async function handleFont(request, env) {
+  const url = new URL(request.url);
+  const name = url.pathname.slice('/fonts/'.length);
+  if (!FONT_FILES.has(name)) return new Response('Not found', { status: 404 });
+  if (!env.ASSETS || typeof env.ASSETS.fetch !== 'function') {
+    return new Response('Not found', { status: 404 });
+  }
+  const res = await env.ASSETS.fetch(request);
+  if (!res.ok) return new Response('Not found', { status: 404 });
+  const out = new Headers(res.headers);
+  out.set('Access-Control-Allow-Origin', '*');
+  out.set('Cache-Control', 'public, max-age=31536000');
+  out.set('Content-Type', 'font/woff2');
+  return new Response(res.body, { status: 200, headers: out });
+}
+
 // --- /event: validation (pure, unit-tested in static/tests/test.mjs) ---
 export const EVENT_ALLOWLIST = new Set([
   'app_open', 'feed_open', 'play', 'search',
@@ -273,6 +298,9 @@ export default {
     }
     if (request.method === 'GET' && url.pathname === '/stats') {
       return handleStats(env);
+    }
+    if (request.method === 'GET' && url.pathname.startsWith('/fonts/')) {
+      return handleFont(request, env);
     }
     const page = url.pathname === '/' ? '/index.html' : url.pathname;
     const res = await fetch(PAGES + page, {

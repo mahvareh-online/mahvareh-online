@@ -20,3 +20,12 @@ dataset = "satellite_tv_events"
 # Worker secret (wrangler secret put AE_READ_TOKEN), never in a file.
 [vars]
 ACCOUNT_ID = "f25a0c789fab71c00b1a76ac5aad3b1e"
+
+# Static font assets (NOT in GitHub): two variable webfonts live in
+# ./assets/fonts/ and are deployed with this Worker only. They are
+# served by the /fonts/* route in worker.js (with a Referer check so
+# they only load from the site). The repo never contains them.
+[assets]
+directory = "./assets"
+binding = "ASSETS"
+run_worker_first = true

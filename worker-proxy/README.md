@@ -1,14 +1,15 @@
 # Watch Satellite TV — Worker, STATIC-ONLY (LIVE)
 
-Status: **LIVE since 2026-12-01 ~15:00 Tehran; current URL https://shabakehaye.mahvareh.workers.dev, Version 68f6e609** (static-only redeploy). History: proxy Worker since 2026-11-30 ~13:47 (subdomain `instagram-in-telegram`, name `mahvareh`); 2026-12-01 ~12:42 subdomain changed to `mahvareh` by Reza in the dashboard and Worker renamed to `shabakehaye` (Version 8d07808d); 2026-12-01 ~15:00 cut over to fully static (no backend, no database, no tokens). BotFather Menu Button must point at the current URL.
+Status: **LIVE since 2026-12-01 ~15:00 Tehran; current URL https://shabakehaye.mahvareh.workers.dev, Version e7054ad8** (font-assets deploy 2026-12-01 ~17:38). History: proxy Worker since 2026-11-30 ~13:47 (subdomain `instagram-in-telegram`, name `mahvareh`); 2026-12-01 ~12:42 subdomain changed to `mahvareh` by Reza in the dashboard and Worker renamed to `shabakehaye` (Version 8d07808d); 2026-12-01 ~15:00 cut over to fully static (no backend, no database, no tokens); 2026-12-01 ~16:52 Pages base moved to the repo root `mahvareh-online.github.io` (Worker PAGES updated, Version 87459249); 2026-12-01 ~17:38 font assets added (Version e7054ad8). BotFather Menu Button must point at the current URL.
 
 ## What it does now
 
-Serves the static app from the GitHub Pages copy (`mahvareh-online.github.io/mahvareh-online/app`). Nothing else:
+Serves the static app from the GitHub Pages copy (`mahvareh-online.github.io/app`). Nothing else:
 
 - **No `/api/*`** — POST `/api/getChannels` returns 404. The app fetches its playlists directly in the browser (both playlist hosts send `Access-Control-Allow-Origin: *`) and parses m3u client-side (`data.js`).
 - **No tgcloud, no database, no secrets.** The tgcloud app still runs the bot's chat-side admin/support (`/admin`, `/stats`, support inbox) — a separate path, unaffected by this Worker.
 - **Video never touches the Worker** — phones stream straight from the channel CDNs.
+- **Webfonts (`GET /fonts/*`)** — two variable webfonts served from this Worker's Static Assets (`./assets/fonts/`, deployed with the Worker only — the files are never in the GitHub repo). Only the two known files are served (anything else is 404); CORS `*` so the Pages copy of the site can load them; long cache (1 year). The landing page loads them via `@font-face`.
 - **Anonymous analytics** (see "Analytics" below): `POST /event` records aggregate usage events in Cloudflare Analytics Engine; `GET /stats` renders the public stats page. No IP, no user id, no query text, no free text.
 
 ## Analytics (anonymous, Cloudflare only)
@@ -53,11 +54,17 @@ Serves the static app from the GitHub Pages copy (`mahvareh-online.github.io/mah
 
 ## Files
 
-- `worker.js` — statics + `POST /event` + `GET /stats` (~330 lines,
-  including the exported `validateEventPayload`, `STATS_QUERIES`
-  and `renderStatsHtml` used by the tests in `static/tests/test.mjs`).
+- `worker.js` — statics + `POST /event` + `GET /stats` + `GET /fonts/*`
+  (~360 lines, including the exported `validateEventPayload`,
+  `STATS_QUERIES` and `renderStatsHtml` used by the tests in
+  `static/tests/test.mjs`).
 - `wrangler.toml` — deploy config (name `shabakehaye`, main `worker.js`,
-  `EVENTS` Analytics Engine binding, `ACCOUNT_ID` var).
+  `EVENTS` Analytics Engine binding, `ACCOUNT_ID` var, `ASSETS`
+  Static Assets binding for `./assets/fonts/`).
+- `assets/fonts/` — the two variable webfonts (`body-vf.woff2`,
+  `headings-vf.woff2`). Local only, deployed with the Worker —
+  never committed to GitHub (binary files cannot be pushed via the
+  snapshot API, and the owner does not want them in the repo).
 
 ## Deploy (Reza's Cloudflare account — the one behind rezashakeri.com)
 
@@ -79,6 +86,7 @@ Menu Button → Configure Menu Button → paste the workers.dev URL.
 3. **POST `/api/getChannels`** → 404 (no backend any more — expected).
 4. **POST `/event`** with `{"event":"app_open","session":"test"}` → 204; with a bad event → 400.
 5. **GET `/stats`** → 200 (not-configured page until `AE_READ_TOKEN` is set; real stats once events land).
+6. **GET `/fonts/body-vf.woff2`** → 200 (`font/woff2`, 103,288 B) and **GET `/fonts/headings-vf.woff2`** → 200 (197,928 B); **GET `/fonts/other.woff2`** → 404.
 6. **Phone check (Reza):** open the Worker URL in a plain browser AND from the bot's Open button — channels must load and play; favorites must save (Telegram CloudStorage path is unproven until a real WebView runs it); search must return results. Then confirm a real event shows on `/stats`. If it fails, report what the phone showed — do not revert on a guess.
 
 ## Risks / unknowns (honest list)
