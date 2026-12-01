@@ -26,15 +26,12 @@ rmSync(pagesApp, { recursive: true, force: true });
 mkdirSync(pagesApp, { recursive: true });
 cpSync(join(root, 'web'), pagesApp, { recursive: true });
 
-const logo = join(
-  root,
-  'media-generation-watch-satellite-tv-logo-v3-0-2b204f0d-e168-4ec6-aee5-bf1b6d8bb9ab.webp',
-);
+const logo = join(root, 'logo-current.webp');
 if (existsSync(logo)) {
   copyFileSync(logo, join(dist, 'logo.webp'));
   copyFileSync(logo, join(pagesApp, 'logo.webp'));
-  console.log('logo: v3 -> dist/logo.webp + docs/app/logo.webp');
+  console.log('logo: current -> dist/logo.webp + docs/app/logo.webp');
 } else {
-  console.warn('logo: v3 file not found, logo.webp not written');
+  console.warn('logo: current file not found, logo.webp not written');
 }
 console.log('build: web/ -> dist/ + docs/app/ done');
