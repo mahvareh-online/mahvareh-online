@@ -10,6 +10,12 @@
 // (Mini App, syncs across the user's devices). Language lives in
 // localStorage. Works identically inside Telegram and in a plain
 // browser — open the URL and it just works.
+// The ONE exception to "no backend calls": a fire-and-forget
+// anonymous analytics beacon (sendEvent, below) POSTs to the
+// same-origin /event endpoint. It carries no identity, no query
+// text and no auth — and if /event is missing (e.g. the app opened
+// directly from GitHub Pages, where it 404s) the app works
+// identically, just without analytics. See static/README.md.
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 // Inside Telegram only when initData is present: in a plain browser
@@ -26,6 +32,49 @@ if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* plain browser */ } }
 const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
   ? tg.platform.toLowerCase()
   : (/android/i.test(navigator.userAgent || '') ? 'android' : '');
+
+// --- Anonymous usage analytics (Cloudflare only) ---
+// sendEvent(name, extra) reports one aggregate event to the
+// same-origin /event endpoint, where the Worker records it in
+// Analytics Engine. ANONYMOUS by design: no IP, no Telegram user
+// id, no persistent user id, no search query text, no free text of
+// any kind. The only identity is a random per-tab session id
+// (regenerated every tab session, stored in sessionStorage).
+// Fire-and-forget: fetch({keepalive: true}), no await, no retry,
+// never throws. The payload is exactly {event, session, feed?,
+// channel_id?} — feed/channel_id are truncated to 128 chars, and
+// the Worker rejects anything outside the allowlist below.
+const EVENT_ALLOWLIST = new Set(['app_open', 'feed_open', 'play', 'search', 'favorite_add', 'favorite_remove', 'report']);
+const SESSION_KEY = 'msat_session';
+let sessionId = '';
+try { sessionId = sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) { sessionId = ''; }
+if (!sessionId) {
+  try {
+    sessionId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : ('s' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+  } catch (e) {
+    sessionId = 's' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+  try { sessionStorage.setItem(SESSION_KEY, sessionId); } catch (e) { /* in-memory only */ }
+}
+
+function sendEvent(name, extra) {
+  try {
+    if (!EVENT_ALLOWLIST.has(name)) return;
+    const body = { event: name, session: sessionId };
+    if (extra) {
+      if (typeof extra.feed === 'string') body.feed = extra.feed.slice(0, 128);
+      if (typeof extra.channel_id === 'string') body.channel_id = extra.channel_id.slice(0, 128);
+    }
+    fetch('/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) { /* analytics must never break the app */ }
+}
 
 const I18N = {
   fa: {
@@ -648,6 +697,7 @@ function resetPlayer() {
 function play(c, keepTried) {
   const seq = ++playSeq;
   currentChannel = c;
+  sendEvent('play', { feed: c.feed, channel_id: c.id });
   // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
   // keeps the tried list so it never replays a dead stream.
   if (keepTried) triedUrls.add(c.url);
@@ -794,6 +844,7 @@ async function tryAlternate() {
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
   else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
+  sendEvent(favorites.has(c.id) ? 'favorite_add' : 'favorite_remove', { feed: c.feed, channel_id: c.id });
   if (currentChannel && currentChannel.id === c.id) {
     favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   }
@@ -803,6 +854,7 @@ function toggleFav(c) {
 
 async function loadFeed() {
   setStatus(S('loading'));
+  sendEvent('feed_open', { feed: currentFeed });
   listEl.innerHTML = '';
   countEl.textContent = '';
   feedTotal = 0;
@@ -838,6 +890,7 @@ altBtn.addEventListener('click', () => { tryAlternate(); });
 // the channel name there.
 reportBtn.addEventListener('click', () => {
   if (!currentChannel) return;
+  sendEvent('report');
   const url = 'https://t.me/watch_satellite_tv_bot';
   try {
     if (IN_TELEGRAM && tg && tg.openTelegramLink) tg.openTelegramLink(url);
@@ -870,6 +923,7 @@ searchEl.addEventListener('input', () => {
       });
       if (seq !== searchSeq) return;
       allResults = res;
+      sendEvent('search');
       setStatus(allResults.length ? '' : S('empty'));
       renderList();
     } catch (e) {
@@ -903,6 +957,7 @@ function detectLang() {
 
 (async function init() {
   applyLang(detectLang());
+  sendEvent('app_open');
   await loadHidden();
   await loadFavorites();
   await loadFeed();
