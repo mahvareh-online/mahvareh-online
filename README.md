@@ -1,44 +1,93 @@
 # ماهواره زنده — Watch Satellite TV
 
-**Live satellite TV — no dish required, just the internet.**
+<p align="center">
+  <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/website-live-red" alt="Website"></a>
+  <a href="https://shabakehaye.mahvareh.workers.dev"><img src="https://img.shields.io/badge/web%20app-live-orange" alt="Web App"></a>
+  <a href="https://t.me/watch_satellite_tv_bot"><img src="https://img.shields.io/badge/Telegram-bot-blue?logo=telegram" alt="Telegram Bot"></a>
+  <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/channels-20%2C000%2B-red" alt="Channels"></a>
+  <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/languages-5-brightgreen" alt="Languages"></a>
+  <a href="https://github.com/mahvareh-online/mahvareh-online/stargazers"><img src="https://img.shields.io/github/stars/mahvareh-online/mahvareh-online" alt="GitHub Stars"></a>
+  <a href="https://github.com/mahvareh-online/mahvareh-online/commits/main"><img src="https://img.shields.io/github/last-commit/mahvareh-online/mahvareh-online" alt="Last Commit"></a>
+</p>
 
-🤖 Bot: [@watch_satellite_tv_bot](https://t.me/watch_satellite_tv_bot) · 📺 Mini App: [app9110256990.tgcloud.ai](https://app9110256990.tgcloud.ai/) · 🌐 Website: [mahvareh-online.github.io/mahvareh-online](https://mahvareh-online.github.io/)
+> **پخش زنده‌ی شبکه‌های ماهواره‌ای — بدون دیش، فقط با اینترنت.**
+> بیش از ۲۰٬۰۰۰ شبکه‌ی تلویزیونی زنده از ۱۸۵+ کشور، مستقیم توی مرورگر. رایگان و متن‌باز — بدون نصب، بدون ثبت‌نام.
 
-Free, open-source Telegram bot + Mini App to watch live satellite TV. **20,000+ channels from 185+ countries**, in 5 languages (Persian, English, Chinese, Arabic, Russian), with favorites, broken-channel reports and search across all feeds. Runs on Telegram Serverless (tgcloud) — no server, no cost.
+## 🔗 لینک‌ها
 
----
+|  |  |
+| --- | --- |
+| 🌐 **وب‌اپ** | [shabakehaye.mahvareh.workers.dev](https://shabakehaye.mahvareh.workers.dev) |
+| 🏠 **سایت** | [mahvareh-online.github.io](https://mahvareh-online.github.io/) |
+| 🤖 **ربات تلگرام** | [@watch_satellite_tv_bot](https://t.me/watch_satellite_tv_bot) |
+| 💻 **مخزن کد** | [github.com/mahvareh-online/mahvareh-online](https://github.com/mahvareh-online/mahvareh-online) |
 
-پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش، با اینترنت — به‌صورت مینی‌اپ تلگرام.
+## ✨ امکانات
 
-- **دسته‌ی ایران:** ۲۸۳ شبکه (لیست iptv-org + تلوبیون/پرشیانا + ۴ آی‌فیلم + جم اسپورت + ۱۳ جم و ۸ پرشیانا از FATV + ۵۶ کانال فارسی‌زبان از FATV + ۱۵ کانال از جستجوی عمیق، بدون تکرار، با اسم‌های فارسی) — اولین دسته
-- **دسته‌های کشور:** ۱۸۷ کشور (هر پلی‌لیست کشوری iptv-org که کانال دارد؛ 🇮🇷 ایران جدا به‌عنوان دسته‌ی فارسی اول است) — از 🇺🇸 آمریکا و 🇬🇧 انگلیس تا 🇯🇵 ژاپن و 🇧🇷 برزیل
-- **دسته‌های موضوعی:** خبری، فیلم، ورزشی، موسیقی، سرگرمی
-- **دسته‌ی سایر (🌍 سایر):** ۳٬۶۶۴ شبکه‌ی اضافی که فقط در streams.json هستن و توی هیچ پلی‌لیستی نیستن — همه‌ی لینک‌ها قبل از اضافه‌شدن تست شدن (۳٬۱۶۸ پلی‌لیست سالم تاییدشده + ۴۹۶ لینک نگه‌داشته‌شده با خطاهای غیرقطعی)؛ ۷۶۲ لینک مرده‌ی قطعی (۴۰۴، HTML به‌جای پلی‌لیست، تایم‌اوت بعد از چند دور تست) کنار گذاشته شدن
-- **جمع کل:** ۱۹۴ دسته، ۱۹٬۷۰۷ ردیف، ۱۲٬۵۱۷ لینک https یکتا
-- **جستجوی همه (Search All):** باکس جستجو همیشه در همه‌ی ۱۹۴ دسته با هم می‌گرده (پیش‌فرض)؛ نتایج بدون تکرار لینک، با برچسب کشور/دسته‌ی هر شبکه، تا بشه نسخه‌های مختلف یک کانال رو امتحان کرد — پاک‌کردن جستجو لیست دسته‌ی فعلی رو برمی‌گردونه
-- **علاقه‌مندی‌ها:** ریفرش فید آیدی کانال‌ها رو عوض نمی‌کنه — ستاره‌ها بعد از ریفرش سر جاشون می‌مونن
-- **پخش مستقیم:** hls.js، بدون پروکسی — گوشی مستقیم به CDN وصل می‌شه؛ قبل از هر تعویض شبکه پخش‌کننده کاملاً ریست می‌شه (pause + حذف src + load) تا یه شبکه‌ی خراب، پخش شبکه‌های بعدی رو قفل نکنه
-- **چندزبانه:** فارسی، انگلیسی، چینی، عربی، روسی — انتخاب زبان در `/start` و داخل اپ
-- **علاقه‌مندی و گزارش خرابی** برای هر شبکه
-- **پنل ادمین:** آمار کاربرا (`/admin`) و پیام همگانی (`/broadcast`)
-- **پیام به پشتیبانی:** دکمه‌ی «💬 پیام به پشتیبانی» زیر چت (مثل FontStory) — کاربر پیام می‌نویسه، برای ادمین میاد؛ ادمین با Reply به همون پیام جواب می‌ده و جواب به کاربر می‌رسه — به ۵ زبان
+- 📺 **۲۰٬۰۰۰+ شبکه‌ی زنده** — خبری، فیلم، ورزشی، موسیقی، کودک و بیشتر، از ۱۸۵+ کشور
+- 🇮🇷 **۲۸۳ شبکه‌ی فارسی** — دسته‌ی فارسی جداگانه، اولین دسته‌ی اپ
+- 🔎 **جستجو در همه‌ی شبکه‌ها** — همه‌ی ۱۹۴ دسته با هم، بدون اینکه حدس بزنی مال کدوم کشوره
+- ⭐ **علاقه‌مندی‌ها** — شبکه‌های محبوبت رو ستاره‌دار کن و با یه ضربه پیداشون کن
+- 🌍 **۵ زبان** — فارسی، انگلیسی، چینی، عربی و روسی
+- 🚩 **گزارش شبکه‌ی خراب** — شبکه‌های مرده بررسی و حذف می‌شن
+- 💬 **پیام به پشتیبانی** — از داخل ربات تلگرام، به ۵ زبان
+- 📱 **روی هر دستگاه** — توی مرورگر هر گوشی و کامپیوتر کار می‌کنه؛ چیزی نصب نمی‌شه
 
-## معماری
+## 📊 آمار
 
-- بک‌اند: Telegram Serverless (tgcloud) — بدون سرور، بدون هزینه
-- دیتا: [iptv-org/iptv](https://github.com/iptv-org/iptv) (پلی‌لیست‌ها + streams.json) + [Persiana TV](https://github.com/Samhouston010/persiana-tv-epg)
-- فرانت: `web/` (فارسی، RTL) → با `npm run build` به `dist/` ساخته می‌شه
+|  |  |
+| --- | --- |
+| شبکه‌ی تلویزیونی زنده | **۲۰٬۰۰۰+** |
+| شبکه‌ی فارسی | **۲۸۳** |
+| کشور تحت پوشش | **۱۸۵+** |
+| دسته‌بندی | **۱۹۴** |
+| زبان | **۵** |
 
-## دیپلوی
+## 🏗 چطور کار می‌کنه؟
+
+پروژه دو بخش داره — هر دو بدون سرور و بدون هزینه:
+
+- **وب‌اپ (استاتیک):** فرانت‌اند کاملاً استاتیک که روی GitHub Pages میزبانی می‌شه و از طریق یک Cloudflare Worker سرو می‌شه. بدون دیتابیس، بدون توکن، بدون بک‌اند — پلی‌لیست‌ها مستقیم توی مرورگر خونده و پارس می‌شن و پخش مستقیم از دستگاه کاربر به منبع استریمه. کدش توی `static/` و `docs/app/`ـه.
+- **ربات تلگرام:** با [Telegram Serverless (tgcloud)](https://tgcloud.ai) — پنل ادمین، آمار، پیام همگانی و صندوق پشتیبانی. کدش توی `tgcloud/`ـه.
+
+ویدیو هیچ‌وقت از سرور ما رد نمی‌شه؛ گوشی مستقیم به CDN کانال وصل می‌شه.
+
+## 🚀 اجرای محلی
 
 ```bash
+git clone https://github.com/mahvareh-online/mahvareh-online.git
+cd mahvareh-online
 npm install
-cp owner.example.js tgcloud/lib/owner.js   # آیدی عددی تلگرام خودت رو بذار
 npm run build
+```
+
+### ربات تلگرام (tgcloud)
+
+```bash
+cp owner.example.js tgcloud/lib/owner.js   # آیدی عددی تلگرام خودت رو بذار
 TGCLOUD_TOKEN='<token>' npx tgcloud push
 TGCLOUD_TOKEN='<token>' npx tgcloud migrate --yes
 ```
 
-توکن tgcloud و توکن بات رو هیچ‌وقت کامیت نکن — فقط از طریق متغیر محیطی یا داشبورد tgcloud استفاده کن.
+توکن tgcloud و توکن بات رو هیچ‌وقت کامیت نکن — فقط از طریق متغیر محیطی استفاده کن.
 
-فایل لوگوی v3 (webp) چون باینریه توی این ریپو نیست؛ `npm run build` بدون اون هم کار می‌کنه (فقط `dist/logo.webp` ساخته نمی‌شه). برای دیپلوی کامل، فایل لوگو رو کنار کد بذار.
+### ورکر (Cloudflare)
+
+جزئیات دیپلوی ورکر توی [`worker-proxy/README.md`](worker-proxy/README.md)ـه.
+
+## 📚 منابع داده
+
+- [iptv-org/iptv](https://github.com/iptv-org/iptv) — پلی‌لیست‌های کشوری و موضوعی
+- [Persiana TV](https://github.com/Samhouston010/persiana-tv-epg) — کانال‌های فارسی‌زبان
+
+## 🤝 مشارکت
+
+پروژه متن‌بازه و مشارکت استقبال می‌شه — Issue باز کن یا Pull Request بفرست. قبل از ارسال، `npm run build` رو اجرا کن و مطمئن شو تست‌ها پاس می‌شن.
+
+## ⚖️ نکته
+
+این پروژه فقط استریم‌های زنده‌ی عمومی رو از دایرکتوری‌های عمومی IPTV لیست می‌کنه؛ خودش ویدیو میزبانی نمی‌کنه. پخش مستقیم از دستگاه شما به منبع استریمه.
+
+---
+
+<p align="center">ساخته‌شده با ❤️ برای همه، همه‌جا — رایگان و متن‌باز.</p>
