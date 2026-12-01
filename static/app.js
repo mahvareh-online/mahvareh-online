@@ -430,13 +430,21 @@ async function fetchFeedRows(feedKey) {
   const texts = {};
   // Sources are fetched in parallel; one failing source must not kill
   // the feed (fas has two sources — persiana alone still yields rows).
+  // Each fetch has a 12s timeout: a plain fetch() never times out, and
+  // on a stalled VPN connection it can hang forever, which used to
+  // leave «منبع دیگه» stuck on «در حال جستجو» (the full search awaits
+  // every feed). A timed-out source just contributes nothing.
   await Promise.all(sources.map(async (src) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
-      const res = await fetch(src.url);
+      const res = await fetch(src.url, { signal: ctrl.signal });
       if (!res.ok) throw new Error('playlist fetch failed: ' + res.status);
       texts[src.key] = await res.text();
     } catch (e) {
       console.warn('feed source failed', feedKey, src.key, e);
+    } finally {
+      clearTimeout(timer);
     }
   }));
   if (Object.keys(texts).length === 0) throw new Error('playlist fetch failed');
@@ -853,22 +861,28 @@ async function searchAllClient(q, { onProgress } = {}) {
 // «منبع دیگه»: search by channel name, play the first source whose
 // URL hasn't already failed for this channel. Loaded feeds answer
 // fast; if nothing is found there, the full background search runs.
+// NOTE: feedCache values are {rows, fetchedAt} objects (not row
+// arrays) — the loop must read entry.rows. A missing .rows here
+// used to throw inside visibleRows (objects have no .filter), which
+// left the status stuck on «در حال جستجو» forever (found 2026-12-01,
+// Reza's report). The whole body is also wrapped in try/catch so a
+// future error shows «منبع دیگه‌ای پیدا نشد» instead of hanging.
 async function tryAlternate() {
   if (!currentChannel) return;
   setStatus(S('searching'));
   const name = currentChannel.name;
   const pick = (list) => (list || []).find((x) => x.url !== currentChannel.url && !triedUrls.has(x.url));
   let alt = null;
-  for (const rows of feedCache.values()) {
-    alt = pick(searchRows(visibleRows(rows), name));
-    if (alt) break;
-  }
-  if (!alt) {
-    try {
+  try {
+    for (const entry of feedCache.values()) {
+      alt = pick(searchRows(visibleRows(entry.rows), name));
+      if (alt) break;
+    }
+    if (!alt) {
       const all = await searchAllClient(name);
       alt = pick(all);
-    } catch (e) { /* fall through to altNone */ }
-  }
+    }
+  } catch (e) { /* fall through to altNone */ }
   if (alt) play(alt, true);
   else setStatus(S('altNone'), true);
 }
