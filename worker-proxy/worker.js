@@ -91,26 +91,31 @@ async function handleEvent(request, env) {
 // (event), blob1 (session), blob2 (feed), blob3 (channel_id),
 // blob4 (country), double1 (=1), _sample_interval (sampling weight).
 export const STATS_QUERIES = {
-  dau: "SELECT toDate(timestamp) AS day, count(DISTINCT blob1) AS dau FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL 7 DAY GROUP BY day ORDER BY day",
-  totals: "SELECT index1 AS event, sum(_sample_interval) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL 7 DAY GROUP BY event ORDER BY n DESC",
-  topFeeds: "SELECT blob2 AS feed, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'feed_open' AND timestamp >= now() - INTERVAL 7 DAY AND blob2 != '' GROUP BY feed ORDER BY n DESC LIMIT 10",
-  topChannels: "SELECT blob3 AS channel_id, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'play' AND timestamp >= now() - INTERVAL 7 DAY AND blob3 != '' GROUP BY channel_id ORDER BY n DESC LIMIT 10",
-  topCountries: "SELECT blob4 AS country, sum(_sample_interval) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL 7 DAY AND blob4 != '' GROUP BY country ORDER BY n DESC LIMIT 10",
+  dau: "SELECT toDate(timestamp) AS day, count(DISTINCT blob1) AS dau FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY GROUP BY day ORDER BY day",
+  totals: "SELECT index1 AS event, sum(_sample_interval) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY GROUP BY event ORDER BY n DESC",
+  topFeeds: "SELECT blob2 AS feed, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'feed_open' AND timestamp >= now() - INTERVAL '7' DAY AND blob2 != '' GROUP BY feed ORDER BY n DESC LIMIT 10",
+  topChannels: "SELECT blob3 AS channel_id, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'play' AND timestamp >= now() - INTERVAL '7' DAY AND blob3 != '' GROUP BY channel_id ORDER BY n DESC LIMIT 10",
+  topCountries: "SELECT blob4 AS country, sum(_sample_interval) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY AND blob4 != '' GROUP BY country ORDER BY n DESC LIMIT 10",
 };
 
-async function aeQuery(env, sql) {
+export async function aeQuery(env, sql) {
   const res = await fetch(
     `https://api.cloudflare.com/client/v4/accounts/${env.ACCOUNT_ID}/analytics_engine/sql`,
     {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + env.AE_READ_TOKEN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: sql }),
+      headers: { Authorization: 'Bearer ' + env.AE_READ_TOKEN, 'Content-Type': 'text/plain' },
+      body: sql,
     },
   );
   const json = await res.json();
-  if (!json.success) throw new Error('AE query failed');
-  const first = (json.result && json.result[0]) || {};
-  return first.data || [];
+  if (!res.ok) throw new Error('AE query failed');
+  // The AE SQL API takes the RAW SQL as the body (a JSON {"query": ...}
+  // envelope is rejected with 422) and returns { meta: [{name, type}],
+  // data: [{col: value}, ...] } — no success/result envelope. Convert each
+  // row object to an array in SELECT order so renderStatsHtml keeps
+  // receiving row arrays.
+  const cols = (json.meta || []).map((m) => m.name);
+  return (json.data || []).map((row) => cols.map((c) => row[c]));
 }
 
 export function escapeHtml(s) {
