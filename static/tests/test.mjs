@@ -347,5 +347,31 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
     && !appSrc.includes("brandTitle: 'ماهواره زنده'"));
 }
 
+// --- Install deep-link (?install=android | ?install=ios) ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  check('install: app has the install modal', indexHtml.includes('id="installModal"') && indexHtml.includes('id="installModalTitle"') && indexHtml.includes('id="installModalSteps"') && indexHtml.includes('id="installModalClose"'));
+  check('install: app reads the install param', appSrc.includes("new URLSearchParams(location.search).get('install')"));
+  check('install: app captures beforeinstallprompt', appSrc.includes("addEventListener('beforeinstallprompt'"));
+  check('install: app cleans the install param from the URL', appSrc.includes("history.replaceState(null, '', location.pathname)"));
+  check('install: iOS guide keys in all 5 languages',
+    (appSrc.match(/installIosTitle:/g) || []).length === 5
+    && (appSrc.match(/installIosStep1:/g) || []).length === 5
+    && (appSrc.match(/installAndroidHint:/g) || []).length === 5);
+  check('install: Android fallback hint + close key', appSrc.includes('installAndroidHint') && appSrc.includes('installClose'));
+  const stylesSrc = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  check('install: modal styles exist', stylesSrc.includes('.install-modal') && stylesSrc.includes('.install-modal-card'));
+  for (const [page, android, ios] of [
+    ['index.html', 'نصب روی اندروید', 'نصب روی iOS'],
+    ['en/index.html', 'Install on Android', 'Install on iOS'],
+  ]) {
+    const landing = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`install: landing ${page} links to /app/?install=android`, landing.includes('/app/?install=android'));
+    check(`install: landing ${page} links to /app/?install=ios`, landing.includes('/app/?install=ios'));
+    check(`install: landing ${page} has the Android + iOS icons`, landing.includes('fill-rule="evenodd"') && landing.includes('M12.152 6.896'));
+    check(`install: landing ${page} has no leftover landing-page hint`, !landing.includes('id="iosHint"') && !landing.includes('id="installAndroid"'));
+  }
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

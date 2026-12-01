@@ -106,6 +106,12 @@ const I18N = {
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     fsEnter: 'تمام صفحه',
     fsExit: 'خروج از تمام صفحه',
+    installIosTitle: 'نصب روی آیفون',
+    installIosStep1: 'دکمه‌ی Share (مربع با فلش به بالا) رو بزن',
+    installIosStep2: 'گزینه‌ی «Add to Home Screen» رو انتخاب کن',
+    installIosStep3: 'دکمه‌ی Add رو بزن — آیکون ماهواره آنلاین میاد روی هوم‌اسکرین',
+    installAndroidHint: 'برای نصب، از منوی مرورگر گزینه‌ی «Install app» رو بزن',
+    installClose: 'باشه',
   },
   en: {
     brandTitle: 'Watch Satellite TV',
@@ -134,6 +140,12 @@ const I18N = {
     altNone: 'No other source found for this channel.',
     fsEnter: 'Fullscreen',
     fsExit: 'Exit fullscreen',
+    installIosTitle: 'Install on iPhone',
+    installIosStep1: 'Tap the Share button (square with an arrow pointing up)',
+    installIosStep2: 'Choose “Add to Home Screen”',
+    installIosStep3: 'Tap Add — the Satellite Online icon appears on your home screen',
+    installAndroidHint: 'To install, open the browser menu and choose “Install app”',
+    installClose: 'Got it',
   },
   zh: {
     brandTitle: '卫星直播',
@@ -162,6 +174,12 @@ const I18N = {
     altNone: '没有找到该频道的其他来源。',
     fsEnter: '全屏',
     fsExit: '退出全屏',
+    installIosTitle: '在 iPhone 上安装',
+    installIosStep1: '点击分享按钮（带向上箭头的方框）',
+    installIosStep2: '选择“添加到主屏幕”',
+    installIosStep3: '点击“添加”——“卫星在线”图标会出现在主屏幕上',
+    installAndroidHint: '要安装，请打开浏览器菜单并选择“安装应用”',
+    installClose: '知道了',
   },
   ar: {
     brandTitle: 'البث الفضائي المباشر',
@@ -190,6 +208,12 @@ const I18N = {
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     fsEnter: 'ملء الشاشة',
     fsExit: 'الخروج من ملء الشاشة',
+    installIosTitle: 'التثبيت على آيفون',
+    installIosStep1: 'اضغط على زر المشاركة (مربع بسهم لأعلى)',
+    installIosStep2: 'اختر «إضافة إلى الشاشة الرئيسية»',
+    installIosStep3: 'اضغط «إضافة» — ستظهر أيقونة «الأقمار الصناعية أونلاين» على شاشتك الرئيسية',
+    installAndroidHint: 'للتثبيت، افتح قائمة المتصفح واختر «تثبيت التطبيق»',
+    installClose: 'حسنًا',
   },
   ru: {
     brandTitle: 'Спутниковое ТВ',
@@ -218,6 +242,12 @@ const I18N = {
     altNone: 'Других источников для этого канала нет.',
     fsEnter: 'На весь экран',
     fsExit: 'Выйти из полноэкранного режима',
+    installIosTitle: 'Установка на iPhone',
+    installIosStep1: 'Нажмите кнопку «Поделиться» (квадрат со стрелкой вверх)',
+    installIosStep2: 'Выберите «На экран „Домой“»',
+    installIosStep3: 'Нажмите «Добавить» — значок «Спутник онлайн» появится на главном экране',
+    installAndroidHint: 'Чтобы установить, откройте меню браузера и выберите «Установить приложение»',
+    installClose: 'Понятно',
   },
 };
 
@@ -950,8 +980,66 @@ function detectLang() {
   return 'fa';
 }
 
+// PWA install deep-link (?install=android | ?install=ios).
+// The landing page sends users here so the installed page is the app
+// itself, not the landing page.
+let deferredInstallPrompt = null;
+let installMode = null;
+try {
+  installMode = new URLSearchParams(location.search).get('install');
+} catch (e) { /* ignore */ }
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (installMode === 'android') triggerAndroidInstall();
+});
+function triggerAndroidInstall() {
+  if (!deferredInstallPrompt) return false;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(() => { deferredInstallPrompt = null; });
+  return true;
+}
+const installModal = document.getElementById('installModal');
+const installModalTitle = document.getElementById('installModalTitle');
+const installModalSteps = document.getElementById('installModalSteps');
+const installModalNote = document.getElementById('installModalNote');
+const installModalClose = document.getElementById('installModalClose');
+function showInstallModal(title, steps, note) {
+  if (!installModal) return;
+  installModalTitle.textContent = title;
+  installModalSteps.innerHTML = '';
+  (steps || []).forEach((s) => {
+    const li = document.createElement('li');
+    li.textContent = s;
+    installModalSteps.appendChild(li);
+  });
+  installModalSteps.hidden = !(steps && steps.length);
+  installModalNote.textContent = note || '';
+  installModalNote.hidden = !note;
+  installModalClose.textContent = S('installClose');
+  installModal.hidden = false;
+}
+function hideInstallModal() { if (installModal) installModal.hidden = true; }
+if (installModalClose) installModalClose.addEventListener('click', hideInstallModal);
+if (installModal) installModal.addEventListener('click', (e) => { if (e.target === installModal) hideInstallModal(); });
+function handleInstallDeepLink() {
+  if (!installMode) return;
+  // Clean the URL so a refresh doesn't re-trigger the install flow.
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+  if (installMode === 'ios') {
+    showInstallModal(S('installIosTitle'), [S('installIosStep1'), S('installIosStep2'), S('installIosStep3')], null);
+  } else if (installMode === 'android') {
+    if (!triggerAndroidInstall()) {
+      setTimeout(() => {
+        if (!deferredInstallPrompt) showInstallModal(S('brandTitle'), null, S('installAndroidHint'));
+      }, 2500);
+    }
+  }
+}
+
 (async function init() {
   applyLang(detectLang());
+  handleInstallDeepLink();
   sendEvent('app_open');
   await loadHidden();
   await loadFavorites();

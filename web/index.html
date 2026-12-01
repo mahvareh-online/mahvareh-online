@@ -78,6 +78,14 @@
       <p class="note" id="noteText">فقط شبکه‌هایی نشون داده می‌شن که مستقیم توی گوشی پخش می‌شن. اگه شبکه‌ای پخش نشد، دکمه‌ی «گزارش بده» رو بزن تا چت پشتیبانی باز بشه.</p>
     </main>
   </div>
+  <div class="install-modal" id="installModal" hidden>
+    <div class="install-modal-card">
+      <p class="install-modal-title" id="installModalTitle"></p>
+      <ol class="install-modal-steps" id="installModalSteps"></ol>
+      <p class="install-modal-note" id="installModalNote" hidden></p>
+      <button type="button" class="install-modal-close" id="installModalClose"></button>
+    </div>
+  </div>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
