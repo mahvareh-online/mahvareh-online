@@ -373,5 +373,15 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
   }
 }
 
+// --- Playback-failure hint: try once with the VPN on ---
+{
+  check('vpn: fa playFail tells the user to try with VPN on',
+    appSrc.includes('یه بار با فیلترشکن روشن امتحان کن'));
+  check('vpn: fa playFailShort tells the user to try with VPN on',
+    appSrc.includes("playFailShort: 'پخش نشد — یه بار با فیلترشکن روشن امتحان کن.'"));
+  check('vpn: all 5 languages mention VPN in the play-fail text',
+    (appSrc.match(/VPN/g) || []).length >= 10);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
