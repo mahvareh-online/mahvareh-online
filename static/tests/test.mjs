@@ -291,5 +291,27 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
   check('renderStatsHtml: empty data renders with empty states', empty.includes('هنوز داده‌ای نیست'));
 }
 
+// --- PWA: installable as an app ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  check('PWA: index.html links the manifest', indexHtml.includes('rel="manifest"') && indexHtml.includes('manifest.webmanifest'));
+  check('PWA: index.html has theme-color', indexHtml.includes('name="theme-color"'));
+  check('PWA: index.html registers the service worker',
+    indexHtml.includes("navigator.serviceWorker.register('sw.js')"));
+  const manifest = JSON.parse(readFileSync(join(STATIC, 'manifest.webmanifest'), 'utf-8'));
+  check('PWA: manifest has name + short_name', typeof manifest.name === 'string' && manifest.name.length > 0 && typeof manifest.short_name === 'string');
+  check('PWA: manifest display standalone', manifest.display === 'standalone');
+  check('PWA: manifest has 192 + 512 icons',
+    manifest.icons.some((i) => i.sizes === '192x192') && manifest.icons.some((i) => i.sizes === '512x512'));
+  check('PWA: manifest has a maskable icon', manifest.icons.some((i) => i.purpose === 'maskable'));
+  check('PWA: manifest icons exist in static/',
+    manifest.icons.every((i) => existsSync(join(STATIC, i.src))));
+  const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
+  check('PWA: sw.js caches the app shell', swSrc.includes('caches.open') && swSrc.includes('./app.js') && swSrc.includes('./data.js'));
+  check('PWA: sw.js never caches playlists/streams (same-origin GETs only)',
+    swSrc.includes('url.origin !== self.location.origin') && swSrc.includes("method !== 'GET'"));
+  check('PWA: sw.js skips analytics', swSrc.includes('/event'));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ماهواره زنده — تماشای تلویزیون ماهواره‌ای</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d0d0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ماهواره زنده">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <!-- Fully static build (2026-12-01): no backend, no /api, no Telegram
        Serverless. The app fetches the public playlists directly in the
        browser (both playlist hosts send Access-Control-Allow-Origin: *)
@@ -72,5 +79,10 @@
     </main>
   </div>
   <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  </script>
 </body>
 </html>
