@@ -1,4 +1,4 @@
-# ماهواره زنده
+# شبکه های ماهواره ای آنلاین
 
 <p align="center">
   <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/website-live-red" alt="Website"></a>
