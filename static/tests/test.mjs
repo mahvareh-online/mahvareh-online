@@ -313,5 +313,27 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
   check('PWA: sw.js skips analytics', swSrc.includes('/event'));
 }
 
+// --- Default language + app fonts ---
+{
+  const stylesSrc = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  check('fonts: @font-face SiteBody (body text) from the Worker',
+    stylesSrc.includes("font-family: 'SiteBody'") && stylesSrc.includes('/fonts/body-vf.woff2'));
+  check('fonts: @font-face SiteHeadings (headings) from the Worker',
+    stylesSrc.includes("font-family: 'SiteHeadings'") && stylesSrc.includes('/fonts/headings-vf.woff2'));
+  check('fonts: no real font names in the app CSS',
+    !stylesSrc.includes('IranSans') && !stylesSrc.includes('Anjoman') && !stylesSrc.includes('IRANSans'));
+  check('fonts: body text uses SiteBody first',
+    /body\s*\{[^}]*font-family:\s*'SiteBody'/.test(stylesSrc));
+  check('fonts: brand title uses SiteHeadings',
+    /\.brand-title\s*\{[^}]*'SiteHeadings'/.test(stylesSrc));
+  check('fonts: now-playing + list names use SiteHeadings',
+    /\.np-name\s*\{[^}]*'SiteHeadings'/.test(stylesSrc) && /\.item-name\s*\{[^}]*'SiteHeadings'/.test(stylesSrc));
+  const detectFn = appSrc.slice(appSrc.indexOf('function detectLang()'), appSrc.indexOf('function detectLang()') + 600);
+  check('lang: default is Persian (no device-language detection)',
+    detectFn.includes("return 'fa'") && !detectFn.includes('navigator.language'));
+  check('lang: a saved language choice is still respected',
+    detectFn.includes('localStorage.getItem(LANG_KEY)'));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

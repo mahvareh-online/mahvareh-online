@@ -945,15 +945,8 @@ function detectLang() {
     const saved = localStorage.getItem(LANG_KEY);
     if (saved && I18N[saved]) return saved;
   } catch (e) { /* storage unavailable */ }
-  // No initData use: the device/browser language is enough (the
-  // Telegram WebView reports the device language via navigator).
-  const code = navigator.language || '';
-  const c = String(code).toLowerCase();
-  if (c.startsWith('fa')) return 'fa';
-  if (c.startsWith('en')) return 'en';
-  if (c.startsWith('zh')) return 'zh';
-  if (c.startsWith('ar')) return 'ar';
-  if (c.startsWith('ru')) return 'ru';
+  // Default language is Persian for every new user, whatever the
+  // device language is. A language the user picks is saved and kept.
   return 'fa';
 }
 

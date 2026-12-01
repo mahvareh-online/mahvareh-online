@@ -1,3 +1,19 @@
+/* App fonts: served by the Worker (the same two files as the landing
+   pages). Generic family names on purpose — the real font names never
+   appear in this repo. Body text uses SiteBody, headings use
+   SiteHeadings. */
+@font-face {
+  font-family: 'SiteBody';
+  src: url('https://shabakehaye.mahvareh.workers.dev/fonts/body-vf.woff2') format('woff2-variations');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'SiteHeadings';
+  src: url('https://shabakehaye.mahvareh.workers.dev/fonts/headings-vf.woff2') format('woff2-variations');
+  font-weight: 100 1000;
+  font-display: swap;
+}
 :root {
   --bg: #140a0a;
   --surface: #220f0f;
@@ -17,13 +33,13 @@ html, body { margin: 0; padding: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: Vazirmatn, system-ui, -apple-system, sans-serif;
+  font-family: 'SiteBody', Vazirmatn, system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 .app { max-width: 640px; margin: 0 auto; padding: 12px 12px 32px; }
 .topbar { display: flex; align-items: center; gap: 10px; padding: 4px 2px 12px; }
 .brand { display: flex; flex-direction: column; }
-.brand-title { font-size: 22px; font-weight: 800; line-height: 1.2; }
+.brand-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 22px; font-weight: 800; line-height: 1.2; }
 .brand-sub { font-size: 12px; color: var(--muted); }
 .lang-select { margin-inline-start: auto; flex: 0 0 auto; max-width: 118px; padding: 6px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; outline: none; }
 .player { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-bottom: 8px; }
@@ -41,7 +57,7 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .big-play svg { width: 32px; height: 32px; fill: #fff; margin-inline-start: 5px; }
 .idle-text { font-size: 14px; color: var(--muted); }
 .now-playing { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.np-name { font-weight: 800; font-size: 16px; }
+.np-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 16px; }
 .np-group { font-size: 12px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
 .icon-btn { margin-inline-start: auto; background: var(--surface2); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; width: 36px; height: 36px; font-size: 20px; cursor: pointer; }
 .icon-btn.fav { color: var(--accent); }
@@ -65,7 +81,7 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .item-play { width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--accent2)); flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
 .item-play svg { width: 20px; height: 20px; fill: #fff; margin-inline-start: 2px; }
 .item-body { flex: 1; min-width: 0; }
-.item-name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item-group { font-size: 12px; color: var(--muted); }
 .item-star { font-size: 20px; color: var(--accent); background: none; border: none; cursor: pointer; padding: 4px; }
 .item-star.off { color: #6b4a4a; }
