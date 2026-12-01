@@ -29,7 +29,7 @@ const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIAN
 // --- data integrity ---
 check('FEEDS: 194 feeds', Object.keys(D.FEEDS).length === 194, String(Object.keys(D.FEEDS).length));
 check('fetchableFeeds: 193 (other dropped)', D.fetchableFeeds().length === 193);
-check('EXTRA_FAS: 100 rows', D.EXTRA_FAS.length === 100);
+check('EXTRA_FAS: 108 rows', D.EXTRA_FAS.length === 108);
 check('PLAYABLE_FAS: 142 urls', D.PLAYABLE_FAS.size === 142);
 check('PERSIANA_DEAD: 19 urls', D.PERSIANA_DEAD.size === 19);
 
@@ -371,6 +371,20 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
     check(`install: landing ${page} has the Android + iOS icons`, landing.includes('fill-rule="evenodd"') && landing.includes('M12.152 6.896'));
     check(`install: landing ${page} has no leftover landing-page hint`, !landing.includes('id="iosHint"') && !landing.includes('id="installAndroid"'));
   }
+}
+
+// --- sdm.telewebion.com IRIB alternates (unverified, phone test needed) ---
+{
+  const sdm = D.EXTRA_FAS.filter((r) => r.url.includes('sdm.telewebion.com'));
+  check('sdm: 8 alternates', sdm.length === 8);
+  check('sdm: all 8 expected channels',
+    ['شبکه 1 (جایگزین)', 'شبکه 2 (جایگزین)', 'شبکه 3 (تلوبیون)', 'شبکه 4 (جایگزین)', 'شبکه تهران (جایگزین)', 'نسیم (جایگزین)', 'خبر (جایگزین)', 'ورزش (تلوبیون)']
+      .every((n) => sdm.some((r) => r.name === n)));
+  check('sdm: all URLs follow the live/{slug}/{slug}-720p pattern',
+    sdm.every((r) => /^https:\/\/sdm\.telewebion\.com\/live\/[a-z0-9]+\/[a-z0-9]+-720p\/index\.m3u8$/.test(r.url)));
+  check('sdm: no duplicate name with the adabmedia alternates',
+    !sdm.some((r) => r.name === 'شبکه 3 (جایگزین)' || r.name === 'ورزش (جایگزین)'));
+  check('sdm: all have a Telewebion logo', sdm.every((r) => r.logo && r.logo.includes('static.telewebion.ir')));
 }
 
 // --- Playback-failure hint: try once with the VPN on ---

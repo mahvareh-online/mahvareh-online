@@ -350,6 +350,23 @@ const EXTRA_FAS = [
   // «شبکه 3 (جایگزین)». Iran-side untested — the Telewebion row
   // stays as the fallback.
   { name: 'ورزش (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/592f762d-695f-42bc-912f-ecc98546d6b5/default', group: '🇮🇷 ایران', url: 'https://cp11.adabmedia.com/hls2/varzeshtest.m3u8' },
+  // IRIB alternates on Telewebion's new stream host sdm.telewebion.com
+  // (added 2026-12-01, Reza's ask). iptv-org is moving its IRIB rows to
+  // sdm (PR #2282: tv1 -> sdm.telewebion.com/live/tv1/tv1-720p/index.m3u8);
+  // the other slugs follow the same pattern. UNVERIFIED: sdm is
+  // unreachable from this VM (000 on every channel), so no HTTP/CORS
+  // probe was possible — only a phone test inside Iran can confirm
+  // these. They appear as «منبع دیگه» alternates for the broken ncdn
+  // rows. tv3/varzesh are named «(تلوبیون)» so they don't duplicate
+  // the adabmedia «(جایگزین)» rows above.
+  { name: 'شبکه 1 (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/9aa86b5c-5cfb-44d0-ba60-8f2af3ef4c9a/default', group: '🇮🇷 ایران', url: 'https://sdm.telewebion.com/live/tv1/tv1-720p/index.m3u8' },
+  { name: 'شبکه 2 (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/MzYyMzM1NmVhYjc5MmZlY2ZmNzJlMGY3ZmJjZjc5Y2UwNDkyODQxNDU4YzU5MjE0MzFlYjg4NWM4NDZiNzA5NA/default', group: '🇮🇷 ایران', url: 'https://sdm.telewebion.com/live/tv2/tv2-720p/index.m3u8' },
+  { name: 'شبکه 3 (تلوبیون)', logo: 'https://static.telewebion.ir/channelsLogo/MWUxYmE4YjJhZTc4OWZiOTVkMzczODdkN2NjY2I4YjNiZTFjYjRiODM3NjhiMzcxOGI5YzdjMWNlODA3YjMzYg/default', group: '🇮🇷 ایران', url: 'https://sdm.telewebion.com/live/tv3/tv3-720p/index.m3u8' },
+  { name: 'شبکه 4 (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/MTc1NzNhNjAxNjlhNDA4NzRhZjYzMzNhNjk2OWY2ZWIyY2JjNTEzM2ZjOTk2ZjViNjUwMTg3YjQ1OGJkMzZmOA/default', group: '🇮🇷 ایران', url: 'https://sdm.telewebion.com/live/tv4/tv4-720p/index.m3u8' },
+  { name: 'شبکه تهران (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/NzQyZGZmZmI2MTlkZmYxZTdkMzFjNmVlYzY3MzdmNTJkNzZmYTZkOGYxM2U5YjJmMjk2NGQyMDhmZWMyYjY2Yw/default', group: '🇮🇷 ایران', url: 'https://sdm.telewebion.com/live/tehran/tehran-720p/index.m3u8' },
+  { name: 'نسیم (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/NWMwZWI1N2NiNTgzZjVhYjViNmMxNTYzZjQ0ODczZTMwZWEyZWQyMDJlN2RjMmIwNTUzYmE4NTFiZDljYzQwOQ/default', group: '🇮🇷 ایران', url: 'https://sdm.telewebion.com/live/nasim/nasim-720p/index.m3u8' },
+  { name: 'خبر (جایگزین)', logo: 'https://static.telewebion.ir/channelsLogo/YjZjYTVlY2I2MGU2ZjNjOTEzZGRlYTFmODE5YTc2OGQ0M2YxMTMzNGQ5NTZiMTFmZDhiYzIzZjVkNWViZjg2Zg/default', group: '🇮🇷 ایران', url: 'https://sdm.telewebion.com/live/irinn/irinn-720p/index.m3u8' },
+  { name: 'ورزش (تلوبیون)', logo: 'https://static.telewebion.ir/channelsLogo/592f762d-695f-42bc-912f-ecc98546d6b5/default', group: '🇮🇷 ایران', url: 'https://sdm.telewebion.com/live/varzesh/varzesh-720p/index.m3u8' },
   { name: 'خانه هنرمندان', logo: 'https://fatv.live/logo/khh.jpg', group: 'سرگرمی', url: 'https://ib.abntv.live/hls/khh.m3u8' },
   { name: 'پامیر', logo: 'https://fatv.live/logo/43a9a9f84ad94a72bfd54dff93d93c20-PamirTV.jpg', group: 'عمومی', url: 'https://ib.abntv.live/hls/pamirtv.m3u8' },
   // Deep sweep (2026-11-26): streamzhd + livefarsi + Quincunx
