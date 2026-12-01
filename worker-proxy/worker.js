@@ -36,7 +36,7 @@
 //     page says so instead of erroring. Rendered stats are cached
 //     in memory for 5 minutes.
 
-const PAGES = 'https://mahvareh-online.github.io/mahvareh-online/app';
+const PAGES = 'https://mahvareh-online.github.io/app';
 
 // --- /event: validation (pure, unit-tested in static/tests/test.mjs) ---
 export const EVENT_ALLOWLIST = new Set([
