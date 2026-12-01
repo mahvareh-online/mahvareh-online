@@ -20,7 +20,11 @@
 //     exactly {event, session, feed?, channel_id?}: no IP, no
 //     Telegram user id, no persistent user id, no search query text,
 //     no free text of any kind. The only identity is a random
-//     per-tab session id (regenerated every tab session). The Worker
+//     per-tab session id (regenerated every tab session). The app
+//     posts to the ABSOLUTE Worker URL, so events are recorded no
+//     matter where the app is opened from (Worker, GitHub Pages, or
+//     a local file) — /event answers CORS * (OPTIONS preflight +
+//     Access-Control-Allow-Origin on every response). The Worker
 //     adds only the 2-letter country from request.cf.country — it
 //     never reads or stores CF-Connecting-IP, User-Agent, or any
 //     other header. One data point per event in the
@@ -88,13 +92,13 @@ async function handleEvent(request, env) {
   let body;
   try {
     const text = await request.text();
-    if (text.length > MAX_BODY_CHARS) return new Response('too large', { status: 400 });
+    if (text.length > MAX_BODY_CHARS) return new Response('too large', { status: 400, headers: { 'Access-Control-Allow-Origin': '*' } });
     body = JSON.parse(text);
   } catch (e) {
-    return new Response('bad json', { status: 400 });
+    return new Response('bad json', { status: 400, headers: { 'Access-Control-Allow-Origin': '*' } });
   }
   const err = validateEventPayload(body);
-  if (err) return new Response(err, { status: 400 });
+  if (err) return new Response(err, { status: 400, headers: { 'Access-Control-Allow-Origin': '*' } });
   // Country only, from the edge — never CF-Connecting-IP, User-Agent,
   // or any other header. Analytics Engine may sample at high volume;
   // counts below use sum(_sample_interval) to correct for that.
@@ -108,7 +112,7 @@ async function handleEvent(request, env) {
       });
     } catch (e) { /* analytics must never break the response */ }
   }
-  return new Response(null, { status: 204 });
+  return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
 }
 
 // --- /stats: Analytics Engine SQL API (pure queries + renderer) ---
@@ -293,6 +297,20 @@ async function handleStats(env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // CORS preflight for /event: the app posts to the absolute Worker
+    // URL from any host (Worker, GitHub Pages, local file), and the
+    // JSON content-type triggers a preflight. Answer it here.
+    if (request.method === 'OPTIONS' && url.pathname === '/event') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'content-type',
+          'Access-Control-Max-Age': '86400',
+        },
+      });
+    }
     if (request.method === 'POST' && url.pathname === '/event') {
       return handleEvent(request, env);
     }

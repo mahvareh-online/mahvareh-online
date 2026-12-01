@@ -99,9 +99,14 @@ check('app.js: no tgcloud host', !appSrc.includes('tgcloud.ai'));
 check('app.js: CloudStorage with localStorage fallback', appSrc.includes('CloudStorage') && appSrc.includes('localStorage'));
 
 // --- analytics: frontend (no PII) ---
-// The /event beacon is the ONE allowed same-origin call (the
-// no-backend checks above still hold: no /api, no auth, no tgcloud).
-check('app.js: exactly one /event beacon', (appSrc.match(/fetch\('\/event'/g) || []).length === 1);
+// The /event beacon is the ONE allowed network call to the Worker
+// (absolute URL, so stats are recorded from any host — Worker,
+// GitHub Pages, or a local file). The no-backend checks above still
+// hold: no /api, no auth, no tgcloud.
+check('app.js: exactly one /event beacon to the Worker',
+  (appSrc.match(/fetch\('https:\/\/shabakehaye\.mahvareh\.workers\.dev\/event'/g) || []).length === 1);
+check('app.js: no relative /event beacon (stats must work from Pages too)',
+  !appSrc.includes("fetch('/event'"));
 check('app.js: sendEvent allowlist has all 7 events',
   ['app_open', 'feed_open', 'play', 'search', 'favorite_add', 'favorite_remove', 'report']
     .every((e) => appSrc.includes("'" + e + "'")));
@@ -194,6 +199,25 @@ async function postEvent(payload, env, rawBody) {
   res = await postEvent({ ...base, query: 'جم' }, envWithBinding);
   check('POST /event unknown field -> 400', res.status === 400, String(res.status));
   check('rejected events wrote nothing extra', captured.length === 1, String(captured.length));
+}
+
+// CORS: the app posts to the absolute Worker URL from any host
+// (Worker, GitHub Pages, local file), so /event must answer CORS.
+{
+  const pre = await worker.default.fetch(
+    new Request('https://shabakehaye.mahvareh.workers.dev/event', {
+      method: 'OPTIONS',
+      headers: { 'Origin': 'https://mahvareh-online.github.io', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+    }),
+    {},
+  );
+  check('OPTIONS /event preflight -> 204', pre.status === 204, String(pre.status));
+  check('OPTIONS /event allows any origin', pre.headers.get('Access-Control-Allow-Origin') === '*');
+  check('OPTIONS /event allows POST + content-type',
+    (pre.headers.get('Access-Control-Allow-Methods') || '').includes('POST')
+    && (pre.headers.get('Access-Control-Allow-Headers') || '').includes('content-type'));
+  const res = await postEvent(base, envWithBinding);
+  check('POST /event response allows any origin', res.headers.get('Access-Control-Allow-Origin') === '*');
 }
 
 // --- analytics: /stats page ---
