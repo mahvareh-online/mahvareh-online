@@ -1,20 +1,31 @@
-// Watch Satellite TV — Mini App front-end.
-// Talks to the bot only through Telegram.WebApp.Serverless.call()
-// (endpoints: register, getChannels, getFavorites, toggleFavorite,
-// reportBroken, playbackFeedback, setLanguage, searchAll). Playback is direct from the phone to
-// the origin CDN via hls.js (or native HLS on iOS Safari) — no proxy.
-//
-// i18n: the UI renders in the user's effective language (saved choice,
-// else Telegram language_code, else 'fa') from the register endpoint.
-// The header select switches it (setLanguage) and re-renders everything.
+// Watch Satellite TV — FULLY STATIC front-end (2026-12-01).
+// No backend, no /api/*, no Telegram Serverless, no initData, no auth.
+// The app fetches the public playlists DIRECTLY in the browser and
+// parses them client-side (data.js: FEEDS + parseM3u + filters). Both
+// playlist hosts (iptv-org.github.io, raw.githubusercontent.com) send
+// Access-Control-Allow-Origin: *, so no proxy is needed. Playback is
+// direct from the phone to the origin CDN via hls.js (or native HLS
+// on iOS Safari) — exactly as before.
+// Favorites live in localStorage (web) or Telegram CloudStorage
+// (Mini App, syncs across the user's devices). Language lives in
+// localStorage. Works identically inside Telegram and in a plain
+// browser — open the URL and it just works.
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-if (tg) { tg.ready(); tg.expand(); }
-// Device platform for the listing endpoints ('android', 'ios',
-// 'macos', ...): Android hides the no-CORS hosts (hls.js can't play
-// them) while iOS native HLS can. Empty outside Telegram — the
-// server treats a missing platform as "show everything".
-const PLATFORM = tg && typeof tg.platform === 'string' ? tg.platform.toLowerCase() : '';
+// Inside Telegram only when initData is present: in a plain browser
+// the SDK object exists but initData is '' (and CloudStorage is dead).
+// NOTE: initData is used here ONLY as a boolean "are we inside
+// Telegram" flag, to decide whether to try CloudStorage for favorites.
+// It is never read, sent, or used for auth — the app makes no backend
+// calls and sends no auth headers anywhere.
+const IN_TELEGRAM = !!(tg && tg.initData);
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* plain browser */ } }
+// Device platform for the no-CORS filter ('android', 'ios', ...):
+// Android hides the no-CORS hosts (hls.js can't play them) while iOS
+// native HLS can. Outside Telegram, fall back to a UA test.
+const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
+  ? tg.platform.toLowerCase()
+  : (/android/i.test(navigator.userAgent || '') ? 'android' : '');
 
 const I18N = {
   fa: {
@@ -28,20 +39,17 @@ const I18N = {
     searching: 'در حال جستجو…',
     fasLabel: '🇮🇷 ایران',
     loading: 'در حال بارگذاری شبکه‌ها…',
-    refreshed: 'لیست شبکه‌ها به‌روز شد.',
     noChannels: 'شبکه‌ای پیدا نشد.',
     noFav: 'هنوز شبکه‌ای رو به علاقه‌مندی‌ها اضافه نکردی — روی ستاره‌ی کنار هر شبکه بزن.',
     favSaveFail: 'نتونستم علاقه‌مندی رو ذخیره کنم.',
-    reportOk: 'ممنون — گزارشت ثبت شد، بررسی می‌کنیم.',
-    reportFail: 'گزارش ثبت نشد — دوباره امتحان کن.',
-    notInTelegram: 'این مینی‌اپ رو باید از داخل تلگرام باز کنی.',
+    reportHint: 'چت پشتیبانی باز شد — نام شبکه رو بفرست تا بررسی کنیم.',
     loadFail: 'خطا در بارگذاری شبکه‌ها — دوباره امتحان کن.',
     playing: 'در حال پخش…',
     nowPlaying: 'در حال پخش: ',
     playFail: 'پخش نشد — ممکنه این شبکه فعلاً در دسترس نباشه. یه شبکه‌ی دیگه رو امتحان کن.',
     playFailShort: 'پخش نشد — ممکنه این شبکه فعلاً در دسترس نباشه.',
     empty: 'چیزی پیدا نشد.',
-    note: 'فقط شبکه‌هایی نشون داده می‌شن که مستقیم توی گوشی پخش می‌شن. اگه شبکه‌ای پخش نشد، دکمه‌ی «گزارش بده» رو بزن تا بررسی بشه.',
+    note: 'فقط شبکه‌هایی نشون داده می‌شن که مستقیم توی گوشی پخش می‌شن. اگه شبکه‌ای پخش نشد، دکمه‌ی «گزارش بده» رو بزن تا چت پشتیبانی باز بشه.',
     favLabel: 'علاقه‌مندی',
     tryOther: 'منبع دیگه رو امتحان کن',
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
@@ -59,20 +67,17 @@ const I18N = {
     searching: 'Searching…',
     fasLabel: '🇮🇷 Iran',
     loading: 'Loading channels…',
-    refreshed: 'Channel list updated.',
     noChannels: 'No channels found.',
     noFav: 'You haven’t added any favorites yet — tap the star next to a channel.',
     favSaveFail: 'Couldn’t save the favorite.',
-    reportOk: 'Thanks — your report was saved, we’ll check it.',
-    reportFail: 'Report wasn’t saved — try again.',
-    notInTelegram: 'Open this Mini App from inside Telegram.',
+    reportHint: 'Support chat opened — send the channel name so we can check it.',
     loadFail: 'Failed to load channels — try again.',
     playing: 'Playing…',
     nowPlaying: 'Now playing: ',
     playFail: 'Couldn’t play — this channel may be unavailable right now. Try another one.',
     playFailShort: 'Couldn’t play — this channel may be unavailable right now.',
     empty: 'Nothing found.',
-    note: 'Only channels that play directly on your phone are shown. If a channel doesn’t play, tap “Report it” so we can check it.',
+    note: 'Only channels that play directly on your phone are shown. If a channel doesn’t play, tap “Report it” to open the support chat.',
     favLabel: 'Favorite',
     tryOther: 'Try another source',
     altNone: 'No other source found for this channel.',
@@ -90,20 +95,17 @@ const I18N = {
     searching: '正在搜索…',
     fasLabel: '🇮🇷 伊朗',
     loading: '正在加载频道…',
-    refreshed: '频道列表已更新。',
     noChannels: '未找到频道。',
     noFav: '你还没有收藏任何频道——点击频道旁的星标即可收藏。',
     favSaveFail: '无法保存收藏。',
-    reportOk: '谢谢——你的报告已保存，我们会核查。',
-    reportFail: '报告保存失败——请重试。',
-    notInTelegram: '请从 Telegram 内打开此小程序。',
+    reportHint: '客服聊天已打开——请发送频道名称以便我们核查。',
     loadFail: '加载频道失败——请重试。',
     playing: '正在播放…',
     nowPlaying: '正在播放：',
     playFail: '无法播放——该频道目前可能不可用，请试试其他频道。',
     playFailShort: '无法播放——该频道目前可能不可用。',
     empty: '未找到内容。',
-    note: '仅显示可在手机上直接播放的频道。如果某个频道无法播放，请点击“报告”，我们会核查。',
+    note: '仅显示可在手机上直接播放的频道。如果某个频道无法播放，请点击“报告”打开客服聊天。',
     favLabel: '收藏',
     tryOther: '试试其他来源',
     altNone: '没有找到该频道的其他来源。',
@@ -121,20 +123,17 @@ const I18N = {
     searching: 'جارٍ البحث…',
     fasLabel: '🇮🇷 إيران',
     loading: 'جارٍ تحميل القنوات…',
-    refreshed: 'تم تحديث قائمة القنوات.',
     noChannels: 'لم يتم العثور على قنوات.',
     noFav: 'لم تضف أي قناة إلى المفضلة بعد — اضغط على النجمة بجانب أي قناة.',
     favSaveFail: 'تعذّر حفظ القناة في المفضلة.',
-    reportOk: 'شكراً — تم حفظ بلاغك وسنراجعه.',
-    reportFail: 'تعذّر حفظ البلاغ — حاول مجدداً.',
-    notInTelegram: 'افتح هذا التطبيق المصغّر من داخل تيليجرام.',
+    reportHint: 'تم فتح محادثة الدعم — أرسل اسم القناة لنراجعها.',
     loadFail: 'تعذّر تحميل القنوات — حاول مجدداً.',
     playing: 'جارٍ التشغيل…',
     nowPlaying: 'يُعرض الآن: ',
     playFail: 'تعذّر التشغيل — قد تكون هذه القناة غير متاحة حالياً. جرّب قناة أخرى.',
     playFailShort: 'تعذّر التشغيل — قد تكون هذه القناة غير متاحة حالياً.',
     empty: 'لم يتم العثور على شيء.',
-    note: 'تُعرض فقط القنوات التي تعمل مباشرة على هاتفك. إذا لم تعمل قناة، اضغط «أبلغ عنه» لنراجعها.',
+    note: 'تُعرض فقط القنوات التي تعمل مباشرة على هاتفك. إذا لم تعمل قناة، اضغط «أبلغ عنه» لفتح محادثة الدعم.',
     favLabel: 'مفضلة',
     tryOther: 'جرّب مصدرًا آخر',
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
@@ -152,20 +151,17 @@ const I18N = {
     searching: 'Поиск…',
     fasLabel: '🇮🇷 Иран',
     loading: 'Загрузка каналов…',
-    refreshed: 'Список каналов обновлён.',
     noChannels: 'Каналы не найдены.',
     noFav: 'У вас пока нет избранного — нажмите на звезду рядом с каналом.',
     favSaveFail: 'Не удалось сохранить в избранное.',
-    reportOk: 'Спасибо — жалоба сохранена, мы проверим.',
-    reportFail: 'Не удалось отправить жалобу — попробуйте ещё раз.',
-    notInTelegram: 'Откройте это мини-приложение из Telegram.',
+    reportHint: 'Чат поддержки открыт — пришлите название канала, мы проверим.',
     loadFail: 'Не удалось загрузить каналы — попробуйте ещё раз.',
     playing: 'Воспроизведение…',
     nowPlaying: 'Сейчас играет: ',
     playFail: 'Не удалось воспроизвести — канал может быть недоступен. Попробуйте другой.',
     playFailShort: 'Не удалось воспроизвести — канал может быть недоступен.',
     empty: 'Ничего не найдено.',
-    note: 'Показаны только каналы, которые играют прямо на телефоне. Если канал не работает, нажмите «Сообщить», и мы проверим.',
+    note: 'Показаны только каналы, которые играют прямо на телефоне. Если канал не работает, нажмите «Сообщить», чтобы открыть чат поддержки.',
     favLabel: 'В избранное',
     tryOther: 'Другой источник',
     altNone: 'Других источников для этого канала нет.',
@@ -176,6 +172,13 @@ const I18N = {
 
 const RTL_LANGS = new Set(['fa', 'ar']);
 const NUM_LOCALES = { fa: 'fa-IR', en: 'en-US', zh: 'zh-CN', ar: 'ar', ru: 'ru-RU' };
+const LANG_KEY = 'msat_lang';
+const FAV_LS_KEY = 'msat_favs_v1';
+// CloudStorage keys (Mini App only): the favorites JSON is chunked
+// because a CloudStorage value holds ~4 KB; 3,000 chars per chunk.
+const FAV_CS_KEY = 'msat_favs_v1';
+const CS_CHUNK = 3000;
+const CS_TIMEOUT_MS = 3000;
 
 let lang = 'fa';
 
@@ -286,39 +289,211 @@ const failActionsEl = document.getElementById('failActions');
 const altBtn = document.getElementById('altBtn');
 
 let hls = null;
-let feeds = [];
 let currentFeed = 'fas';
 let channels = [];
-// Pagination: big feeds (US: 1,380 rows) load 100 at a time so the
-// first paint and each render stay fast; more rows append on scroll.
+// Pagination (client-side now): the feed's full row list lives in
+// memory; the list renders PAGE_SIZE at a time, more on scroll.
 const PAGE_SIZE = 100;
+let renderedCount = 0;
 let feedTotal = 0;
-let feedOffset = 0;
-let loadingMore = false;
 let hasMore = false;
 // URLs already tried (and failed) for the current channel, so «منبع
 // دیگه» never replays the same dead stream twice.
 let triedUrls = new Set();
-let favorites = new Set();
+// Favorites: Map id -> channel snapshot (name/logo/group/url), so the
+// favorites chip renders even when its feed was never loaded.
+let favorites = new Map();
 let currentChannel = null;
 let query = '';
-// Search All mode: results come from the searchAll endpoint (all feeds),
-// not from the current feed's cached list.
 let allResults = [];
 let searchTimer = null;
 let searchSeq = 0;
 
-function call(name, input) {
-  return new Promise((resolve, reject) => {
-    if (!tg || !tg.Serverless || typeof tg.Serverless.call !== 'function') {
-      reject(new Error('NOT_IN_TELEGRAM'));
-      return;
-    }
-    tg.Serverless.call(name, input || {}, (err, result) => {
-      if (err) reject(new Error(err.message || 'endpoint error'));
-      else resolve(result);
-    });
+// --- Feed cache: feedKey -> { rows, fetchedAt } (in-memory, 12h TTL) ---
+const feedCache = new Map();
+// Hidden list: Set of 'feed|url' from hidden.json (currently empty —
+// the 151 old hidden flags live only in the tgcloud DB; see README).
+let hiddenSet = new Set();
+let hiddenLoaded = false;
+
+async function loadHidden() {
+  try {
+    const res = await fetch('hidden.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.hidden || []);
+    hiddenSet = new Set(list.map((h) => (h.feed || '') + '|' + (h.url || '')));
+  } catch (e) { hiddenSet = new Set(); }
+  hiddenLoaded = true;
+}
+
+// Rows the user may actually see: https only (an http stream cannot
+// play inside the https page — mixed content), hidden rows removed,
+// and on Android the no-CORS hosts removed (hls.js can't play them;
+// iOS native HLS can). Favorites are NOT filtered here — the server
+// didn't filter them either, and the user chose them explicitly.
+function visibleRows(rows) {
+  const android = PLATFORM === 'android';
+  return rows.filter((c) => {
+    if (c.tier !== 'https') return false;
+    if (hiddenSet.has(c.feed + '|' + c.url)) return false;
+    if (android && isNoCorsUrl(c.url)) return false;
+    return true;
   });
+}
+
+async function fetchFeedRows(feedKey) {
+  const def = FEEDS[feedKey];
+  if (!def) return [];
+  const sources = def.sources || [{ key: feedKey, url: def.url }];
+  const texts = {};
+  // Sources are fetched in parallel; one failing source must not kill
+  // the feed (fas has two sources — persiana alone still yields rows).
+  await Promise.all(sources.map(async (src) => {
+    try {
+      const res = await fetch(src.url);
+      if (!res.ok) throw new Error('playlist fetch failed: ' + res.status);
+      texts[src.key] = await res.text();
+    } catch (e) {
+      console.warn('feed source failed', feedKey, src.key, e);
+    }
+  }));
+  if (Object.keys(texts).length === 0) throw new Error('playlist fetch failed');
+  return buildFeedRows(feedKey, texts);
+}
+
+async function getFeedRows(feedKey, { force = false } = {}) {
+  const now = Date.now();
+  const cached = feedCache.get(feedKey);
+  if (cached && !force && now - cached.fetchedAt < REFRESH_AFTER_S * 1000) return cached.rows;
+  try {
+    const rows = await fetchFeedRows(feedKey);
+    feedCache.set(feedKey, { rows, fetchedAt: now });
+    return rows;
+  } catch (e) {
+    // A failed refresh still serves the stale cache, if any.
+    if (cached) return cached.rows;
+    throw e;
+  }
+}
+
+// --- Favorites store: localStorage (web) or Telegram CloudStorage ---
+// CloudStorage is the Telegram WebView's per-user key-value store —
+// client-side SDK only, no bot token, syncs across the user's
+// devices. Values hold ~4 KB, so the favorites JSON is chunked.
+// Any CloudStorage error/timeout falls back to localStorage for the
+// rest of the session (flag below). NOTE: the CloudStorage path could
+// not be verified from this VM (no Telegram WebView here) — the
+// fallback is automatic, but Reza's phone test is the real proof.
+const hasCloudStorage = IN_TELEGRAM && tg && tg.CloudStorage
+  && typeof tg.CloudStorage.getItem === 'function'
+  && typeof tg.CloudStorage.setItem === 'function';
+let favBackend = hasCloudStorage ? 'cloud' : 'local';
+
+function csCall(method, key, value) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; reject(new Error('cloudstorage timeout')); } }, CS_TIMEOUT_MS);
+    try {
+      const cb = (err, res) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (err) reject(new Error(String(err)));
+        else resolve(res);
+      };
+      if (method === 'get') tg.CloudStorage.getItem(key, cb);
+      else if (method === 'set') tg.CloudStorage.setItem(key, value, cb);
+      else if (method === 'remove') tg.CloudStorage.removeItem(key, cb);
+    } catch (e) {
+      if (!done) { done = true; clearTimeout(timer); reject(e); }
+    }
+  });
+}
+
+function favsToJson() {
+  return JSON.stringify([...favorites.values()]);
+}
+
+function favsFromJson(text) {
+  try {
+    const arr = JSON.parse(text || '[]');
+    if (!Array.isArray(arr)) return new Map();
+    return new Map(arr.filter((c) => c && c.id && c.url).map((c) => [c.id, c]));
+  } catch (e) { return new Map(); }
+}
+
+async function loadFavsCloud() {
+  const countRaw = await csCall('get', FAV_CS_KEY);
+  const count = parseInt(countRaw || '0', 10);
+  if (!count || count < 0) return new Map();
+  const parts = [];
+  for (let i = 0; i < count; i++) {
+    parts.push(await csCall('get', FAV_CS_KEY + ':' + i));
+  }
+  return favsFromJson(parts.join(''));
+}
+
+async function saveFavsCloud() {
+  const json = favsToJson();
+  const chunks = [];
+  for (let i = 0; i < json.length; i += CS_CHUNK) chunks.push(json.slice(i, i + CS_CHUNK));
+  const prevRaw = await csCall('get', FAV_CS_KEY).catch(() => '0');
+  const prev = parseInt(prevRaw || '0', 10) || 0;
+  await csCall('set', FAV_CS_KEY, String(chunks.length));
+  for (let i = 0; i < chunks.length; i++) {
+    await csCall('set', FAV_CS_KEY + ':' + i, chunks[i]);
+  }
+  for (let i = chunks.length; i < prev; i++) {
+    await csCall('remove', FAV_CS_KEY + ':' + i).catch(() => {});
+  }
+}
+
+function loadFavsLocal() {
+  try {
+    return favsFromJson(localStorage.getItem(FAV_LS_KEY) || '[]');
+  } catch (e) { return new Map(); }
+}
+
+function saveFavsLocal() {
+  try { localStorage.setItem(FAV_LS_KEY, favsToJson()); } catch (e) { /* storage unavailable */ }
+}
+
+async function loadFavorites() {
+  if (favBackend === 'cloud') {
+    try {
+      favorites = await loadFavsCloud();
+      // One-time adoption: favorites made in the web version move
+      // into CloudStorage the first time the Mini App opens.
+      if (favorites.size === 0) {
+        const local = loadFavsLocal();
+        if (local.size > 0) {
+          favorites = local;
+          await saveFavsCloud().catch(() => {});
+        }
+      }
+      return;
+    } catch (e) {
+      console.warn('CloudStorage failed, falling back to localStorage', e);
+      favBackend = 'local';
+    }
+  }
+  favorites = loadFavsLocal();
+}
+
+async function saveFavorites() {
+  try {
+    if (favBackend === 'cloud') await saveFavsCloud();
+    else saveFavsLocal();
+  } catch (e) {
+    if (favBackend === 'cloud') {
+      console.warn('CloudStorage save failed, falling back to localStorage', e);
+      favBackend = 'local';
+      saveFavsLocal();
+    } else {
+      setStatus(S('favSaveFail'), true);
+    }
+  }
 }
 
 function setStatus(text, isError) {
@@ -343,13 +518,21 @@ function applyLang(l) {
   document.getElementById('noteText').textContent = S('note');
   if (langSelect) langSelect.value = l;
   if (!currentChannel) setStatus(S('statusPick'));
+  try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* storage unavailable */ }
   renderChips();
   renderList();
 }
 
+function feedList() {
+  return fetchableFeeds().map((key) => ({
+    key,
+    label: key === 'fas' ? S('fasLabel') : FEEDS[key].label,
+  }));
+}
+
 function renderChips() {
   chipsEl.innerHTML = '';
-  const all = [{ key: 'fav', label: S('favChip') }].concat(feeds);
+  const all = [{ key: 'fav', label: S('favChip') }].concat(feedList());
   all.forEach((f) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -370,7 +553,7 @@ function renderChips() {
 }
 
 function filtered() {
-  // Any search query (2+ chars) searches ALL feeds via the server;
+  // Any search query (2+ chars) searches ALL feeds (client-side);
   // with no query, the current feed's own list is shown.
   if (query.trim().length >= 2) return allResults;
   return channels;
@@ -430,11 +613,20 @@ function renderList() {
   const rows = filtered();
   listEl.innerHTML = '';
   emptyEl.hidden = rows.length !== 0;
-  // In feed mode the count is the server total (the list may only
-  // have the first page loaded); in search mode it's the result count.
-  const n = query.trim().length >= 2 ? rows.length : (feedTotal || rows.length);
+  const n = rows.length;
   countEl.textContent = rows.length ? countText(n) : '';
-  appendRows(rows);
+  renderedCount = Math.min(PAGE_SIZE, rows.length);
+  hasMore = renderedCount < rows.length;
+  appendRows(rows.slice(0, renderedCount));
+}
+
+function loadMoreRows() {
+  const rows = filtered();
+  if (renderedCount >= rows.length) { hasMore = false; return; }
+  const next = rows.slice(renderedCount, renderedCount + PAGE_SIZE);
+  renderedCount += next.length;
+  hasMore = renderedCount < rows.length;
+  appendRows(next);
 }
 
 let playSeq = 0;
@@ -473,15 +665,6 @@ function play(c, keepTried) {
   resetPlayer();
   const url = c.url;
   const isHls = url.toLowerCase().includes('.m3u8');
-  // Silent playback feedback: the app itself knows whether the
-  // channel played, so nobody gets asked. 'played' fires once per
-  // play (onplaying); 'failed' fires only if nothing played first —
-  // a stream that started and later stalled counts as played.
-  let playedReported = false;
-  const sendFeedback = (outcome) => {
-    if (seq !== playSeq) return;
-    call('playbackFeedback', { channel_id: c.id, outcome }).catch(() => {});
-  };
   // Only the newest play may show a failure: a stale error from the
   // previous stream must not blank the current one.
   const fail = (msg) => {
@@ -490,11 +673,8 @@ function play(c, keepTried) {
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
     setStatus(msg, true);
-    if (!playedReported) sendFeedback('failed');
     // On failure only: show the «منبع دیگه» button — another source
-    // for the same channel, if Search All finds one. (No VPN hint:
-    // Telegram itself is filtered in Iran, so every user here is
-    // already on a VPN — it can't be the fix.)
+    // for the same channel, if the client-side search finds one.
     failActionsEl.hidden = false;
   };
   if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -526,8 +706,6 @@ function play(c, keepTried) {
   }
   video.onplaying = () => {
     if (seq !== playSeq) return;
-    playedReported = true;
-    sendFeedback('played');
     failActionsEl.hidden = true;
     setStatus(S('nowPlaying') + c.name);
   };
@@ -535,39 +713,92 @@ function play(c, keepTried) {
   document.getElementById('playerBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// «منبع دیگه»: Search All by channel name, play the first source
-// whose URL hasn't already failed for this channel.
+// Client-side search across ALL feeds (substring on the channel name,
+// case-insensitive — better than the D1 build's prefix-only FTS5).
+// Feeds already in memory answer instantly; the rest are fetched in
+// the background (bounded concurrency) and results update as they
+// arrive. Deduped by URL, capped at 200, sorted by name.
+const SEARCH_CAP = 200;
+const SEARCH_CONCURRENCY = 6;
+
+function searchRows(rows, q) {
+  const needle = q.toLowerCase();
+  const out = [];
+  for (const c of rows) {
+    if (c.name.toLowerCase().includes(needle)) out.push(c);
+  }
+  return out;
+}
+
+async function searchAllClient(q, { onProgress } = {}) {
+  const needle = q.trim().toLowerCase();
+  if (needle.length < 2) return [];
+  const keys = fetchableFeeds();
+  const seen = new Set();
+  const matches = [];
+  const addRows = (rows) => {
+    for (const c of visibleRows(rows)) {
+      if (seen.has(c.url)) continue;
+      if (!c.name.toLowerCase().includes(needle)) continue;
+      seen.add(c.url);
+      matches.push(c);
+    }
+    matches.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+    if (matches.length > SEARCH_CAP) matches.length = SEARCH_CAP;
+    if (onProgress) onProgress(matches.slice());
+  };
+  // Loaded feeds first (instant), then the rest in the background.
+  for (const k of keys) {
+    const cached = feedCache.get(k);
+    if (cached) addRows(cached.rows);
+  }
+  if (onProgress) onProgress(matches.slice());
+  const pending = keys.filter((k) => !feedCache.has(k));
+  let idx = 0;
+  const workers = Array.from({ length: Math.min(SEARCH_CONCURRENCY, pending.length) }, async () => {
+    while (idx < pending.length) {
+      const key = pending[idx++];
+      try {
+        const rows = await getFeedRows(key);
+        addRows(rows);
+      } catch (e) { /* a failed feed just contributes nothing */ }
+    }
+  });
+  await Promise.all(workers);
+  return matches;
+}
+
+// «منبع دیگه»: search by channel name, play the first source whose
+// URL hasn't already failed for this channel. Loaded feeds answer
+// fast; if nothing is found there, the full background search runs.
 async function tryAlternate() {
   if (!currentChannel) return;
   setStatus(S('searching'));
-  try {
-    const res = await call('searchAll', { q: currentChannel.name, platform: PLATFORM });
-    const alt = (res.channels || []).find((x) => x.url !== currentChannel.url && !triedUrls.has(x.url));
-    if (alt) play(alt, true);
-    else setStatus(S('altNone'), true);
-  } catch (e) {
-    setStatus(S('altNone'), true);
+  const name = currentChannel.name;
+  const pick = (list) => (list || []).find((x) => x.url !== currentChannel.url && !triedUrls.has(x.url));
+  let alt = null;
+  for (const rows of feedCache.values()) {
+    alt = pick(searchRows(visibleRows(rows), name));
+    if (alt) break;
   }
+  if (!alt) {
+    try {
+      const all = await searchAllClient(name);
+      alt = pick(all);
+    } catch (e) { /* fall through to altNone */ }
+  }
+  if (alt) play(alt, true);
+  else setStatus(S('altNone'), true);
 }
 
-async function toggleFav(c) {
-  try {
-    const res = await call('toggleFavorite', { channel_id: c.id });
-    if (res.favorite) favorites.add(c.id); else favorites.delete(c.id);
-    if (currentChannel && currentChannel.id === c.id) {
-      favBtn.textContent = res.favorite ? '★' : '☆';
-    }
-    renderList();
-  } catch (e) {
-    setStatus(S('favSaveFail'), true);
+function toggleFav(c) {
+  if (favorites.has(c.id)) favorites.delete(c.id);
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
+  if (currentChannel && currentChannel.id === c.id) {
+    favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   }
-}
-
-async function loadFavorites() {
-  try {
-    const res = await call('getFavorites', {});
-    favorites = new Set((res.channels || []).map((c) => c.id));
-  } catch (e) { favorites = new Set(); }
+  saveFavorites();
+  renderList();
 }
 
 async function loadFeed() {
@@ -575,87 +806,48 @@ async function loadFeed() {
   listEl.innerHTML = '';
   countEl.textContent = '';
   feedTotal = 0;
-  feedOffset = 0;
+  renderedCount = 0;
   hasMore = false;
-  loadingMore = false;
   try {
     if (currentFeed === 'fav') {
-      const res = await call('getFavorites', {});
-      channels = res.channels || [];
+      channels = [...favorites.values()];
       feedTotal = channels.length;
-      feeds = feeds.length ? feeds : [{ key: 'fas', label: S('fasLabel') }];
       setStatus(channels.length ? '' : S('noFav'));
       renderList();
       return;
     }
-    // Cached first: noRefresh serves the stored rows immediately even
-    // when the 12h cache is stale, so the first paint never waits on
-    // a playlist fetch. If the cache WAS stale, a background
-    // force-refresh warms it for the next open (result ignored).
-    const res = await call('getChannels', { feed: currentFeed, limit: PAGE_SIZE, offset: 0, noRefresh: true, platform: PLATFORM });
-    // The server is authoritative about the feed key: if the feed the
-    // app had selected no longer exists (e.g. merged away), follow
-    // what the server returned so the chips stay in sync.
-    currentFeed = res.feed || currentFeed;
-    feeds = res.feeds || feeds;
-    channels = res.channels || [];
-    feedTotal = res.total || channels.length;
-    feedOffset = channels.length;
-    hasMore = feedOffset < feedTotal;
-    renderChips();
-    setStatus(res.refreshed ? S('refreshed') : (channels.length ? '' : S('noChannels')));
+    const rows = await getFeedRows(currentFeed);
+    channels = visibleRows(rows);
+    feedTotal = channels.length;
+    setStatus(channels.length ? '' : S('noChannels'));
     renderList();
-    if (res.stale) {
-      call('getChannels', { feed: currentFeed, force: true, platform: PLATFORM }).catch(() => {});
-    }
   } catch (e) {
-    setStatus(e.message === 'NOT_IN_TELEGRAM' ? S('notInTelegram') : S('loadFail'), true);
-  }
-}
-
-// Infinite scroll: near the bottom of the list, load the next page
-// and append it (no full re-render, so scroll position is kept).
-async function loadMore() {
-  if (loadingMore || !hasMore || query.trim().length >= 2 || currentFeed === 'fav') return;
-  loadingMore = true;
-  const feed = currentFeed;
-  try {
-    const res = await call('getChannels', { feed, limit: PAGE_SIZE, offset: feedOffset, platform: PLATFORM });
-    if (feed !== currentFeed || query.trim().length >= 2) return;
-    const page = res.channels || [];
-    channels = channels.concat(page);
-    feedTotal = res.total || feedTotal;
-    feedOffset += page.length;
-    hasMore = feedOffset < feedTotal;
-    emptyEl.hidden = channels.length !== 0;
-    countEl.textContent = channels.length ? countText(feedTotal) : '';
-    appendRows(page);
-  } catch (e) {
-    // A failed page load is silent — scrolling again retries it.
-  } finally {
-    loadingMore = false;
+    setStatus(S('loadFail'), true);
   }
 }
 
 window.addEventListener('scroll', () => {
-  if (loadingMore || !hasMore || query.trim().length >= 2 || currentFeed === 'fav') return;
-  if (window.innerHeight + window.scrollY > document.body.scrollHeight - 600) loadMore();
+  if (!hasMore || query.trim().length >= 2) return;
+  if (window.innerHeight + window.scrollY > document.body.scrollHeight - 600) loadMoreRows();
 });
 
 favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
 altBtn.addEventListener('click', () => { tryAlternate(); });
-reportBtn.addEventListener('click', async () => {
+// No backend to receive reports: the button opens the bot's support
+// chat (still running on tgcloud, unaffected) so the user can send
+// the channel name there.
+reportBtn.addEventListener('click', () => {
   if (!currentChannel) return;
+  const url = 'https://t.me/watch_satellite_tv_bot';
   try {
-    await call('reportBroken', { channel_id: currentChannel.id, reason: 'playback failed' });
-    setStatus(S('reportOk'));
-  } catch (e) {
-    setStatus(S('reportFail'), true);
-  }
+    if (IN_TELEGRAM && tg && tg.openTelegramLink) tg.openTelegramLink(url);
+    else window.open(url, '_blank');
+  } catch (e) { window.open(url, '_blank'); }
+  setStatus(S('reportHint'));
 });
 searchEl.addEventListener('input', () => {
   query = searchEl.value;
-  // Search always runs across ALL feeds (debounced server search);
+  // Search always runs across ALL feeds (debounced, client-side);
   // clearing the box returns to the current feed's own list.
   clearTimeout(searchTimer);
   const q = query.trim();
@@ -669,9 +861,15 @@ searchEl.addEventListener('input', () => {
   const seq = ++searchSeq;
   searchTimer = setTimeout(async () => {
     try {
-      const res = await call('searchAll', { q, platform: PLATFORM });
+      const res = await searchAllClient(q, {
+        onProgress: (partial) => {
+          if (seq !== searchSeq) return;
+          allResults = partial;
+          renderList();
+        },
+      });
       if (seq !== searchSeq) return;
-      allResults = res.channels || [];
+      allResults = res;
       setStatus(allResults.length ? '' : S('empty'));
       renderList();
     } catch (e) {
@@ -681,39 +879,31 @@ searchEl.addEventListener('input', () => {
   }, 300);
 });
 if (langSelect) {
-  langSelect.addEventListener('change', async () => {
-    const next = langSelect.value;
-    const prev = lang;
-    try {
-      await call('setLanguage', { lang: next });
-      applyLang(next);
-      await loadFeed();
-    } catch (e) {
-      langSelect.value = prev;
-      setStatus(S('loadFail'), true);
-    }
+  langSelect.addEventListener('change', () => {
+    applyLang(langSelect.value);
   });
 }
 
-function telegramCodeLang() {
-  const code = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
-  if (!code) return null;
+function detectLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved && I18N[saved]) return saved;
+  } catch (e) { /* storage unavailable */ }
+  // No initData use: the device/browser language is enough (the
+  // Telegram WebView reports the device language via navigator).
+  const code = navigator.language || '';
   const c = String(code).toLowerCase();
   if (c.startsWith('fa')) return 'fa';
   if (c.startsWith('en')) return 'en';
   if (c.startsWith('zh')) return 'zh';
   if (c.startsWith('ar')) return 'ar';
   if (c.startsWith('ru')) return 'ru';
-  return null;
+  return 'fa';
 }
 
 (async function init() {
-  let initialLang = telegramCodeLang() || 'fa';
-  try {
-    const res = await call('register', {});
-    if (res.lang) initialLang = res.lang;
-  } catch (e) { /* register is best-effort here; loadFeed shows the real error */ }
-  applyLang(initialLang);
+  applyLang(detectLang());
+  await loadHidden();
   await loadFavorites();
   await loadFeed();
 })();
