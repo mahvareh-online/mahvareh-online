@@ -1,8 +1,8 @@
-# شبکه های ماهواره ای آنلاین
+# ماهواره زنده — Watch Satellite TV
 
 <p align="center">
   <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/website-live-red" alt="Website"></a>
-  <a href="https://shabakehaye.mahvareh.workers.dev"><img src="https://img.shields.io/badge/web%20app-live-orange" alt="Web App"></a>
+  <a href="https://mahvareh-online.github.io/app/"><img src="https://img.shields.io/badge/web%20app-live-orange" alt="Web App"></a>
   <a href="https://t.me/watch_satellite_tv_bot"><img src="https://img.shields.io/badge/Telegram-bot-blue?logo=telegram" alt="Telegram Bot"></a>
   <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/channels-20%2C000%2B-red" alt="Channels"></a>
   <a href="https://mahvareh-online.github.io/"><img src="https://img.shields.io/badge/languages-5-brightgreen" alt="Languages"></a>
@@ -17,7 +17,7 @@
 
 |  |  |
 | --- | --- |
-| 🌐 **وب‌اپ** | [shabakehaye.mahvareh.workers.dev](https://shabakehaye.mahvareh.workers.dev) |
+| 🌐 **وب‌اپ** | [mahvareh-online.github.io/app](https://mahvareh-online.github.io/app/) |
 | 🏠 **سایت** | [mahvareh-online.github.io](https://mahvareh-online.github.io/) |
 | 🤖 **ربات تلگرام** | [@watch_satellite_tv_bot](https://t.me/watch_satellite_tv_bot) |
 | 💻 **مخزن کد** | [github.com/mahvareh-online/mahvareh-online](https://github.com/mahvareh-online/mahvareh-online) |
