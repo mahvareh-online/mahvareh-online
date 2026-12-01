@@ -80,7 +80,7 @@ function sendEvent(name, extra) {
 
 const I18N = {
   fa: {
-    brandTitle: 'ماهواره زنده',
+    brandTitle: 'ماهواره آنلاین',
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
     idleText: 'برای تماشا، یه شبکه رو انتخاب کن',
     reportBtn: 'پخش نمی‌شه؟ گزارش بده',

@@ -335,5 +335,17 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
     detectFn.includes('localStorage.getItem(LANG_KEY)'));
 }
 
+// --- Brand name: ماهواره آنلاین ---
+{
+  const manifest = JSON.parse(readFileSync(join(STATIC, 'manifest.webmanifest'), 'utf-8'));
+  check('brand: manifest name is ماهواره آنلاین', manifest.name === 'ماهواره آنلاین');
+  check('brand: manifest short_name is ماهواره آنلاین', manifest.short_name === 'ماهواره آنلاین');
+  check('brand: fa brandTitle is ماهواره آنلاین', appSrc.includes("brandTitle: 'ماهواره آنلاین'"));
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  check('brand: no ماهواره زنده left in the app shell',
+    !indexHtml.includes('ماهواره زنده') && !manifest.name.includes('ماهواره زنده')
+    && !appSrc.includes("brandTitle: 'ماهواره زنده'"));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
