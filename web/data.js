@@ -42,8 +42,24 @@ const FEEDS = {
   // upstream). The UK is 'uk' (not 'gb'). ir.m3u is NOT listed
   // separately — the merged fas feed above IS the Iran feed.
   us: { label: '🇺🇸 آمریکا', url: 'https://iptv-org.github.io/iptv/countries/us.m3u' },
-  tr: { label: '🇹🇷 ترکیه', url: 'https://iptv-org.github.io/iptv/countries/tr.m3u' },
-  sa: { label: '🇸🇦 عربستان', url: 'https://iptv-org.github.io/iptv/countries/sa.m3u' },
+  tr: {
+    label: '🇹🇷 ترکیه',
+    sources: [
+      { key: 'tr', url: 'https://iptv-org.github.io/iptv/countries/tr.m3u' },
+      // DarkNama Turkish channels (24, verified 2026-12-02) — moved
+      // out of the Iran feed at Reza's request (2026-12-02).
+      { key: 'darknama-tr', url: 'https://mahvareh-online.github.io/app/darknama-tr.m3u' },
+    ],
+  },
+  sa: {
+    label: '🇸🇦 عربستان',
+    sources: [
+      { key: 'sa', url: 'https://iptv-org.github.io/iptv/countries/sa.m3u' },
+      // DarkNama Arabic channels (15, incl. DW Arabic, verified
+      // 2026-12-02) — moved out of the Iran feed at Reza's request.
+      { key: 'darknama-ar', url: 'https://mahvareh-online.github.io/app/darknama-ar.m3u' },
+    ],
+  },
   ae: { label: '🇦🇪 امارات', url: 'https://iptv-org.github.io/iptv/countries/ae.m3u' },
   de: { label: '🇩🇪 آلمان', url: 'https://iptv-org.github.io/iptv/countries/de.m3u' },
   fr: { label: '🇫🇷 فرانسه', url: 'https://iptv-org.github.io/iptv/countries/fr.m3u' },

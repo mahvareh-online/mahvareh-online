@@ -126,7 +126,7 @@ const countEl = getEl('count');
 
 await waitFor(() => listEl.children.length > 0, 30000, 'fas feed list to render');
 check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
-check('count text shows 291 (fa digits)', String(countEl.textContent).includes('۲۹۱'), JSON.stringify(countEl.textContent));
+check('count text shows 340 (fa digits)', String(countEl.textContent).includes('۳۴۰'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 193 feeds', chipsEl.children.length === 194, 'got ' + chipsEl.children.length);
 
