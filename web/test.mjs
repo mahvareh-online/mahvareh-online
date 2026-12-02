@@ -151,7 +151,8 @@ check('app.js: play event wired with feed+channel_id',
   appSrc.includes("sendEvent('play', { feed: c.feed, channel_id: c.id })"));
 check('app.js: feed_open wired', appSrc.includes("sendEvent('feed_open', { feed: currentFeed })"));
 check('app.js: app_open wired once in init', (appSrc.match(/sendEvent\('app_open'\)/g) || []).length === 1);
-check('app.js: report event wired', appSrc.includes("sendEvent('report')"));
+check('app.js: report event carries channel', appSrc.includes("sendEvent('report', { feed: currentChannel.feed, channel_id: currentChannel.id })"));
+check('app.js: play_failed event sent once per attempt', appSrc.includes("sendEvent('play_failed', { feed: c.feed, channel_id: c.id })") && appSrc.includes('failedSent'));
 check('app.js: favorite add/remove wired',
   appSrc.includes("sendEvent(favorites.has(c.id) ? 'favorite_add' : 'favorite_remove'"));
 
@@ -290,29 +291,53 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
     { ACCOUNT_ID: 'f25a0c789fab71c00b1a76ac5aad3b1e' }, // no AE_READ_TOKEN
   );
   const text = await res.text();
-  check('GET /stats without token -> 200 not-configured page',
-    res.status === 200 && text.includes('توکن خواندن آمار هنوز تنظیم نشده است'), String(res.status));
+  check('GET /stats (public page removed) -> 200 private notice',
+    res.status === 200 && text.includes('آمار این سرویس عمومی نیست'), String(res.status));
+}
+{
+  const res = await worker.default.fetch(
+    new Request('https://shabakehaye.mahvareh.workers.dev/stats.json', { method: 'GET' }),
+    { ACCOUNT_ID: 'f25a0c789fab71c00b1a76ac5aad3b1e' }, // no AE_READ_TOKEN
+  );
+  const body = await res.json();
+  check('GET /stats.json without token -> 503 stats_not_configured',
+    res.status === 503 && body.error === 'stats_not_configured', String(res.status));
 }
 {
   const today = new Date().toISOString().slice(0, 10);
-  const html = worker.renderStatsHtml({
+  const data = worker.buildStatsJson({
     dau: [['2026-11-30', 900], [today, 1022]],
     totals: [['app_open', 1500.4], ['play', 3200.2], ['search', 400], ['favorite_add', 55], ['report', 3]],
     topFeeds: [['fas', 800.1], ['us', 120]],
     topChannels: [['fas|https://cp11.adabmedia.com/hls2/tv3test.m3u8', 45.6]],
     topCountries: [['IR', 2900], ['DE', 12]],
-  });
-  check('renderStatsHtml: Persian headings', html.includes('کاربران فعال روزانه') && html.includes('محبوب‌ترین فیدها') && html.includes('پرپخش‌ترین کانال‌ها') && html.includes('کشورها'));
-  check('renderStatsHtml: today DAU shown', html.includes('۱٬۰۲۲') || html.includes('1022'));
-  check('renderStatsHtml: channel id shortened, not raw URL dump', html.includes('fas — cp11.adabmedia.com/hls2/tv3test.m3u8'));
-  check('renderStatsHtml: totals shown', html.includes('۳٬۲۰۰') || html.includes('3200'));
-  const evil = worker.renderStatsHtml({
-    dau: [], totals: [], topFeeds: [['<script>alert(1)</script>', 5]], topChannels: [], topCountries: [],
-  });
-  check('renderStatsHtml: escapes HTML in feed names',
-    evil.includes('&lt;script&gt;') && !evil.includes('<script>alert'));
-  const empty = worker.renderStatsHtml({ dau: [], totals: [], topFeeds: [], topChannels: [], topCountries: [] });
-  check('renderStatsHtml: empty data renders with empty states', empty.includes('هنوز داده‌ای نیست'));
+    playsByDay: [[today, 3200.2]],
+    searchesByDay: [[today, 400]],
+    topFavorites: [['fas|https://cp11.adabmedia.com/hls2/tv3test.m3u8', 12]],
+    playsByFeed: [['fas', 2500], ['us', 300]],
+    dauByCountry: [['IR', 800], ['DE', 150]],
+    hourly: [[20, 500], [21, 700]],
+    topReports: [['fas|https://ncdn.telewebion.ir/tv3/live/playlist.m3u8', 9]],
+    playFailedByChannel: [['fas|https://ncdn.telewebion.ir/tv3/live/playlist.m3u8', 30]],
+    totalUsers7d: [[4200]],
+  }, '2026-12-02 12:00:00 UTC');
+  check('buildStatsJson: shape', data.updatedAt === '2026-12-02 12:00:00 UTC'
+    && data.dau.length === 2 && data.totals.length === 5 && data.topFeeds.length === 2
+    && data.topChannels.length === 1 && data.topCountries.length === 2);
+  check('buildStatsJson: today DAU', data.dau.find((d) => d.day === today)?.users === 1022);
+  check('buildStatsJson: counts rounded (no sampling fractions)', data.totals.find((t) => t.event === 'play')?.n === 3200);
+  check('buildStatsJson: channel id shortened, not raw URL dump',
+    data.topChannels[0].channel === 'fas — cp11.adabmedia.com/hls2/tv3test.m3u8');
+  check('buildStatsJson: new series present', data.playsByDay.length === 1
+    && data.searchesByDay.length === 1 && data.topFavorites.length === 1
+    && data.playsByFeed.length === 2 && data.dauByCountry.length === 2
+    && data.hourly.length === 2 && data.topReports.length === 1
+    && data.playFailedByChannel.length === 1);
+  check('buildStatsJson: totalUsers7d', data.totalUsers7d === 4200);
+  const empty = worker.buildStatsJson({ dau: [], totals: [], topFeeds: [], topChannels: [], topCountries: [] }, 'x');
+  check('buildStatsJson: empty data -> empty arrays',
+    empty.dau.length === 0 && empty.totals.length === 0 && empty.topFeeds.length === 0
+    && empty.playsByDay.length === 0 && empty.totalUsers7d === 0);
 }
 
 // --- PWA: installable as an app ---

@@ -757,8 +757,16 @@ function play(c, keepTried) {
   const isHls = url.toLowerCase().includes('.m3u8');
   // Only the newest play may show a failure: a stale error from the
   // previous stream must not blank the current one.
+  // failedSent: one 'play_failed' analytics event per attempt — fail()
+  // can fire from both the native play() rejection and the hls.js
+  // fatal-error path, and the success rate must not double-count.
+  let failedSent = false;
   const fail = (msg) => {
     if (seq !== playSeq) return;
+    if (!failedSent) {
+      failedSent = true;
+      sendEvent('play_failed', { feed: c.feed, channel_id: c.id });
+    }
     if (pseudoFs) exitPseudoFullscreen();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
@@ -936,7 +944,7 @@ altBtn.addEventListener('click', () => { tryAlternate(); });
 // the channel name there.
 reportBtn.addEventListener('click', () => {
   if (!currentChannel) return;
-  sendEvent('report');
+  sendEvent('report', { feed: currentChannel.feed, channel_id: currentChannel.id });
   const url = 'https://t.me/watch_satellite_tv_bot';
   try {
     if (IN_TELEGRAM && tg && tg.openTelegramLink) tg.openTelegramLink(url);
