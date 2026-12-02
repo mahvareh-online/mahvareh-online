@@ -21,6 +21,18 @@ const FEEDS = {
     sources: [
       { key: 'persiana', url: 'https://raw.githubusercontent.com/Samhouston010/persiana-tv-epg/main/final.m3u' },
       { key: 'fas', url: 'https://iptv-org.github.io/iptv/languages/fas.m3u' },
+      // DarkNama (FaTv) — curated Persian TV list from DarkNamaTv/FaTv
+      // (data/channels.json, 330 channels). 88 channels that are NOT
+      // already in the app were verified live 2026-12-02 (HTTP 200 +
+      // valid playlist) and baked into darknama.m3u (static/ + web/,
+      // served from Pages). 58 have CORS * (play everywhere); 30 have
+      // no CORS (iOS only — their hosts are in NO_CORS_HOSTS below).
+      // The other 242 FaTv channels are already in the app (143),
+      // http-only (37), or dead from here (57 + 5 redirects). The M3U
+      // is a snapshot — re-generate it from channels.json when FaTv
+      // updates. It is a SOURCE of the Iran feed, not a separate
+      // feed (Reza, 2026-12-02: no separate DarkNama feed).
+      { key: 'darknama', url: 'https://mahvareh-online.github.io/app/darknama.m3u' },
     ],
   },
   // Country feeds — one iptv-org playlist each, Iran first. No probe
@@ -568,7 +580,30 @@ const DEAD_URLS = new Set([
 ]);
 
 // Hosts whose streams send no CORS header (iPhone native HLS only).
-const NO_CORS_HOSTS = ['abntv.live'];
+const NO_CORS_HOSTS = [
+  'abntv.live',
+  // DarkNama (FaTv) no-CORS hosts — probed 2026-12-02: these 30
+  // channels return a valid playlist but no CORS header, so they
+  // play on iOS (native HLS) only. Full hostnames are used (not a
+  // parent domain) wherever a sibling host on the same domain DOES
+  // have CORS — notably cp12.adabmedia.com (cp11 has CORS *).
+  'alpha.tv.online.tm',
+  'amagi.tv',
+  'c5c391eb5d6c43019e76edc4ea5c726b.mediatailor.us-east-1.amazonaws.com',
+  'cp12.adabmedia.com',
+  'd234zyvf3b6a4t.cloudfront.net',
+  'daioncdn.net',
+  'duhnet.tv',
+  'fa.imamhusseintv.com',
+  'live-hls-web-aja.getaj.net',
+  'rkhubpaomb.turknet.ercdn.net',
+  'rnttwmjcin.turknet.ercdn.net',
+  'service-stitcher.clusters.pluto.tv',
+  'stream-us-east-1.getpublica.com',
+  'stream.skynewsarabia.com',
+  'stream01.gaplication.com',
+  'turnerlive.warnermediacdn.com',
+];
 
 // Feed cache TTL (same as the server's REFRESH_AFTER_S).
 const REFRESH_AFTER_S = 12 * 3600;

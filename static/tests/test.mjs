@@ -33,6 +33,20 @@ check('EXTRA_FAS: 108 rows', D.EXTRA_FAS.length === 108);
 check('PLAYABLE_FAS: 142 urls', D.PLAYABLE_FAS.size === 142);
 check('PERSIANA_DEAD: 19 urls', D.PERSIANA_DEAD.size === 19);
 
+// --- DarkNama (FaTv) channels — a source of the Iran feed, NOT a
+// separate feed (Reza, 2026-12-02) ---
+check('fas has darknama source', D.FEEDS.fas.sources.some((s) => s.key === 'darknama' && s.url === 'https://mahvareh-online.github.io/app/darknama.m3u'));
+check('no separate darknama feed', !D.FEEDS.darknama);
+const darknamaM3u = readFileSync(join(STATIC, 'darknama.m3u'), 'utf-8');
+const darknamaRows = D.parseM3u(darknamaM3u);
+check('darknama.m3u parses to 88 channels', darknamaRows.length === 88, String(darknamaRows.length));
+check('darknama.m3u all https', darknamaRows.every((r) => r.url.startsWith('https://')));
+check('darknama.m3u no dup urls', new Set(darknamaRows.map((r) => r.url)).size === 88);
+check('NO_CORS_HOSTS: 17 entries', D.NO_CORS_HOSTS.length === 17, String(D.NO_CORS_HOSTS.length));
+check('isNoCorsUrl: cp12 adabmedia (no CORS)', D.isNoCorsUrl('https://cp12.adabmedia.com/hls/funplus/stream.m3u8') === true);
+check('isNoCorsUrl: cp11 adabmedia (has CORS) not flagged', D.isNoCorsUrl('https://cp11.adabmedia.com/hls2/sport.m3u8') === false);
+check('isNoCorsUrl: daioncdn.net subdomain', D.isNoCorsUrl('https://trt.daioncdn.net/hls/x.m3u8') === true);
+
 // --- filter unit checks ---
 check('isUnplayableUrl: .mpd', D.isUnplayableUrl('https://x.example.com/a.mpd') === true);
 check('isUnplayableUrl: onetv.app', D.isUnplayableUrl('https://ca-rt.onetv.app/hls/x.m3u8') === true);
