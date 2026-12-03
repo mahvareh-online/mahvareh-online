@@ -270,8 +270,15 @@ const tvCss = readFileSync(join(TV, 'styles.css'), 'utf-8');
 check('player overlay uses explicit edges (no inset shorthand)',
   tvCss.includes('.player-overlay') && !/\.player-overlay\s*\{[^}]*inset:/s.test(tvCss)
   && tvCss.includes('top: 0') && tvCss.includes('bottom: 0'));
-check('TV grid has roomier tiles (min 380px, gap 28px)',
-  tvCss.includes('minmax(380px, 1fr)') && tvCss.includes('gap: 28px'));
+// Spacing is margins, NOT `gap`: old TV browsers ignore `gap` in
+// flexbox and grid, which left every button and tile touching no
+// matter how large the gap was set (Reza, 2026-12-03).
+check('TV styles use no CSS gap property (margins instead)',
+  !/^\s*gap:/m.test(tvCss));
+check('TV grid has roomy margin spacing (18px tiles)',
+  tvCss.includes('.grid > li { margin: 18px; }') && tvCss.includes('margin: -18px;'));
+check('TV tiles keep text 32px from the logo',
+  tvCss.includes('margin-inline-end: 32px;'));
 
 // «منبع دیگه»: same regression as the phone app (2026-12-01) — the
 // fas feed holds both «شبکه 1» (ncdn) and its sdm alternate.

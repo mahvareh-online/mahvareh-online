@@ -40,8 +40,8 @@ body {
   overflow-x: hidden;
 }
 .app { max-width: 1920px; margin: 0 auto; padding: 36px 56px 48px; }
-.topbar { display: flex; align-items: center; gap: 32px; padding-bottom: 28px; }
-.brand { display: flex; flex-direction: column; }
+.topbar { display: flex; align-items: center; padding-bottom: 28px; }
+.brand { display: flex; flex-direction: column; margin-inline-end: 32px; }
 .brand-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 44px; font-weight: 800; line-height: 1.2; }
 .brand-sub { font-size: 24px; color: var(--muted); }
 .lang-select {
@@ -58,11 +58,15 @@ body {
 }
 .lang-select.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
 
-/* Feed chips: one horizontal row, scrolls with focus. */
-.chips { display: flex; gap: 28px; overflow-x: auto; padding: 8px 4px 20px; scrollbar-width: none; }
+/* Feed chips: one horizontal row, scrolls with focus.
+   Spacing is via margins, NOT the `gap` property — old TV browsers
+   ignore `gap` in flexbox, which is why the buttons touched each
+   other no matter how large the gap was set. */
+.chips { display: flex; overflow-x: auto; padding: 8px 4px 20px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: 0 0 auto;
+  margin-inline-end: 28px;
   padding: 16px 32px;
   border-radius: 999px;
   border: 2px solid var(--border);
@@ -75,11 +79,12 @@ body {
   white-space: nowrap;
 }
 .chip.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; }
+.chip:last-child { margin-inline-end: 0; }
 .chip.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.05); }
 
 /* Search: a full-width field under the chips. On a TV the remote
    opens the on-screen keyboard when the field is focused. */
-.search-row { display: flex; gap: 20px; margin: 8px 4px 20px; }
+.search-row { display: flex; margin: 8px 4px 20px; }
 .search-input {
   flex: 1;
   min-width: 0;
@@ -96,6 +101,7 @@ body {
 .search-input.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
 .search-clear {
   flex: 0 0 auto;
+  margin-inline-start: 20px;
   padding: 18px 28px;
   border-radius: 999px;
   border: 2px solid var(--border);
@@ -109,18 +115,21 @@ body {
 .search-clear.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
 
 .count { font-size: 24px; color: var(--muted); margin: 12px 4px 20px; }
+/* Grid spacing is via margins on the tiles, NOT `gap` — old TV
+   browsers ignore grid `gap` too, which left the tiles touching.
+   Each tile carries half the spacing (18px) on every side, and the
+   grid's negative margin keeps the outer edges aligned. */
 .grid {
   list-style: none;
-  margin: 0;
+  margin: -18px;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-  gap: 36px;
 }
+.grid > li { margin: 18px; }
 .tile {
   display: flex;
   align-items: center;
-  gap: 32px;
   width: 100%;
   min-height: 168px;
   text-align: start;
@@ -133,11 +142,12 @@ body {
   cursor: pointer;
   outline: none;
 }
-.tile-logo { width: 112px; height: 112px; border-radius: 14px; object-fit: contain; background: #fff; flex: 0 0 auto; }
+.tile-logo { width: 112px; height: 112px; border-radius: 14px; object-fit: contain; background: #fff; flex: 0 0 auto; margin-inline-end: 32px; }
 .tile-play {
   width: 112px; height: 112px; border-radius: 14px;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
   flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  margin-inline-end: 32px;
 }
 .tile-play svg { width: 48px; height: 48px; fill: #fff; margin-inline-start: 4px; }
 .tile-body { flex: 1; min-width: 0; }
@@ -200,12 +210,14 @@ body {
 }
 .player-exit.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.08); }
 .player-bar {
-  display: flex; align-items: center; gap: 20px;
+  display: flex; align-items: center;
   /* Overscan-safe: keep the bar clear of the TV's cropped edges. */
   padding: 20px 40px 32px;
   background: rgba(13, 13, 15, 0.95);
   border-top: 1px solid var(--border);
 }
+.player-bar > * { margin-inline-end: 20px; }
+.player-bar > *:last-child { margin-inline-end: 0; }
 .np-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 32px; }
 .np-group { font-size: 24px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 16px; }
 .player-status { font-size: 24px; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
