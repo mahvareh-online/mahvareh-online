@@ -37,21 +37,24 @@ const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
 // The app reports exactly ONE event: 'app_open', once per tab. That
 // is the only stat the app collects — how many users it has. No
 // play, search, favorite, report, or feed events are sent, and the
-// Worker only counts distinct sessions (total users) from app_open.
-// sendEvent(name, extra) reports one aggregate event to the Worker
+// Worker only counts distinct users (total users) from app_open.
+// sendEvent(name) reports one aggregate event to the Worker
 // /event endpoint (ABSOLUTE URL, not same-origin) so stats are
 // recorded no matter where the app is opened from — the Worker URL,
 // GitHub Pages, or a local file. The Worker allows cross-origin
 // posts to /event (CORS *). ANONYMOUS by design: no IP, no Telegram
 // id, no persistent user id, no search query text, no free text of
-// any kind. The only identity is a random per-tab session id
-// (regenerated every tab session, stored in sessionStorage).
-// Fire-and-forget: fetch({keepalive: true}), no await, no retry,
-// never throws. The payload is exactly {event, session}.
+// any kind. The only identity is a random per-BROWSER id
+// (generated once, stored in localStorage — the same browser keeps
+// the same id across tabs and days, so the Worker counts real users,
+// not sessions; a new tab does NOT create a new user). Clearing
+// browser data resets it. Fire-and-forget: fetch({keepalive: true}),
+// no await, no retry, never throws. The payload is exactly
+// {event, session}.
 const EVENT_ALLOWLIST = new Set(['app_open']);
-const SESSION_KEY = 'msat_session';
+const SESSION_KEY = 'msat_user';
 let sessionId = '';
-try { sessionId = sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) { sessionId = ''; }
+try { sessionId = localStorage.getItem(SESSION_KEY) || ''; } catch (e) { sessionId = ''; }
 if (!sessionId) {
   try {
     sessionId = (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -60,7 +63,7 @@ if (!sessionId) {
   } catch (e) {
     sessionId = 's' + Math.random().toString(36).slice(2) + Date.now().toString(36);
   }
-  try { sessionStorage.setItem(SESSION_KEY, sessionId); } catch (e) { /* in-memory only */ }
+  try { localStorage.setItem(SESSION_KEY, sessionId); } catch (e) { /* in-memory only */ }
 }
 
 function sendEvent(name) {

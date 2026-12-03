@@ -22,19 +22,21 @@
 //     once per tab. Payload is exactly {event, session}: no IP, no
 //     Telegram user id, no persistent user id, no search query text,
 //     no free text of any kind. The only identity is a random
-//     per-tab session id (regenerated every tab session). The app
-//     posts to the ABSOLUTE Worker URL, so events are recorded no
-//     matter where the app is opened from (Worker, GitHub Pages, or
-//     a local file) — /event answers CORS * (OPTIONS preflight +
-//     Access-Control-Allow-Origin on every response). The Worker
-//     adds only the 2-letter country from request.cf.country — it
-//     never reads or stores CF-Connecting-IP, User-Agent, or any
-//     other header. One data point per event in the
-//     `satellite_tv_events` dataset (binding EVENTS): indexes
-//     [event]; blobs [session, '', '', country]; doubles [1].
-//     Retention: 3 months. If the binding is missing (local dev)
-//     the write is skipped and the endpoint still returns 204 —
-//     analytics never breaks the app.
+//     per-BROWSER id (generated once, stored in the browser's
+//     localStorage — the same browser keeps the same id across tabs
+//     and days, so the Worker counts real users, not sessions).
+//     The app posts to the ABSOLUTE Worker URL, so events are
+//     recorded no matter where the app is opened from (Worker,
+//     GitHub Pages, or a local file) — /event answers CORS *
+//     (OPTIONS preflight + Access-Control-Allow-Origin on every
+//     response). The Worker adds only the 2-letter country from
+//     request.cf.country — it never reads or stores
+//     CF-Connecting-IP, User-Agent, or any other header. One data
+//     point per event in the `satellite_tv_events` dataset (binding
+//     EVENTS): indexes [event]; blobs [session, '', '', country];
+//     doubles [1]. Retention: 3 months. If the binding is missing
+//     (local dev) the write is skipped and the endpoint still
+//     returns 204 — analytics never breaks the app.
 //   GET /stats.json — the ONE stat as JSON (for Reza's private Muse
 //     Space): { updatedAt, appUsers, botUsers, totalUsers }.
 //     appUsers = all-time distinct app_open sessions; botUsers =
@@ -183,11 +185,13 @@ async function fetchStatsData(env) {
 // + bot users (registered Telegram users, from the snapshot below).
 export function buildStatsJson(rows, updatedAt) {
   const num = (v) => Math.round(Number(v) || 0);
-  // All-time distinct sessions (no 7-day filter): the total app users
-  // over the app's whole lifetime. Note this counts distinct app
-  // sessions, not Telegram accounts — a user opening a new tab
-  // gets a new session id, so it runs a little above the bot's
-  // registered-users total.
+  // All-time distinct per-browser ids (no 7-day filter): the total
+  // app users over the app's whole lifetime. The id is generated
+  // once per browser and stored in localStorage, so one user counts
+  // once no matter how many tabs or days they open the app.
+  // (Before 2026-12-03 the id was per-tab sessionStorage, so the
+  // count overcounted; those old per-tab ids stay in the dataset
+  // until the 3-month AE retention ages them out.)
   const appUsers = num((rows.totalUsers || [])[0]?.[0]);
   const botUsers = num(BOT_STATS_SNAPSHOT.usersTotal);
   return {

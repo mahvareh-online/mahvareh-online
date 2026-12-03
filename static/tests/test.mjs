@@ -139,8 +139,9 @@ check('app.js: no other event is sent',
   !appSrc.includes("sendEvent('play'") && !appSrc.includes("sendEvent('feed_open'")
   && !appSrc.includes("sendEvent('search'") && !appSrc.includes("sendEvent('favorite_")
   && !appSrc.includes("sendEvent('report'") && !appSrc.includes("sendEvent('play_failed'"));
-check('app.js: session id is random per tab (sessionStorage + randomUUID)',
-  appSrc.includes('msat_session') && appSrc.includes('randomUUID'));
+check('app.js: user id is persistent per browser (localStorage, not sessionStorage)',
+  appSrc.includes('msat_user') && appSrc.includes('localStorage')
+  && !appSrc.includes('msat_session') && !appSrc.includes('sessionStorage'));
 {
   const fnBody = appSrc.slice(appSrc.indexOf('function sendEvent'), appSrc.indexOf('function sendEvent') + 900);
   check('app.js: sendEvent payload has no query text', !fnBody.includes('query'));
