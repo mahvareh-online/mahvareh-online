@@ -275,6 +275,16 @@ check('player overlay uses explicit edges (no inset shorthand)',
 // matter how large the gap was set (Reza, 2026-12-03).
 check('TV styles use no CSS gap property (margins instead)',
   !/^\s*gap:/m.test(tvCss));
+// Tile layout: the flex row lives in a <div class="tile-inner">
+// inside the <button>, NOT on the button itself — old TV browsers
+// do not lay out flexbox correctly inside a <button>, so the logo
+// and the text collapsed together (Reza, 2026-12-03).
+check('tile button is not a flex container',
+  !/\.tile\s*\{[^}]*display:\s*flex/s.test(tvCss));
+check('tile inner div is the flex row',
+  tvCss.includes('.tile-inner { display: flex;'));
+check('tile logo gap is a physical margin (not logical)',
+  tvCss.includes('[dir="rtl"] .tile-logo') && tvCss.includes('margin-left: 32px;'));
 check('TV grid has roomy margin spacing (18px tiles)',
   tvCss.includes('.grid > li { margin: 18px; }') && tvCss.includes('margin: -18px;'));
 check('TV tiles keep text 32px from the logo',

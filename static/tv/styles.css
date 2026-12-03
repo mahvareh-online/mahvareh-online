@@ -128,8 +128,7 @@ body {
 }
 .grid > li { margin: 18px; }
 .tile {
-  display: flex;
-  align-items: center;
+  display: block;
   width: 100%;
   min-height: 168px;
   text-align: start;
@@ -142,13 +141,20 @@ body {
   cursor: pointer;
   outline: none;
 }
-.tile-logo { width: 112px; height: 112px; border-radius: 14px; object-fit: contain; background: #fff; flex: 0 0 auto; margin-inline-end: 32px; }
+/* The flex row lives here (a plain <div>), not on the <button>:
+   old TV browsers do not lay out flexbox correctly inside a
+   <button>, so the logo and the text collapsed together. The logo
+   margin is a physical margin, not a logical one, so it works even
+   where logical properties are unsupported. */
+.tile-inner { display: flex; align-items: center; }
+.tile-logo { width: 112px; height: 112px; border-radius: 14px; object-fit: contain; background: #fff; flex: 0 0 auto; }
 .tile-play {
   width: 112px; height: 112px; border-radius: 14px;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
   flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
-  margin-inline-end: 32px;
 }
+[dir="rtl"] .tile-logo, [dir="rtl"] .tile-play { margin-left: 32px; }
+[dir="ltr"] .tile-logo, [dir="ltr"] .tile-play { margin-right: 32px; }
 .tile-play svg { width: 48px; height: 48px; fill: #fff; margin-inline-start: 4px; }
 .tile-body { flex: 1; min-width: 0; }
 .tile-name {

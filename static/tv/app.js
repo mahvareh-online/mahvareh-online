@@ -652,8 +652,15 @@ function makeTile(c) {
   group.textContent = c.group || '';
   body.appendChild(name);
   body.appendChild(group);
-  btn.appendChild(logoEl);
-  btn.appendChild(body);
+  // The layout lives in a <div> inside the <button>, NOT on the
+  // button itself: old TV browsers do not lay out flexbox correctly
+  // inside a <button> (the logo and the text collapse together no
+  // matter the gap/margin). A plain <div> flexes reliably.
+  const inner = document.createElement('div');
+  inner.className = 'tile-inner';
+  inner.appendChild(logoEl);
+  inner.appendChild(body);
+  btn.appendChild(inner);
   btn.addEventListener('click', () => play(c));
   li.appendChild(btn);
   return { li, btn };
