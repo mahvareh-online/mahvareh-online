@@ -363,9 +363,39 @@ function activateFocused() {
   }
 }
 
+let lastKey = '';
+let lastKeyAt = 0;
+let lastKeyType = '';
+
 function onKey(e) {
-  const k = e && e.key;
+  // TV browsers are inconsistent: some send e.key ('Enter',
+  // 'ArrowLeft'), some only set e.keyCode (13, 37-40), and some
+  // fire keypress instead of keydown for the remote OK button.
+  // Accept all of them so the remote always works.
+  let k = e && e.key;
+  const kc = e && typeof e.keyCode === 'number' ? e.keyCode : 0;
+  if (!k && kc) {
+    if (kc === 13) k = 'Enter';
+    else if (kc === 37) k = 'ArrowLeft';
+    else if (kc === 38) k = 'ArrowUp';
+    else if (kc === 39) k = 'ArrowRight';
+    else if (kc === 40) k = 'ArrowDown';
+    else if (kc === 27) k = 'Escape';
+    else if (kc === 8 || kc === 461) k = 'BrowserBack';
+    else if (kc >= 49 && kc <= 57) k = String(kc - 48);
+  }
   if (!k) return;
+  // Dedup across event types only: keydown and keypress can both
+  // fire for one remote press. Ignore a keypress for the same key
+  // that arrives right after its keydown, so Enter does not
+  // activate (play) twice. Two presses of the same type (the user
+  // pressing twice) are always processed.
+  const now = Date.now();
+  const type = (e && e.type) || '';
+  if (type !== lastKeyType && k === lastKey && now - lastKeyAt < 150) return;
+  lastKey = k;
+  lastKeyAt = now;
+  lastKeyType = type;
   // Number keys 1-9 jump straight to a feed chip.
   if (playerOpen === false && /^[1-9]$/.test(k)) {
     const idx = parseInt(k, 10) - 1;
@@ -386,6 +416,9 @@ function onKey(e) {
 }
 
 document.addEventListener('keydown', onKey);
+// Fallback for TV browsers that fire keypress (not keydown) for the
+// remote OK button. The dedup above keeps one press from acting twice.
+document.addEventListener('keypress', onKey);
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('resize', () => { cols = computeCols(); });
 }

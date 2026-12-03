@@ -39,8 +39,8 @@ body {
   line-height: 1.5;
   overflow-x: hidden;
 }
-.app { max-width: 1920px; margin: 0 auto; padding: 28px 48px 40px; }
-.topbar { display: flex; align-items: center; gap: 24px; padding-bottom: 20px; }
+.app { max-width: 1920px; margin: 0 auto; padding: 36px 56px 48px; }
+.topbar { display: flex; align-items: center; gap: 32px; padding-bottom: 28px; }
 .brand { display: flex; flex-direction: column; }
 .brand-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 44px; font-weight: 800; line-height: 1.2; }
 .brand-sub { font-size: 24px; color: var(--muted); }
@@ -59,11 +59,11 @@ body {
 .lang-select.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
 
 /* Feed chips: one horizontal row, scrolls with focus. */
-.chips { display: flex; gap: 16px; overflow-x: auto; padding: 8px 4px 16px; scrollbar-width: none; }
+.chips { display: flex; gap: 20px; overflow-x: auto; padding: 8px 4px 20px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: 0 0 auto;
-  padding: 14px 28px;
+  padding: 16px 32px;
   border-radius: 999px;
   border: 2px solid var(--border);
   background: var(--surface);
@@ -77,45 +77,45 @@ body {
 .chip.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; }
 .chip.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.05); }
 
-.count { font-size: 24px; color: var(--muted); margin: 8px 4px 16px; }
+.count { font-size: 24px; color: var(--muted); margin: 12px 4px 20px; }
 .grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 28px;
 }
 .tile {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
   width: 100%;
-  min-height: 132px;
+  min-height: 168px;
   text-align: start;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 18px;
-  padding: 16px 20px;
+  border-radius: 20px;
+  padding: 20px 24px;
   color: var(--text);
   font-family: inherit;
   cursor: pointer;
   outline: none;
 }
-.tile-logo { width: 96px; height: 96px; border-radius: 12px; object-fit: contain; background: #fff; flex: 0 0 auto; }
+.tile-logo { width: 112px; height: 112px; border-radius: 14px; object-fit: contain; background: #fff; flex: 0 0 auto; }
 .tile-play {
-  width: 96px; height: 96px; border-radius: 12px;
+  width: 112px; height: 112px; border-radius: 14px;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
   flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
 }
-.tile-play svg { width: 40px; height: 40px; fill: #fff; margin-inline-start: 4px; }
+.tile-play svg { width: 48px; height: 48px; fill: #fff; margin-inline-start: 4px; }
 .tile-body { flex: 1; min-width: 0; }
 .tile-name {
   font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif;
-  font-weight: 700; font-size: 28px; line-height: 1.3;
+  font-weight: 700; font-size: 30px; line-height: 1.3;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.tile-group { font-size: 22px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-group { font-size: 24px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile.playing { border-color: var(--accent); }
 /* The focus ring: bright white outline + glow + slight scale, so the
    focused tile is unmissable from the couch. */
@@ -125,12 +125,12 @@ body {
   transform: scale(1.03);
   background: var(--surface2);
 }
-.empty { text-align: center; color: var(--muted); padding: 60px 0; font-size: 28px; }
-.status { margin: 20px 4px 0; font-size: 24px; color: var(--muted); min-height: 36px; }
+.empty { text-align: center; color: var(--muted); padding: 80px 0; font-size: 28px; }
+.status { margin: 28px 4px 0; font-size: 24px; color: var(--muted); min-height: 36px; }
 .status.error { color: #ff9a9a; }
 .hint {
-  margin: 24px 4px 0;
-  padding-top: 16px;
+  margin: 32px 4px 0;
+  padding-top: 20px;
   border-top: 1px solid var(--border);
   font-size: 24px;
   color: var(--muted);
@@ -140,9 +140,11 @@ body {
    the bar at the bottom holds the channel name, status, and the
    three remote-navigable buttons (alternate source / favorite /
    back). The overlay itself is the fullscreen — no dependency on the
-   browser's fullscreen API, which many TV browsers lack. */
+   browser's fullscreen API, which many TV browsers lack.
+   Position is set with explicit top/right/bottom/left (NOT the
+   `inset` shorthand) because older TV browsers do not support it. */
 .player-overlay {
-  position: fixed; inset: 0; z-index: 1000;
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000;
   background: #000;
   display: flex; flex-direction: column;
 }

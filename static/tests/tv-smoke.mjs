@@ -209,6 +209,35 @@ key('Escape');
 check('Back/Escape closes the player', ev('playerOpen') === false && overlayEl.hidden === true);
 check('Back returns focus to the played tile', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
 
+// TV remote compatibility (Reza's Panasonic, 2026-12-03): some TV
+// browsers do not set e.key — they only set e.keyCode — and some
+// fire keypress instead of keydown for the OK button. The player
+// must open from a bare keyCode 13, and a keypress Enter must not
+// double-activate.
+function keyCodeOnly(kc) {
+  (listeners.keydown || []).forEach((fn) => fn({ keyCode: kc, preventDefault() {} }));
+}
+keyCodeOnly(13);
+check('keyCode-only Enter (no e.key) plays the focused channel', ev('playerOpen') === true && overlayEl.hidden === false);
+key('Escape');
+check('Escape closes the player again', ev('playerOpen') === false);
+// keypress Enter right after a keydown Enter must not play twice:
+// one keydown Enter opens the player; the duplicate keypress is ignored.
+key('Enter');
+const firstChannel = ev('currentChannel && currentChannel.name');
+(listeners.keypress || []).forEach((fn) => fn({ key: 'Enter', type: 'keypress', preventDefault() {} }));
+check('keypress Enter duplicate does not re-play', ev('playerOpen') === true && ev('currentChannel && currentChannel.name') === firstChannel);
+key('Escape');
+
+// Player overlay positioning: old TV browsers do not support the
+// `inset` shorthand, so the overlay must use explicit edges.
+const tvCss = readFileSync(join(TV, 'styles.css'), 'utf-8');
+check('player overlay uses explicit edges (no inset shorthand)',
+  tvCss.includes('.player-overlay') && !/\.player-overlay\s*\{[^}]*inset:/s.test(tvCss)
+  && tvCss.includes('top: 0') && tvCss.includes('bottom: 0'));
+check('TV grid has roomier tiles (min 380px, gap 28px)',
+  tvCss.includes('minmax(380px, 1fr)') && tvCss.includes('gap: 28px'));
+
 // «منبع دیگه»: same regression as the phone app (2026-12-01) — the
 // fas feed holds both «شبکه 1» (ncdn) and its sdm alternate.
 const base1 = ev('feedCache.get("fas").rows.find(r => r.name === "شبکه 1")');
