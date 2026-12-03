@@ -127,15 +127,18 @@ check('app.js: CloudStorage with localStorage fallback', appSrc.includes('CloudS
 // (absolute URL, so stats are recorded from any host — Worker,
 // GitHub Pages, or a local file). The no-backend checks above still
 // hold: no /api, no auth, no tgcloud.
+// The app reports exactly ONE event — 'app_open', once per tab.
+// That is the only stat the app collects: how many users it has.
 check('app.js: exactly one /event beacon to the Worker',
   (appSrc.match(/fetch\('https:\/\/shabakehaye\.mahvareh\.workers\.dev\/event'/g) || []).length === 1);
 check('app.js: no relative /event beacon (stats must work from Pages too)',
   !appSrc.includes("fetch('/event'"));
-check('app.js: sendEvent allowlist has all 7 events',
-  ['app_open', 'feed_open', 'play', 'search', 'favorite_add', 'favorite_remove', 'report']
-    .every((e) => appSrc.includes("'" + e + "'")));
-check('app.js: search event carries no query text',
-  appSrc.includes("sendEvent('search')") && !appSrc.includes("sendEvent('search',"));
+check('app.js: sendEvent allowlist has only app_open',
+  appSrc.includes("new Set(['app_open'])"));
+check('app.js: no other event is sent',
+  !appSrc.includes("sendEvent('play'") && !appSrc.includes("sendEvent('feed_open'")
+  && !appSrc.includes("sendEvent('search'") && !appSrc.includes("sendEvent('favorite_")
+  && !appSrc.includes("sendEvent('report'") && !appSrc.includes("sendEvent('play_failed'"));
 check('app.js: session id is random per tab (sessionStorage + randomUUID)',
   appSrc.includes('msat_session') && appSrc.includes('randomUUID'));
 {
@@ -143,35 +146,32 @@ check('app.js: session id is random per tab (sessionStorage + randomUUID)',
   check('app.js: sendEvent payload has no query text', !fnBody.includes('query'));
   check('app.js: sendEvent payload has no initData', !fnBody.includes('initData'));
   check('app.js: sendEvent payload has no IP/UA', !fnBody.includes('CF-Connecting-IP') && !fnBody.includes('User-Agent'));
-  check('app.js: sendEvent sends only event/session/feed/channel_id',
+  check('app.js: sendEvent sends only event/session',
     fnBody.includes('event: name') && fnBody.includes('session: sessionId')
-    && fnBody.includes('body.feed') && fnBody.includes('body.channel_id'));
+    && !fnBody.includes('body.feed') && !fnBody.includes('body.channel_id'));
 }
-check('app.js: play event wired with feed+channel_id',
-  appSrc.includes("sendEvent('play', { feed: c.feed, channel_id: c.id })"));
-check('app.js: feed_open wired', appSrc.includes("sendEvent('feed_open', { feed: currentFeed })"));
 check('app.js: app_open wired once in init', (appSrc.match(/sendEvent\('app_open'\)/g) || []).length === 1);
-check('app.js: report event carries channel', appSrc.includes("sendEvent('report', { feed: currentChannel.feed, channel_id: currentChannel.id })"));
-check('app.js: play_failed event sent once per attempt', appSrc.includes("sendEvent('play_failed', { feed: c.feed, channel_id: c.id })") && appSrc.includes('failedSent'));
-check('app.js: favorite add/remove wired',
-  appSrc.includes("sendEvent(favorites.has(c.id) ? 'favorite_add' : 'favorite_remove'"));
 
 // --- analytics: Worker (import the real worker.js) ---
 import { pathToFileURL } from 'node:url';
 const worker = await import(pathToFileURL(join(ROOT, 'worker-proxy', 'worker.js')).href);
 const validate = worker.validateEventPayload;
-const base = { event: 'play', session: 's-1', feed: 'fas', channel_id: 'fas|https://x.example.com/a.m3u8' };
-check('validate: valid play payload', validate(base) === null);
-check('validate: app_open without feed/channel_id', validate({ event: 'app_open', session: 's-1' }) === null);
-check('validate: all 7 events allowed',
-  ['app_open', 'feed_open', 'play', 'search', 'favorite_add', 'favorite_remove', 'report']
-    .every((e) => validate({ event: e, session: 's' }) === null));
-check('validate: bad event rejected', validate({ event: 'vpn', session: 's' }) !== null);
-check('validate: missing session rejected', validate({ event: 'play' }) !== null);
-check('validate: empty session rejected', validate({ event: 'play', session: '' }) !== null);
-check('validate: session >64 rejected', validate({ event: 'play', session: 'x'.repeat(65) }) !== null);
-check('validate: session 64 ok', validate({ event: 'play', session: 'x'.repeat(64) }) === null);
-check('validate: feed >128 rejected', validate({ ...base, feed: 'x'.repeat(129) }) !== null);
+const base = { event: 'app_open', session: 's-1' };
+check('validate: valid app_open payload', validate(base) === null);
+check('validate: only app_open allowed',
+  validate({ event: 'app_open', session: 's' }) === null);
+check('validate: other events rejected',
+  ['feed_open', 'play', 'search', 'favorite_add', 'favorite_remove', 'report', 'play_failed', 'vpn']
+    .every((e) => validate({ event: e, session: 's' }) !== null));
+check('validate: missing session rejected', validate({ event: 'app_open' }) !== null);
+check('validate: empty session rejected', validate({ event: 'app_open', session: '' }) !== null);
+check('validate: session >64 rejected', validate({ event: 'app_open', session: 'x'.repeat(65) }) !== null);
+check('validate: session 64 ok', validate({ event: 'app_open', session: 'x'.repeat(64) }) === null);
+check('validate: feed field rejected', validate({ ...base, feed: 'fas' }) !== null);
+check('validate: channel_id field rejected', validate({ ...base, channel_id: 'fas|https://x.example.com/a.m3u8' }) !== null);
+check('validate: unknown field rejected', validate({ ...base, query: 'جم' }) !== null);
+check('validate: array rejected', validate([1, 2]) !== null);
+check('validate: null rejected', validate(null) !== null);
 check('validate: channel_id >128 rejected', validate({ ...base, channel_id: 'x'.repeat(129) }) !== null);
 check('validate: channel_id wrong type rejected', validate({ ...base, channel_id: 42 }) !== null);
 check('validate: unknown field rejected', validate({ ...base, query: 'جم' }) !== null);
@@ -202,9 +202,9 @@ async function postEvent(payload, env, rawBody) {
   check('POST /event valid -> 204', res.status === 204, String(res.status));
   check('POST /event wrote one data point', captured.length === 1, String(captured.length));
   const dp = captured[0] || {};
-  check('data point: index is event', JSON.stringify(dp.indexes) === JSON.stringify(['play']));
-  check('data point: blobs [session, feed, channel_id, country]',
-    JSON.stringify(dp.blobs) === JSON.stringify(['s-1', 'fas', 'fas|https://x.example.com/a.m3u8', reqCfCountry()]));
+  check('data point: index is event', JSON.stringify(dp.indexes) === JSON.stringify(['app_open']));
+  check('data point: blobs [session, empty, empty, country]',
+    JSON.stringify(dp.blobs) === JSON.stringify(['s-1', '', '', reqCfCountry()]));
   check('data point: doubles [1]', JSON.stringify(dp.doubles) === JSON.stringify([1]));
   function reqCfCountry() {
     // The test request carries cf.country = 'IR' when undici allows
@@ -215,9 +215,9 @@ async function postEvent(payload, env, rawBody) {
   }
   res = await postEvent(base, {}); // binding missing (local dev)
   check('POST /event without binding -> still 204', res.status === 204, String(res.status));
-  res = await postEvent({ event: 'vpn', session: 's' }, envWithBinding);
-  check('POST /event bad event -> 400', res.status === 400, String(res.status));
-  res = await postEvent({ ...base, channel_id: 'x'.repeat(2000) }, envWithBinding);
+  res = await postEvent({ event: 'play', session: 's' }, envWithBinding);
+  check('POST /event play rejected -> 400', res.status === 400, String(res.status));
+  res = await postEvent({ ...base, session: 'x'.repeat(2000) }, envWithBinding);
   check('POST /event oversize body -> 400', res.status === 400, String(res.status));
   res = await postEvent(null, envWithBinding, '{not json');
   check('POST /event malformed JSON -> 400', res.status === 400, String(res.status));
@@ -246,14 +246,16 @@ async function postEvent(payload, env, rawBody) {
 }
 
 // --- analytics: /stats page ---
-check('STATS_QUERIES: all five queries present',
-  ['dau', 'totals', 'topFeeds', 'topChannels', 'topCountries'].every((k) => typeof worker.STATS_QUERIES[k] === 'string'));
-for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
-  check('STATS_QUERIES.' + k + ': dataset + 7-day window',
-    q.includes('satellite_tv_events') && q.includes("INTERVAL '7' DAY"));
-  check('STATS_QUERIES.' + k + ': sample-corrected counts',
-    q.includes('sum(_sample_interval)') || q.includes('count(DISTINCT blob1)'));
-}
+// The app collects exactly ONE stat (total users), so there is
+// exactly ONE query: all-time distinct app_open sessions.
+check('STATS_QUERIES: only the totalUsers query exists',
+  Object.keys(worker.STATS_QUERIES).length === 1
+  && typeof worker.STATS_QUERIES.totalUsers === 'string');
+check('STATS_QUERIES.totalUsers: dataset, all-time (no 7-day window)',
+  worker.STATS_QUERIES.totalUsers.includes('satellite_tv_events')
+  && !worker.STATS_QUERIES.totalUsers.includes("INTERVAL '7' DAY"));
+check('STATS_QUERIES.totalUsers: distinct sessions',
+  worker.STATS_QUERIES.totalUsers.includes('count(DISTINCT blob1)'));
 {
   // aeQuery must send the RAW SQL as the body (the AE SQL API rejects a
   // JSON {"query": ...} envelope with 422) and parse the real {meta, data}
@@ -273,7 +275,7 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
   try {
     const rows = await worker.aeQuery(
       { ACCOUNT_ID: 'f25a0c789fab71c00b1a76ac5aad3b1e', AE_READ_TOKEN: 'tok' },
-      worker.STATS_QUERIES.totals,
+      worker.STATS_QUERIES.totalUsers,
     );
     check('aeQuery: sends raw SQL body, not a JSON envelope',
       calls.length === 1 && typeof calls[0].body === 'string' && calls[0].body.startsWith('SELECT'),
@@ -304,40 +306,22 @@ for (const [k, q] of Object.entries(worker.STATS_QUERIES)) {
     res.status === 503 && body.error === 'stats_not_configured', String(res.status));
 }
 {
-  const today = new Date().toISOString().slice(0, 10);
+  // The ONE stat: total users = app users (all-time distinct
+  // sessions) + bot users (registered Telegram users, snapshot).
   const data = worker.buildStatsJson({
-    dau: [['2026-11-30', 900], [today, 1022]],
-    totals: [['app_open', 1500.4], ['play', 3200.2], ['search', 400], ['favorite_add', 55], ['report', 3]],
-    topFeeds: [['fas', 800.1], ['us', 120]],
-    topChannels: [['fas|https://cp11.adabmedia.com/hls2/tv3test.m3u8', 45.6]],
-    topCountries: [['IR', 2900], ['DE', 12]],
-    playsByDay: [[today, 3200.2]],
-    searchesByDay: [[today, 400]],
-    topFavorites: [['fas|https://cp11.adabmedia.com/hls2/tv3test.m3u8', 12]],
-    playsByFeed: [['fas', 2500], ['us', 300]],
-    dauByCountry: [['IR', 800], ['DE', 150]],
-    hourly: [[20, 500], [21, 700]],
-    topReports: [['fas|https://ncdn.telewebion.ir/tv3/live/playlist.m3u8', 9]],
-    playFailedByChannel: [['fas|https://ncdn.telewebion.ir/tv3/live/playlist.m3u8', 30]],
-    totalUsers7d: [[4200]],
+    totalUsers: [[4200]],
   }, '2026-12-02 12:00:00 UTC');
   check('buildStatsJson: shape', data.updatedAt === '2026-12-02 12:00:00 UTC'
-    && data.dau.length === 2 && data.totals.length === 5 && data.topFeeds.length === 2
-    && data.topChannels.length === 1 && data.topCountries.length === 2);
-  check('buildStatsJson: today DAU', data.dau.find((d) => d.day === today)?.users === 1022);
-  check('buildStatsJson: counts rounded (no sampling fractions)', data.totals.find((t) => t.event === 'play')?.n === 3200);
-  check('buildStatsJson: channel id shortened, not raw URL dump',
-    data.topChannels[0].channel === 'fas — cp11.adabmedia.com/hls2/tv3test.m3u8');
-  check('buildStatsJson: new series present', data.playsByDay.length === 1
-    && data.searchesByDay.length === 1 && data.topFavorites.length === 1
-    && data.playsByFeed.length === 2 && data.dauByCountry.length === 2
-    && data.hourly.length === 2 && data.topReports.length === 1
-    && data.playFailedByChannel.length === 1);
-  check('buildStatsJson: totalUsers7d', data.totalUsers7d === 4200);
-  const empty = worker.buildStatsJson({ dau: [], totals: [], topFeeds: [], topChannels: [], topCountries: [] }, 'x');
-  check('buildStatsJson: empty data -> empty arrays',
-    empty.dau.length === 0 && empty.totals.length === 0 && empty.topFeeds.length === 0
-    && empty.playsByDay.length === 0 && empty.totalUsers7d === 0);
+    && typeof data.appUsers === 'number' && typeof data.botUsers === 'number'
+    && typeof data.totalUsers === 'number');
+  check('buildStatsJson: appUsers (all-time distinct sessions)', data.appUsers === 4200);
+  check('buildStatsJson: botUsers from snapshot', data.botUsers === worker.BOT_STATS_SNAPSHOT.usersTotal);
+  check('buildStatsJson: totalUsers is the sum', data.totalUsers === data.appUsers + data.botUsers);
+  check('buildStatsJson: no other stats returned',
+    Object.keys(data).sort().join(',') === 'appUsers,botUsers,totalUsers,updatedAt');
+  const empty = worker.buildStatsJson({ totalUsers: [] }, 'x');
+  check('buildStatsJson: empty data -> zeros',
+    empty.appUsers === 0 && empty.totalUsers === empty.botUsers);
 }
 
 // --- PWA: installable as an app ---

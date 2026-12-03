@@ -34,6 +34,10 @@ const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
   : (/android/i.test(navigator.userAgent || '') ? 'android' : '');
 
 // --- Anonymous usage analytics (Cloudflare only) ---
+// The app reports exactly ONE event: 'app_open', once per tab. That
+// is the only stat the app collects — how many users it has. No
+// play, search, favorite, report, or feed events are sent, and the
+// Worker only counts distinct sessions (total users) from app_open.
 // sendEvent(name, extra) reports one aggregate event to the Worker
 // /event endpoint (ABSOLUTE URL, not same-origin) so stats are
 // recorded no matter where the app is opened from — the Worker URL,
@@ -43,10 +47,8 @@ const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
 // any kind. The only identity is a random per-tab session id
 // (regenerated every tab session, stored in sessionStorage).
 // Fire-and-forget: fetch({keepalive: true}), no await, no retry,
-// never throws. The payload is exactly {event, session, feed?,
-// channel_id?} — feed/channel_id are truncated to 128 chars, and
-// the Worker rejects anything outside the allowlist below.
-const EVENT_ALLOWLIST = new Set(['app_open', 'feed_open', 'play', 'search', 'favorite_add', 'favorite_remove', 'report']);
+// never throws. The payload is exactly {event, session}.
+const EVENT_ALLOWLIST = new Set(['app_open']);
 const SESSION_KEY = 'msat_session';
 let sessionId = '';
 try { sessionId = sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) { sessionId = ''; }
@@ -61,14 +63,10 @@ if (!sessionId) {
   try { sessionStorage.setItem(SESSION_KEY, sessionId); } catch (e) { /* in-memory only */ }
 }
 
-function sendEvent(name, extra) {
+function sendEvent(name) {
   try {
     if (!EVENT_ALLOWLIST.has(name)) return;
     const body = { event: name, session: sessionId };
-    if (extra) {
-      if (typeof extra.feed === 'string') body.feed = extra.feed.slice(0, 128);
-      if (typeof extra.channel_id === 'string') body.channel_id = extra.channel_id.slice(0, 128);
-    }
     fetch('https://shabakehaye.mahvareh.workers.dev/event', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -737,7 +735,6 @@ function resetPlayer() {
 function play(c, keepTried) {
   const seq = ++playSeq;
   currentChannel = c;
-  sendEvent('play', { feed: c.feed, channel_id: c.id });
   // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
   // keeps the tried list so it never replays a dead stream.
   if (keepTried) triedUrls.add(c.url);
@@ -757,16 +754,8 @@ function play(c, keepTried) {
   const isHls = url.toLowerCase().includes('.m3u8');
   // Only the newest play may show a failure: a stale error from the
   // previous stream must not blank the current one.
-  // failedSent: one 'play_failed' analytics event per attempt — fail()
-  // can fire from both the native play() rejection and the hls.js
-  // fatal-error path, and the success rate must not double-count.
-  let failedSent = false;
   const fail = (msg) => {
     if (seq !== playSeq) return;
-    if (!failedSent) {
-      failedSent = true;
-      sendEvent('play_failed', { feed: c.feed, channel_id: c.id });
-    }
     if (pseudoFs) exitPseudoFullscreen();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
@@ -898,7 +887,6 @@ async function tryAlternate() {
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
   else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
-  sendEvent(favorites.has(c.id) ? 'favorite_add' : 'favorite_remove', { feed: c.feed, channel_id: c.id });
   if (currentChannel && currentChannel.id === c.id) {
     favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   }
@@ -908,7 +896,6 @@ function toggleFav(c) {
 
 async function loadFeed() {
   setStatus(S('loading'));
-  sendEvent('feed_open', { feed: currentFeed });
   listEl.innerHTML = '';
   countEl.textContent = '';
   feedTotal = 0;
@@ -944,7 +931,6 @@ altBtn.addEventListener('click', () => { tryAlternate(); });
 // the channel name there.
 reportBtn.addEventListener('click', () => {
   if (!currentChannel) return;
-  sendEvent('report', { feed: currentChannel.feed, channel_id: currentChannel.id });
   const url = 'https://t.me/watch_satellite_tv_bot';
   try {
     if (IN_TELEGRAM && tg && tg.openTelegramLink) tg.openTelegramLink(url);
@@ -977,7 +963,6 @@ searchEl.addEventListener('input', () => {
       });
       if (seq !== searchSeq) return;
       allResults = res;
-      sendEvent('search');
       setStatus(allResults.length ? '' : S('empty'));
       renderList();
     } catch (e) {

@@ -17,8 +17,9 @@
 // needs Reza's Cloudflare API key (see README.md).
 //
 // ANALYTICS (anonymous, Cloudflare Analytics Engine):
-//   POST /event — the app's fire-and-forget beacon. Payload is
-//     exactly {event, session, feed?, channel_id?}: no IP, no
+//   The app collects exactly ONE stat — how many users it has.
+//   POST /event — the app's fire-and-forget beacon, 'app_open'
+//     once per tab. Payload is exactly {event, session}: no IP, no
 //     Telegram user id, no persistent user id, no search query text,
 //     no free text of any kind. The only identity is a random
 //     per-tab session id (regenerated every tab session). The app
@@ -30,15 +31,17 @@
 //     never reads or stores CF-Connecting-IP, User-Agent, or any
 //     other header. One data point per event in the
 //     `satellite_tv_events` dataset (binding EVENTS): indexes
-//     [event]; blobs [session, feed, channel_id, country];
-//     doubles [1]. Retention: 3 months. If the binding is missing
-//     (local dev) the write is skipped and the endpoint still
-//     returns 204 — analytics never breaks the app.
-//   GET /stats.json — the stats as JSON (for Reza's private Muse
-//     Space). Same aggregates as the old /stats page: dau, totals,
-//     topFeeds, topChannels, topCountries. CORS * so the Space can
-//     fetch it. Cached in memory for 5 minutes (one render = 5 AE
-//     queries; the AE read quota is 10,000/day on Workers Free).
+//     [event]; blobs [session, '', '', country]; doubles [1].
+//     Retention: 3 months. If the binding is missing (local dev)
+//     the write is skipped and the endpoint still returns 204 —
+//     analytics never breaks the app.
+//   GET /stats.json — the ONE stat as JSON (for Reza's private Muse
+//     Space): { updatedAt, appUsers, botUsers, totalUsers }.
+//     appUsers = all-time distinct app_open sessions; botUsers =
+//     registered Telegram users (snapshot, see below); totalUsers =
+//     appUsers + botUsers. CORS * so the Space can fetch it. Cached
+//     in memory for 5 minutes (one render = 1 AE query; the AE read
+//     quota is 10,000/day on Workers Free).
 //   GET /stats — the old public stats page. REMOVED 2026-12-02 at
 //     Reza's request (stats are private now, shown only in his Muse
 //     Space). Returns a short notice instead of the numbers.
@@ -71,11 +74,10 @@ async function handleFont(request, env) {
 }
 
 // --- /event: validation (pure, unit-tested in static/tests/test.mjs) ---
-export const EVENT_ALLOWLIST = new Set([
-  'app_open', 'feed_open', 'play', 'search',
-  'favorite_add', 'favorite_remove', 'report',
-]);
-const EVENT_FIELDS = new Set(['event', 'session', 'feed', 'channel_id']);
+// The app reports exactly ONE event — 'app_open', once per tab.
+// That is the only stat the app collects: how many users it has.
+export const EVENT_ALLOWLIST = new Set(['app_open']);
+const EVENT_FIELDS = new Set(['event', 'session']);
 const MAX_BODY_CHARS = 1024; // ~1 KB size cap
 
 // Returns an error string, or null when the payload is valid.
@@ -86,8 +88,6 @@ export function validateEventPayload(body) {
   }
   if (!EVENT_ALLOWLIST.has(body.event)) return 'bad event';
   if (typeof body.session !== 'string' || body.session.length < 1 || body.session.length > 64) return 'bad session';
-  if (body.feed !== undefined && (typeof body.feed !== 'string' || body.feed.length > 128)) return 'bad feed';
-  if (body.channel_id !== undefined && (typeof body.channel_id !== 'string' || body.channel_id.length > 128)) return 'bad channel_id';
   return null;
 }
 
@@ -110,7 +110,7 @@ async function handleEvent(request, env) {
     try {
       env.EVENTS.writeDataPoint({
         indexes: [body.event],
-        blobs: [body.session, body.feed || '', body.channel_id || '', country],
+        blobs: [body.session, '', '', country],
         doubles: [1],
       });
     } catch (e) { /* analytics must never break the response */ }
@@ -120,23 +120,12 @@ async function handleEvent(request, env) {
 
 // --- /stats: Analytics Engine SQL API (pure queries + renderer) ---
 // Columns in the satellite_tv_events dataset: timestamp, index1
-// (event), blob1 (session), blob2 (feed), blob3 (channel_id),
-// blob4 (country), double1 (=1), _sample_interval (sampling weight).
+// (event), blob1 (session), blob2, blob3, blob4 (country), double1
+// (=1), _sample_interval (sampling weight).
+// The app collects exactly ONE stat — how many users it has — so
+// there is exactly ONE query: all-time distinct app_open sessions.
 export const STATS_QUERIES = {
-  dau: "SELECT toDate(timestamp) AS day, count(DISTINCT blob1) AS dau FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY GROUP BY day ORDER BY day",
-  totals: "SELECT index1 AS event, sum(_sample_interval) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY GROUP BY event ORDER BY n DESC",
-  topFeeds: "SELECT blob2 AS feed, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'feed_open' AND timestamp >= now() - INTERVAL '7' DAY AND blob2 != '' GROUP BY feed ORDER BY n DESC LIMIT 10",
-  topChannels: "SELECT blob3 AS channel_id, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'play' AND timestamp >= now() - INTERVAL '7' DAY AND blob3 != '' GROUP BY channel_id ORDER BY n DESC LIMIT 10",
-  topCountries: "SELECT blob4 AS country, sum(_sample_interval) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY AND blob4 != '' GROUP BY country ORDER BY n DESC LIMIT 10",
-  playsByDay: "SELECT toDate(timestamp) AS day, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'play' AND timestamp >= now() - INTERVAL '7' DAY GROUP BY day ORDER BY day",
-  searchesByDay: "SELECT toDate(timestamp) AS day, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'search' AND timestamp >= now() - INTERVAL '7' DAY GROUP BY day ORDER BY day",
-  topFavorites: "SELECT blob3 AS channel_id, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'favorite_add' AND timestamp >= now() - INTERVAL '7' DAY AND blob3 != '' GROUP BY channel_id ORDER BY n DESC LIMIT 10",
-  playsByFeed: "SELECT blob2 AS feed, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'play' AND timestamp >= now() - INTERVAL '7' DAY AND blob2 != '' GROUP BY feed ORDER BY n DESC LIMIT 10",
-  dauByCountry: "SELECT blob4 AS country, count(DISTINCT blob1) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY AND blob4 != '' GROUP BY country ORDER BY n DESC LIMIT 10",
-  hourly: "SELECT toHour(timestamp) AS hour, sum(_sample_interval) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY GROUP BY hour ORDER BY hour",
-  topReports: "SELECT blob3 AS channel_id, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'report' AND timestamp >= now() - INTERVAL '7' DAY AND blob3 != '' GROUP BY channel_id ORDER BY n DESC LIMIT 10",
-  playFailedByChannel: "SELECT blob3 AS channel_id, sum(_sample_interval) AS n FROM satellite_tv_events WHERE index1 = 'play_failed' AND timestamp >= now() - INTERVAL '7' DAY AND blob3 != '' GROUP BY channel_id ORDER BY n DESC LIMIT 10",
-  totalUsers7d: "SELECT count(DISTINCT blob1) AS n FROM satellite_tv_events WHERE timestamp >= now() - INTERVAL '7' DAY",
+  totalUsers: "SELECT count(DISTINCT blob1) AS n FROM satellite_tv_events",
 };
 
 export async function aeQuery(env, sql) {
@@ -165,38 +154,11 @@ export function escapeHtml(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-const EVENT_FA = {
-  app_open: 'باز شدن اپ',
-  feed_open: 'باز شدن فید',
-  play: 'پخش کانال',
-  search: 'جستجو',
-  favorite_add: 'افزودن به علاقه‌مندی',
-  favorite_remove: 'حذف از علاقه‌مندی',
-  report: 'گزارش خرابی',
-};
-
-function fmtNum(n) {
-  return Math.round(Number(n) || 0).toLocaleString('fa-IR');
-}
-
-// Shorten a channel_id ("feed|https://host/path…") for display: the
-// channel NAME is never stored (anonymous design), so the stream URL
-// is the identifier. Show feed + host/path, truncated.
-function shortChannelId(id) {
-  const parts = String(id || '').split('|');
-  const feed = parts[0] || '';
-  const url = parts.slice(1).join('|').replace(/^https?:\/\//, '');
-  const short = url.length > 60 ? url.slice(0, 60) + '…' : url;
-  return feed ? feed + ' — ' + short : short;
-}
-
-// data: { dau, totals, topFeeds, topChannels, topCountries } — each
-// an array of row arrays in the SELECT order of STATS_QUERIES.
-// Stats data is cached in memory for 5 minutes so the SQL API
-// (10,000 read queries/day on Workers Free) is not hammered: one
-// fetch = 5 queries, at most ~1,440 queries/day even if the JSON
-// endpoint is hit constantly. The cache holds the raw query rows;
-// the JSON endpoint and (formerly) the HTML page both read from it.
+// data: { totalUsers } — one row array in the SELECT order of
+// STATS_QUERIES. Stats data is cached in memory for 5 minutes so the
+// SQL API (10,000 read queries/day on Workers Free) is not hammered:
+// one fetch = 1 query, at most ~288 queries/day even if the JSON
+// endpoint is hit constantly. The cache holds the raw query rows.
 let statsCache = { at: 0, data: null };
 const STATS_TTL_MS = 5 * 60 * 1000;
 
@@ -204,24 +166,11 @@ async function fetchStatsData(env) {
   if (!env.AE_READ_TOKEN) return null;
   const now = Date.now();
   if (statsCache.data && now - statsCache.at < STATS_TTL_MS) return statsCache.data;
-  const [dau, totals, topFeeds, topChannels, topCountries, playsByDay, searchesByDay, topFavorites, playsByFeed, dauByCountry, hourly, topReports, playFailedByChannel, totalUsers7d] = await Promise.all([
-    aeQuery(env, STATS_QUERIES.dau),
-    aeQuery(env, STATS_QUERIES.totals),
-    aeQuery(env, STATS_QUERIES.topFeeds),
-    aeQuery(env, STATS_QUERIES.topChannels),
-    aeQuery(env, STATS_QUERIES.topCountries),
-    aeQuery(env, STATS_QUERIES.playsByDay),
-    aeQuery(env, STATS_QUERIES.searchesByDay),
-    aeQuery(env, STATS_QUERIES.topFavorites),
-    aeQuery(env, STATS_QUERIES.playsByFeed),
-    aeQuery(env, STATS_QUERIES.dauByCountry),
-    aeQuery(env, STATS_QUERIES.hourly),
-    aeQuery(env, STATS_QUERIES.topReports),
-    aeQuery(env, STATS_QUERIES.playFailedByChannel),
-    aeQuery(env, STATS_QUERIES.totalUsers7d),
+  const [totalUsers] = await Promise.all([
+    aeQuery(env, STATS_QUERIES.totalUsers),
   ]);
   const data = buildStatsJson(
-    { dau, totals, topFeeds, topChannels, topCountries, playsByDay, searchesByDay, topFavorites, playsByFeed, dauByCountry, hourly, topReports, playFailedByChannel, totalUsers7d },
+    { totalUsers },
     new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC',
   );
   statsCache = { at: now, data };
@@ -230,28 +179,39 @@ async function fetchStatsData(env) {
 
 // Pure transform: raw AE row arrays (in STATS_QUERIES SELECT order)
 // -> the JSON object the Space consumes. Exported for tests.
+// The ONE stat: total users = app users (all-time distinct sessions)
+// + bot users (registered Telegram users, from the snapshot below).
 export function buildStatsJson(rows, updatedAt) {
   const num = (v) => Math.round(Number(v) || 0);
+  // All-time distinct sessions (no 7-day filter): the total app users
+  // over the app's whole lifetime. Note this counts distinct app
+  // sessions, not Telegram accounts — a user opening a new tab
+  // gets a new session id, so it runs a little above the bot's
+  // registered-users total.
+  const appUsers = num((rows.totalUsers || [])[0]?.[0]);
+  const botUsers = num(BOT_STATS_SNAPSHOT.usersTotal);
   return {
     updatedAt,
-    dau: (rows.dau || []).map((r) => ({ day: r[0], users: num(r[1]) })),
-    totals: (rows.totals || []).map((r) => ({ event: r[0], n: num(r[1]) })),
-    topFeeds: (rows.topFeeds || []).map((r) => ({ feed: r[0], n: num(r[1]) })),
-    topChannels: (rows.topChannels || []).map((r) => ({ channel: shortChannelId(r[0]), n: num(r[1]) })),
-    topCountries: (rows.topCountries || []).map((r) => ({ country: r[0], n: num(r[1]) })),
-    playsByDay: (rows.playsByDay || []).map((r) => ({ day: r[0], n: num(r[1]) })),
-    searchesByDay: (rows.searchesByDay || []).map((r) => ({ day: r[0], n: num(r[1]) })),
-    topFavorites: (rows.topFavorites || []).map((r) => ({ channel: shortChannelId(r[0]), n: num(r[1]) })),
-    playsByFeed: (rows.playsByFeed || []).map((r) => ({ feed: r[0], n: num(r[1]) })),
-    dauByCountry: (rows.dauByCountry || []).map((r) => ({ country: r[0], users: num(r[1]) })),
-    hourly: (rows.hourly || []).map((r) => ({ hour: num(r[0]), n: num(r[1]) })),
-    topReports: (rows.topReports || []).map((r) => ({ channel: shortChannelId(r[0]), n: num(r[1]) })),
-    playFailedByChannel: (rows.playFailedByChannel || []).map((r) => ({ channel: shortChannelId(r[0]), n: num(r[1]) })),
-    totalUsers7d: num((rows.totalUsers7d || [])[0]?.[0]),
+    appUsers,
+    botUsers,
+    totalUsers: appUsers + botUsers,
   };
 }
 
-// GET /stats.json — stats as JSON for Reza's private Muse Space.
+// GET /stats.json — the ONE stat (total users) as JSON for Reza's
+// private Muse Space.
+// Bot users (Telegram bot database, via tgcloud). The bot's
+// registered-users total lives in the tgcloud SQLite DB, which the
+// Worker cannot query — tgcloud /api/ endpoints require Telegram
+// initData auth, so neither the Worker nor the Space can fetch it
+// live. It is a snapshot, refreshed by redeploying the Worker with
+// a fresh value read via `tgcloud run endpoints/publicStats.js`
+// (needs the tgcloud token). Last read: 2026-12-02 17:40 Tehran.
+export const BOT_STATS_SNAPSHOT = {
+  updatedAt: '2026-12-02 17:40 Tehran',
+  usersTotal: 6077,
+};
+
 async function handleStatsJson(env) {
   try {
     const data = await fetchStatsData(env);
