@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ماهواره آنلاین — تلویزیون</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d0d0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="icon-192.png">
+  <!-- TV build (2026-12-03): the smart-TV version of ماهواره آنلاین.
+       Fully static, no backend, no Telegram. Same data as the phone
+       app: data.js (FEEDS + parseM3u + filters) is shared, and the
+       playlists are fetched directly in the browser (iptv-org,
+       Persiana, darknama M3Us — all send CORS *). hls.min.js is the
+       self-hosted hls.js 1.5.13 (jsdelivr is filtered in Iran).
+       Navigation is D-pad only: arrows move focus, OK plays, Back
+       exits the player. Shared files (../data.js, ../hls.min.js,
+       ../hidden.json, ../icon-*.png) are copied into docs/tv/ by
+       scripts/build.mjs, which rewrites the ../ paths to ./ there. -->
+  <script src="../hls.min.js"></script>
+  <script src="../data.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="browseView">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title" id="brandTitle">ماهواره آنلاین</span>
+        <span class="brand-sub" id="brandSub">پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش</span>
+      </div>
+      <select id="langSelect" class="lang-select" aria-label="Language">
+        <option value="fa">🇮🇷 فارسی</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="zh">🇨🇳 中文</option>
+        <option value="ar">🇸🇦 العربية</option>
+        <option value="ru">🇷🇺 Русский</option>
+      </select>
+    </header>
+
+    <nav class="chips" id="chips" aria-label="feeds"></nav>
+
+    <p class="count" id="count"></p>
+    <main>
+      <ul class="grid" id="grid"></ul>
+      <p class="empty" id="empty" hidden>چیزی پیدا نشد.</p>
+    </main>
+    <p class="status" id="status"></p>
+    <footer class="hint" id="hint"></footer>
+  </div>
+
+  <div class="player-overlay" id="playerOverlay" hidden>
+    <div class="video-wrap" id="videoWrap">
+      <video id="video" controls playsinline preload="none"></video>
+      <div class="player-bar">
+        <span class="np-name" id="npName"></span>
+        <span class="np-group" id="npGroup"></span>
+        <span class="player-status" id="playerStatus"></span>
+        <button type="button" class="player-btn" id="altBtn" hidden></button>
+        <button type="button" class="player-btn" id="favBtn" aria-label="علاقه‌مندی">☆</button>
+        <button type="button" class="player-btn" id="backBtn"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

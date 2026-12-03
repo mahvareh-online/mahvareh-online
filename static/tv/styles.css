@@ -1,0 +1,176 @@
+/* ماهواره آنلاین — TV version (10-foot UI).
+   Designed for a remote control, not a mouse or touch screen:
+   large text everywhere (nothing below 24px), large tiles, and a
+   high-contrast focus ring — the focused element is always obvious
+   from across the room. Same fonts as the phone app (SiteBody for
+   body, SiteHeadings for headings), served by the Worker. */
+@font-face {
+  font-family: 'SiteBody';
+  src: url('https://shabakehaye.mahvareh.workers.dev/fonts/body-vf.woff2') format('woff2-variations');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'SiteHeadings';
+  src: url('https://shabakehaye.mahvareh.workers.dev/fonts/headings-vf.woff2') format('woff2-variations');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+:root {
+  --bg: #0d0d0f;
+  --surface: #1c1c22;
+  --surface2: #26262e;
+  --text: #ffffff;
+  --muted: #b8b8c4;
+  --accent: #ff0000;
+  --accent2: #cc0000;
+  --border: #3a3a44;
+  --focus: #ffffff;
+  --focus-glow: rgba(255, 255, 255, 0.35);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'SiteBody', Vazirmatn, system-ui, -apple-system, sans-serif;
+  font-size: 24px;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+.app { max-width: 1920px; margin: 0 auto; padding: 28px 48px 40px; }
+.topbar { display: flex; align-items: center; gap: 24px; padding-bottom: 20px; }
+.brand { display: flex; flex-direction: column; }
+.brand-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 44px; font-weight: 800; line-height: 1.2; }
+.brand-sub { font-size: 24px; color: var(--muted); }
+.lang-select {
+  margin-inline-start: auto;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 24px;
+  cursor: pointer;
+  outline: none;
+}
+.lang-select.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
+
+/* Feed chips: one horizontal row, scrolls with focus. */
+.chips { display: flex; gap: 16px; overflow-x: auto; padding: 8px 4px 16px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto;
+  padding: 14px 28px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 26px;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+}
+.chip.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; }
+.chip.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.05); }
+
+.count { font-size: 24px; color: var(--muted); margin: 8px 4px 16px; }
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 132px;
+  text-align: start;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  padding: 16px 20px;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.tile-logo { width: 96px; height: 96px; border-radius: 12px; object-fit: contain; background: #fff; flex: 0 0 auto; }
+.tile-play {
+  width: 96px; height: 96px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+}
+.tile-play svg { width: 40px; height: 40px; fill: #fff; margin-inline-start: 4px; }
+.tile-body { flex: 1; min-width: 0; }
+.tile-name {
+  font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif;
+  font-weight: 700; font-size: 28px; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tile-group { font-size: 22px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.playing { border-color: var(--accent); }
+/* The focus ring: bright white outline + glow + slight scale, so the
+   focused tile is unmissable from the couch. */
+.tile.focused {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus-glow), 0 0 28px rgba(255, 255, 255, 0.25);
+  transform: scale(1.03);
+  background: var(--surface2);
+}
+.empty { text-align: center; color: var(--muted); padding: 60px 0; font-size: 28px; }
+.status { margin: 20px 4px 0; font-size: 24px; color: var(--muted); min-height: 36px; }
+.status.error { color: #ff9a9a; }
+.hint {
+  margin: 24px 4px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 24px;
+  color: var(--muted);
+}
+
+/* Player: a fixed fullscreen overlay. The video fills the screen;
+   the bar at the bottom holds the channel name, status, and the
+   three remote-navigable buttons (alternate source / favorite /
+   back). The overlay itself is the fullscreen — no dependency on the
+   browser's fullscreen API, which many TV browsers lack. */
+.player-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: #000;
+  display: flex; flex-direction: column;
+}
+.video-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+.player-bar {
+  display: flex; align-items: center; gap: 20px;
+  padding: 20px 32px;
+  background: rgba(13, 13, 15, 0.95);
+  border-top: 1px solid var(--border);
+}
+.np-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 32px; }
+.np-group { font-size: 24px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 16px; }
+.player-status { font-size: 24px; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-status.error { color: #ff9a9a; }
+.player-btn {
+  flex: 0 0 auto;
+  padding: 14px 28px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 26px;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+}
+.player-btn.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.05); }
+.player-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; }
+.player-btn.fav { color: var(--accent); }

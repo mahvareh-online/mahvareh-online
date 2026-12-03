@@ -10,7 +10,7 @@
 // Telegram.WebApp.Serverless.call, which routes via Telegram's own
 // servers, so the static host can move without touching the API.
 // Keep docs/app/ in every GitHub sync that touches web/.
-import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +25,34 @@ cpSync(join(root, 'web'), dist, { recursive: true });
 rmSync(pagesApp, { recursive: true, force: true });
 mkdirSync(pagesApp, { recursive: true });
 cpSync(join(root, 'web'), pagesApp, { recursive: true });
+
+// TV app (smart TVs, D-pad): static/tv/ -> docs/tv/. The TV app
+// reuses the phone app's data and player files via ../ paths in the
+// source (static/tv/index.html loads ../data.js, ../hls.min.js,
+// ../hidden.json, ../icon-*.png from static/), but docs/tv/ has no
+// parent with those files — so the shared files are copied INTO
+// docs/tv/ from static/ (the source of truth) and the ../ references
+// in the copied index.html + manifest are rewritten to ./ . The
+// darknama M3Us need no copy: data.js references them by absolute
+// Pages URL (https://mahvareh-online.github.io/app/darknama*.m3u).
+const pagesTv = join(root, 'docs', 'tv');
+rmSync(pagesTv, { recursive: true, force: true });
+mkdirSync(pagesTv, { recursive: true });
+cpSync(join(root, 'static', 'tv'), pagesTv, { recursive: true });
+for (const f of ['data.js', 'hls.min.js', 'hidden.json', 'icon-192.png', 'icon-512.png']) {
+  copyFileSync(join(root, 'static', f), join(pagesTv, f));
+}
+for (const f of ['index.html', 'manifest.webmanifest', 'app.js']) {
+  const p = join(pagesTv, f);
+  const text = readFileSync(p, 'utf-8')
+    .replaceAll('../data.js', 'data.js')
+    .replaceAll('../hls.min.js', 'hls.min.js')
+    .replaceAll('../hidden.json', 'hidden.json')
+    .replaceAll('../icon-192.png', 'icon-192.png')
+    .replaceAll('../icon-512.png', 'icon-512.png');
+  writeFileSync(p, text);
+}
+console.log('build: static/tv/ -> docs/tv/ done');
 
 const logo = join(root, 'logo-current.webp');
 if (existsSync(logo)) {

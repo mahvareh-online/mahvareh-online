@@ -1,0 +1,823 @@
+// ماهواره آنلاین — TV version (smart TVs, D-pad / remote only).
+// Fully static, no backend, no Telegram. Same data as the phone app:
+// data.js (FEEDS + parseM3u + buildFeedRows + filters) is shared, and
+// the playlists are fetched directly in the browser (iptv-org,
+// Persiana, darknama M3Us — all send CORS *). Playback is direct
+// from the TV to the origin CDN via hls.js (or native HLS where the
+// TV browser supports it). Favorites live in localStorage, same key
+// as the phone app (msat_favs_v1), so favorites carry over on the
+// same browser. The ONE analytics event is 'app_open' (same
+// per-browser id, msat_user) — the only stat the app collects.
+//
+// Navigation is remote-only: Arrow keys move a visible focus ring,
+// OK/Enter activates, Back/Escape exits the player. There is no
+// mouse or touch assumption anywhere, and no search box (typing on
+// a remote is painful — the feed chips are the navigation).
+
+// --- Anonymous usage analytics (Cloudflare only) ---
+// Exactly ONE event: 'app_open', once per tab. Same as the phone app.
+const EVENT_ALLOWLIST = new Set(['app_open']);
+const SESSION_KEY = 'msat_user';
+let sessionId = '';
+try { sessionId = localStorage.getItem(SESSION_KEY) || ''; } catch (e) { sessionId = ''; }
+if (!sessionId) {
+  try {
+    sessionId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : ('s' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+  } catch (e) {
+    sessionId = 's' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+  try { localStorage.setItem(SESSION_KEY, sessionId); } catch (e) { /* in-memory only */ }
+}
+
+function sendEvent(name) {
+  try {
+    if (!EVENT_ALLOWLIST.has(name)) return;
+    const body = { event: name, session: sessionId };
+    fetch('https://shabakehaye.mahvareh.workers.dev/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) { /* analytics must never break the app */ }
+}
+
+// I18N: same strings as the phone app for the shared keys, plus the
+// TV-only keys (back, hint). Default language is Persian.
+const I18N = {
+  fa: {
+    brandTitle: 'ماهواره آنلاین',
+    brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
+    statusPick: 'یه شبکه رو انتخاب کن',
+    favChip: '⭐ علاقه‌مندی‌ها',
+    searching: 'در حال جستجو…',
+    fasLabel: '🇮🇷 ایران',
+    loading: 'در حال بارگذاری شبکه‌ها…',
+    noChannels: 'شبکه‌ای پیدا نشد.',
+    noFav: 'هنوز شبکه‌ای رو به علاقه‌مندی‌ها اضافه نکردی.',
+    loadFail: 'خطا در بارگذاری شبکه‌ها — دوباره امتحان کن.',
+    playing: 'در حال پخش…',
+    nowPlaying: 'در حال پخش: ',
+    playFail: 'پخش نشد — بعضی شبکه‌ها با فیلترشکن پخش می‌شن، بعضی‌ها بدون اون. یه بار با فیلترشکن روشن امتحان کن، اگه نشد یه شبکه‌ی دیگه رو امتحان کن.',
+    playFailShort: 'پخش نشد — یه بار با فیلترشکن روشن امتحان کن.',
+    empty: 'چیزی پیدا نشد.',
+    favLabel: 'علاقه‌مندی',
+    tryOther: 'منبع دیگه رو امتحان کن',
+    altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
+    back: 'بازگشت',
+    hint: 'جهت‌ها: حرکت • OK: پخش • بازگشت: خروج',
+  },
+  en: {
+    brandTitle: 'Watch Satellite TV',
+    brandSub: 'Live satellite TV channels, no dish',
+    statusPick: 'Pick a channel',
+    favChip: '⭐ Favorites',
+    searching: 'Searching…',
+    fasLabel: '🇮🇷 Iran',
+    loading: 'Loading channels…',
+    noChannels: 'No channels found.',
+    noFav: 'You haven’t added any favorites yet.',
+    loadFail: 'Failed to load channels — try again.',
+    playing: 'Playing…',
+    nowPlaying: 'Now playing: ',
+    playFail: 'Couldn’t play — some channels need a VPN, others don’t. Try once with your VPN on; if it still doesn’t play, try another channel.',
+    playFailShort: 'Couldn’t play — try once with your VPN on.',
+    empty: 'Nothing found.',
+    favLabel: 'Favorite',
+    tryOther: 'Try another source',
+    altNone: 'No other source found for this channel.',
+    back: 'Back',
+    hint: 'Arrows: move • OK: play • Back: exit',
+  },
+  zh: {
+    brandTitle: '卫星直播',
+    brandSub: '卫星电视频道直播，无需卫星锅',
+    statusPick: '选择一个频道',
+    favChip: '⭐ 收藏',
+    searching: '正在搜索…',
+    fasLabel: '🇮🇷 伊朗',
+    loading: '正在加载频道…',
+    noChannels: '未找到频道。',
+    noFav: '你还没有收藏任何频道。',
+    loadFail: '加载频道失败——请重试。',
+    playing: '正在播放…',
+    nowPlaying: '正在播放：',
+    playFail: '无法播放——有些频道需要 VPN，有些不需要。请开启 VPN 再试一次，如果还是不行，请试试其他频道。',
+    playFailShort: '无法播放——请开启 VPN 再试一次。',
+    empty: '未找到内容。',
+    favLabel: '收藏',
+    tryOther: '试试其他来源',
+    altNone: '没有找到该频道的其他来源。',
+    back: '返回',
+    hint: '方向键：移动 • 确定：播放 • 返回：退出',
+  },
+  ar: {
+    brandTitle: 'البث الفضائي المباشر',
+    brandSub: 'قنوات فضائية مباشرة، بدون طبق',
+    statusPick: 'اختر قناة',
+    favChip: '⭐ المفضلة',
+    searching: 'جارٍ البحث…',
+    fasLabel: '🇮🇷 إيران',
+    loading: 'جارٍ تحميل القنوات…',
+    noChannels: 'لم يتم العثور على قنوات.',
+    noFav: 'لم تضف أي قناة إلى المفضلة بعد.',
+    loadFail: 'تعذّر تحميل القنوات — حاول مجدداً.',
+    playing: 'جارٍ التشغيل…',
+    nowPlaying: 'يُعرض الآن: ',
+    playFail: 'تعذّر التشغيل — بعض القنوات تحتاج VPN وبعضها لا. جرّب مرة مع تشغيل VPN، وإن لم يعمل جرّب قناة أخرى.',
+    playFailShort: 'تعذّر التشغيل — جرّب مرة مع تشغيل VPN.',
+    empty: 'لم يتم العثور على شيء.',
+    favLabel: 'مفضلة',
+    tryOther: 'جرّب مصدرًا آخر',
+    altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
+    back: 'رجوع',
+    hint: 'الأسهم: للتنقل • موافق: للتشغيل • رجوع: للخروج',
+  },
+  ru: {
+    brandTitle: 'Спутниковое ТВ',
+    brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
+    statusPick: 'Выберите канал',
+    favChip: '⭐ Избранное',
+    searching: 'Поиск…',
+    fasLabel: '🇮🇷 Иран',
+    loading: 'Загрузка каналов…',
+    noChannels: 'Каналы не найдены.',
+    noFav: 'У вас пока нет избранного.',
+    loadFail: 'Не удалось загрузить каналы — попробуйте ещё раз.',
+    playing: 'Воспроизведение…',
+    nowPlaying: 'Сейчас играет: ',
+    playFail: 'Не удалось воспроизвести — некоторым каналам нужен VPN, а некоторым нет. Попробуйте один раз с включённым VPN, а если не получится — другой канал.',
+    playFailShort: 'Не удалось воспроизвести — попробуйте один раз с включённым VPN.',
+    empty: 'Ничего не найдено.',
+    favLabel: 'В избранное',
+    tryOther: 'Другой источник',
+    altNone: 'Других источников для этого канала нет.',
+    back: 'Назад',
+    hint: 'Стрелки: перемещение • OK: играть • Назад: выход',
+  },
+};
+
+const RTL_LANGS = new Set(['fa', 'ar']);
+const NUM_LOCALES = { fa: 'fa-IR', en: 'en-US', zh: 'zh-CN', ar: 'ar', ru: 'ru-RU' };
+const LANG_KEY = 'msat_lang';
+const FAV_LS_KEY = 'msat_favs_v1';
+
+let lang = 'fa';
+
+function S(key) {
+  return (I18N[lang] && I18N[lang][key]) || I18N.fa[key] || '';
+}
+
+function num(n) {
+  return Number(n || 0).toLocaleString(NUM_LOCALES[lang] || 'fa-IR');
+}
+
+function countText(n) {
+  const s = num(n);
+  if (lang === 'en') return n === 1 ? '1 channel' : s + ' channels';
+  if (lang === 'zh') return s + ' 个频道';
+  if (lang === 'ar') {
+    if (n === 1) return 'قناة واحدة';
+    if (n === 2) return 'قناتان';
+    if (n >= 3 && n <= 10) return s + ' قنوات';
+    return s + ' قناة';
+  }
+  if (lang === 'ru') {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return s + ' канал';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return s + ' канала';
+    return s + ' каналов';
+  }
+  return s + ' شبکه';
+}
+
+// --- DOM ---
+const video = document.getElementById('video');
+const gridEl = document.getElementById('grid');
+const chipsEl = document.getElementById('chips');
+const statusEl = document.getElementById('status');
+const countEl = document.getElementById('count');
+const emptyEl = document.getElementById('empty');
+const hintEl = document.getElementById('hint');
+const langSelect = document.getElementById('langSelect');
+const playerOverlay = document.getElementById('playerOverlay');
+const npNameEl = document.getElementById('npName');
+const npGroupEl = document.getElementById('npGroup');
+const playerStatusEl = document.getElementById('playerStatus');
+const altBtn = document.getElementById('altBtn');
+const favBtn = document.getElementById('favBtn');
+const backBtn = document.getElementById('backBtn');
+
+// Native HLS support decides the no-CORS filter: TV browsers that
+// play HLS natively (like iOS) can play no-CORS hosts; the rest go
+// through hls.js and cannot. Unlike the phone app (which keys this
+// off the Android platform), the TV app keys it off the capability
+// itself — TV browsers vary too much to guess from the UA.
+let NATIVE_HLS = false;
+try { NATIVE_HLS = !!video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) { NATIVE_HLS = false; }
+
+// --- State ---
+let hls = null;
+let playSeq = 0;
+let currentFeed = 'fas';
+let channels = [];
+const PAGE_SIZE = 60;
+let renderedCount = 0;
+let feedTotal = 0;
+let hasMore = false;
+let triedUrls = new Set();
+let favorites = new Map();
+let currentChannel = null;
+let lastGridIndex = 0;
+let playerOpen = false;
+
+// --- Focus model (D-pad) ---
+// One focus ring, always visible, never lost. Zones: 'lang' (the
+// language select, one item), 'chips' (feed chips), 'grid' (channel
+// tiles), 'player' (the player bar buttons). focusIndex is the index
+// within the current zone. Edges clamp — focus never wraps around
+// and never leaves the screen.
+let focusZone = 'grid';
+let focusIndex = 0;
+let focusedEl = null;
+let cols = 6;
+
+function computeCols() {
+  const w = (typeof window !== 'undefined' && window.innerWidth) || 1280;
+  if (w >= 1800) return 6;
+  if (w >= 1400) return 5;
+  if (w >= 1000) return 4;
+  return 3;
+}
+
+let chipEls = [];
+let tileEls = [];
+
+function playerBtns() {
+  const out = [];
+  if (!altBtn.hidden) out.push(altBtn);
+  out.push(favBtn);
+  out.push(backBtn);
+  return out;
+}
+
+function focusedElement() {
+  if (focusZone === 'lang') return langSelect;
+  if (focusZone === 'chips') return chipEls[focusIndex] || null;
+  if (focusZone === 'grid') return tileEls[focusIndex] || null;
+  if (focusZone === 'player') return playerBtns()[focusIndex] || null;
+  return null;
+}
+
+function renderFocus() {
+  if (focusedEl && focusedEl.classList) focusedEl.classList.remove('focused');
+  // Clamp the index so a re-render (new feed, new page) never leaves
+  // focus pointing at an element that no longer exists.
+  if (focusZone === 'chips') focusIndex = Math.max(0, Math.min(focusIndex, chipEls.length - 1));
+  if (focusZone === 'grid') focusIndex = Math.max(0, Math.min(focusIndex, tileEls.length - 1));
+  if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, playerBtns().length - 1));
+  if (focusZone === 'lang') focusIndex = 0;
+  const el = focusedElement();
+  focusedEl = el;
+  if (el) {
+    if (el.classList) el.classList.add('focused');
+    try { if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* stub */ }
+  }
+}
+
+function setFocus(zone, index) {
+  focusZone = zone;
+  focusIndex = index;
+  renderFocus();
+}
+
+function moveFocus(dir) {
+  if (focusZone === 'lang') {
+    if (dir === 'down') setFocus('chips', 0);
+    return;
+  }
+  if (focusZone === 'chips') {
+    if (dir === 'left') setFocus('chips', Math.max(0, focusIndex - 1));
+    else if (dir === 'right') setFocus('chips', Math.min(chipEls.length - 1, focusIndex + 1));
+    else if (dir === 'up') setFocus('lang', 0);
+    else if (dir === 'down') {
+      if (tileEls.length > 0) setFocus('grid', Math.min(focusIndex, tileEls.length - 1));
+    }
+    return;
+  }
+  if (focusZone === 'grid') {
+    const last = tileEls.length - 1;
+    if (dir === 'left') setFocus('grid', Math.max(0, focusIndex - 1));
+    else if (dir === 'right') {
+      if (focusIndex === last && hasMore) loadMoreRows();
+      setFocus('grid', Math.min(tileEls.length - 1, focusIndex + 1));
+    } else if (dir === 'up') {
+      if (focusIndex < cols) setFocus('chips', Math.min(focusIndex, chipEls.length - 1));
+      else setFocus('grid', focusIndex - cols);
+    } else if (dir === 'down') {
+      const next = focusIndex + cols;
+      if (next > last) {
+        if (hasMore) {
+          loadMoreRows();
+          setFocus('grid', Math.min(tileEls.length - 1, next));
+        } else {
+          setFocus('grid', last);
+        }
+      } else {
+        setFocus('grid', next);
+      }
+    }
+    return;
+  }
+  if (focusZone === 'player') {
+    const btns = playerBtns();
+    if (dir === 'left') setFocus('player', Math.max(0, focusIndex - 1));
+    else if (dir === 'right') setFocus('player', Math.min(btns.length - 1, focusIndex + 1));
+    return;
+  }
+}
+
+function activateFocused() {
+  const el = focusedElement();
+  if (!el) return;
+  if (focusZone === 'lang') {
+    try { if (el.focus) el.focus(); } catch (e) { /* stub */ }
+    return;
+  }
+  if (focusZone === 'chips') {
+    selectFeed(chipEls[focusIndex] && chipEls[focusIndex]._feedKey);
+    return;
+  }
+  if (focusZone === 'grid') {
+    const c = channels[focusIndex];
+    if (c) play(c);
+    return;
+  }
+  if (focusZone === 'player') {
+    if (el === altBtn) tryAlternate();
+    else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); }
+    else if (el === backBtn) exitPlayer();
+    return;
+  }
+}
+
+function onKey(e) {
+  const k = e && e.key;
+  if (!k) return;
+  // Number keys 1-9 jump straight to a feed chip.
+  if (playerOpen === false && /^[1-9]$/.test(k)) {
+    const idx = parseInt(k, 10) - 1;
+    if (idx < chipEls.length) {
+      selectFeed(chipEls[idx]._feedKey);
+      if (e.preventDefault) e.preventDefault();
+    }
+    return;
+  }
+  if (k === 'ArrowLeft') { moveFocus('left'); if (e.preventDefault) e.preventDefault(); }
+  else if (k === 'ArrowRight') { moveFocus('right'); if (e.preventDefault) e.preventDefault(); }
+  else if (k === 'ArrowUp') { moveFocus('up'); if (e.preventDefault) e.preventDefault(); }
+  else if (k === 'ArrowDown') { moveFocus('down'); if (e.preventDefault) e.preventDefault(); }
+  else if (k === 'Enter' || k === 'NumpadEnter') { activateFocused(); if (e.preventDefault) e.preventDefault(); }
+  else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') {
+    if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
+  }
+}
+
+document.addEventListener('keydown', onKey);
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('resize', () => { cols = computeCols(); });
+}
+cols = computeCols();
+
+// --- Feed cache: feedKey -> { rows, fetchedAt } (in-memory, 12h TTL) ---
+const feedCache = new Map();
+let hiddenSet = new Set();
+
+async function loadHidden() {
+  try {
+    // ../hidden.json in the source tree (static/tv/); the build
+    // rewrites it to hidden.json in docs/tv/ (copied there).
+    const res = await fetch('../hidden.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.hidden || []);
+    hiddenSet = new Set(list.map((h) => (h.feed || '') + '|' + (h.url || '')));
+  } catch (e) { hiddenSet = new Set(); }
+}
+
+// Rows the user may actually see: https only, hidden rows removed,
+// and (unless the TV browser plays HLS natively) the no-CORS hosts
+// removed — hls.js cannot play them. Favorites are NOT filtered.
+function visibleRows(rows) {
+  return rows.filter((c) => {
+    if (c.tier !== 'https') return false;
+    if (hiddenSet.has(c.feed + '|' + c.url)) return false;
+    if (!NATIVE_HLS && isNoCorsUrl(c.url)) return false;
+    return true;
+  });
+}
+
+async function fetchFeedRows(feedKey) {
+  const def = FEEDS[feedKey];
+  if (!def) return [];
+  const sources = def.sources || [{ key: feedKey, url: def.url }];
+  const texts = {};
+  await Promise.all(sources.map(async (src) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await fetch(src.url, { signal: ctrl.signal });
+      if (!res.ok) throw new Error('playlist fetch failed: ' + res.status);
+      texts[src.key] = await res.text();
+    } catch (e) {
+      console.warn('feed source failed', feedKey, src.key, e);
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
+  if (Object.keys(texts).length === 0) throw new Error('playlist fetch failed');
+  return buildFeedRows(feedKey, texts);
+}
+
+async function getFeedRows(feedKey, { force = false } = {}) {
+  const now = Date.now();
+  const cached = feedCache.get(feedKey);
+  if (cached && !force && now - cached.fetchedAt < REFRESH_AFTER_S * 1000) return cached.rows;
+  try {
+    const rows = await fetchFeedRows(feedKey);
+    feedCache.set(feedKey, { rows, fetchedAt: now });
+    return rows;
+  } catch (e) {
+    if (cached) return cached.rows;
+    throw e;
+  }
+}
+
+// --- Favorites store: localStorage only (no Telegram on a TV) ---
+function favsToJson() {
+  return JSON.stringify([...favorites.values()]);
+}
+
+function favsFromJson(text) {
+  try {
+    const arr = JSON.parse(text || '[]');
+    if (!Array.isArray(arr)) return new Map();
+    return new Map(arr.filter((c) => c && c.id && c.url).map((c) => [c.id, c]));
+  } catch (e) { return new Map(); }
+}
+
+function loadFavorites() {
+  try { favorites = favsFromJson(localStorage.getItem(FAV_LS_KEY) || '[]'); }
+  catch (e) { favorites = new Map(); }
+}
+
+function saveFavorites() {
+  try { localStorage.setItem(FAV_LS_KEY, favsToJson()); } catch (e) { /* storage unavailable */ }
+}
+
+function toggleFav(c) {
+  if (favorites.has(c.id)) favorites.delete(c.id);
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
+  favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
+  favBtn.classList.toggle('fav', favorites.has(c.id));
+  saveFavorites();
+  renderGrid();
+}
+
+function setStatus(text, isError) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle('error', !!isError);
+}
+
+function setPlayerStatus(text, isError) {
+  playerStatusEl.textContent = text;
+  playerStatusEl.classList.toggle('error', !!isError);
+}
+
+function applyLang(l) {
+  if (!I18N[l]) l = 'fa';
+  lang = l;
+  document.documentElement.lang = l;
+  document.documentElement.dir = RTL_LANGS.has(l) ? 'rtl' : 'ltr';
+  document.title = S('brandTitle') + ' — ' + (l === 'fa' ? 'تلویزیون' : 'TV');
+  document.getElementById('brandTitle').textContent = S('brandTitle');
+  document.getElementById('brandSub').textContent = S('brandSub');
+  backBtn.textContent = S('back');
+  altBtn.textContent = S('tryOther');
+  hintEl.textContent = S('hint');
+  if (langSelect) langSelect.value = l;
+  if (!currentChannel) setStatus(S('statusPick'));
+  try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* storage unavailable */ }
+  renderChips();
+  renderGrid();
+}
+
+function feedList() {
+  return fetchableFeeds().map((key) => ({
+    key,
+    label: key === 'fas' ? S('fasLabel') : FEEDS[key].label,
+  }));
+}
+
+function renderChips() {
+  chipsEl.innerHTML = '';
+  chipEls = [];
+  const all = [{ key: 'fav', label: S('favChip') }].concat(feedList());
+  all.forEach((f) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (currentFeed === f.key ? ' active' : '');
+    b.textContent = f.label;
+    b._feedKey = f.key;
+    b.addEventListener('click', () => selectFeed(f.key));
+    chipsEl.appendChild(b);
+    chipEls.push(b);
+  });
+}
+
+function playIcon() {
+  const s = document.createElement('span');
+  s.className = 'tile-play';
+  s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  return s;
+}
+
+function makeTile(c) {
+  const li = document.createElement('li');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'tile' + (currentChannel && currentChannel.id === c.id ? ' playing' : '');
+  const logoEl = c.logo ? document.createElement('img') : playIcon();
+  if (c.logo) {
+    logoEl.className = 'tile-logo';
+    logoEl.alt = '';
+    logoEl.loading = 'lazy';
+    logoEl.src = c.logo;
+    logoEl.onerror = () => { logoEl.replaceWith(playIcon()); };
+  }
+  const body = document.createElement('div');
+  body.className = 'tile-body';
+  const name = document.createElement('div');
+  name.className = 'tile-name';
+  name.textContent = c.name;
+  const group = document.createElement('div');
+  group.className = 'tile-group';
+  group.textContent = c.group || '';
+  body.appendChild(name);
+  body.appendChild(group);
+  btn.appendChild(logoEl);
+  btn.appendChild(body);
+  btn.addEventListener('click', () => play(c));
+  li.appendChild(btn);
+  return { li, btn };
+}
+
+function appendRows(rows) {
+  rows.forEach((c) => {
+    const t = makeTile(c);
+    gridEl.appendChild(t.li);
+    tileEls.push(t.btn);
+  });
+}
+
+function renderGrid() {
+  gridEl.innerHTML = '';
+  tileEls = [];
+  emptyEl.hidden = channels.length !== 0;
+  countEl.textContent = channels.length ? countText(channels.length) : '';
+  renderedCount = Math.min(PAGE_SIZE, channels.length);
+  hasMore = renderedCount < channels.length;
+  appendRows(channels.slice(0, renderedCount));
+  renderFocus();
+}
+
+function loadMoreRows() {
+  if (renderedCount >= channels.length) { hasMore = false; return; }
+  const next = channels.slice(renderedCount, renderedCount + PAGE_SIZE);
+  renderedCount += next.length;
+  hasMore = renderedCount < channels.length;
+  appendRows(next);
+}
+
+function selectFeed(key) {
+  if (!key) return;
+  currentFeed = key;
+  renderChips();
+  loadFeed();
+}
+
+async function loadFeed() {
+  setStatus(S('loading'));
+  gridEl.innerHTML = '';
+  tileEls = [];
+  countEl.textContent = '';
+  feedTotal = 0;
+  renderedCount = 0;
+  hasMore = false;
+  try {
+    if (currentFeed === 'fav') {
+      channels = [...favorites.values()];
+      feedTotal = channels.length;
+      setStatus(channels.length ? '' : S('noFav'));
+      renderGrid();
+      setFocus('grid', 0);
+      return;
+    }
+    const rows = await getFeedRows(currentFeed);
+    channels = visibleRows(rows);
+    feedTotal = channels.length;
+    setStatus(channels.length ? '' : S('noChannels'));
+    renderGrid();
+    setFocus('grid', 0);
+  } catch (e) {
+    setStatus(S('loadFail'), true);
+    renderGrid();
+  }
+}
+
+// --- Player ---
+// Full reset before every channel switch (same reason as the phone
+// app: a failed load leaves the <video> element in an error state
+// and every later play() rejects until the element is reset).
+function resetPlayer() {
+  try { video.pause(); } catch (e) { /* already paused */ }
+  if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
+  video.removeAttribute('src');
+  video.load();
+}
+
+function openPlayer() {
+  playerOpen = true;
+  playerOverlay.hidden = false;
+}
+
+function exitPlayer() {
+  if (!playerOpen) return;
+  playerOpen = false;
+  resetPlayer();
+  playerOverlay.hidden = true;
+  altBtn.hidden = true;
+  setPlayerStatus('');
+  lastGridIndex = Math.max(0, Math.min(lastGridIndex, tileEls.length - 1));
+  setFocus('grid', lastGridIndex);
+}
+
+function play(c, keepTried) {
+  const seq = ++playSeq;
+  currentChannel = c;
+  lastGridIndex = Math.max(0, channels.findIndex((x) => x.id === c.id));
+  if (keepTried) triedUrls.add(c.url);
+  else triedUrls = new Set([c.url]);
+  altBtn.hidden = true;
+  npNameEl.textContent = c.name;
+  npGroupEl.textContent = c.group || '';
+  favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
+  favBtn.classList.toggle('fav', favorites.has(c.id));
+  openPlayer();
+  setPlayerStatus(S('playing'));
+  setFocus('player', playerBtns().length - 1); // default focus: Back
+  renderGrid();
+  resetPlayer();
+  const url = c.url;
+  const isHls = url.toLowerCase().includes('.m3u8');
+  const fail = (msg) => {
+    if (seq !== playSeq) return;
+    setPlayerStatus(msg, true);
+    // On failure only: show «منبع دیگه» and focus it, so OK tries
+    // another source for the same channel.
+    altBtn.hidden = false;
+    setFocus('player', 0);
+  };
+  if (isHls && NATIVE_HLS) {
+    video.src = url;
+    video.load();
+    video.play().catch(() => fail(S('playFailShort')));
+  } else if (isHls && window.Hls && window.Hls.isSupported()) {
+    hls = new window.Hls({ maxBufferLength: 30 });
+    const inst = hls;
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(window.Hls.Events.MANIFEST_PARSED, () => { if (seq === playSeq) video.play().catch(() => {}); });
+    hls.on(window.Hls.Events.ERROR, (_e, data) => {
+      if (data.fatal && seq === playSeq) {
+        fail(S('playFail'));
+        try { inst.destroy(); } catch (e) { /* already dead */ }
+        if (hls === inst) hls = null;
+      }
+    });
+  } else {
+    video.src = url;
+    video.load();
+    video.play().catch(() => fail(S('playFailShort')));
+  }
+  video.onplaying = () => {
+    if (seq !== playSeq) return;
+    altBtn.hidden = true;
+    setPlayerStatus(S('nowPlaying') + c.name);
+    setFocus('player', playerBtns().length - 1);
+  };
+  video.onerror = () => fail(S('playFail'));
+}
+
+// Client-side search across ALL feeds (same as the phone app).
+const SEARCH_CAP = 200;
+const SEARCH_CONCURRENCY = 6;
+
+function searchRows(rows, q) {
+  const needle = q.toLowerCase();
+  const out = [];
+  for (const c of rows) {
+    if (c.name.toLowerCase().includes(needle)) out.push(c);
+  }
+  return out;
+}
+
+async function searchAllClient(q, { onProgress } = {}) {
+  const needle = q.trim().toLowerCase();
+  if (needle.length < 2) return [];
+  const keys = fetchableFeeds();
+  const seen = new Set();
+  const matches = [];
+  const addRows = (rows) => {
+    for (const c of visibleRows(rows)) {
+      if (seen.has(c.url)) continue;
+      if (!c.name.toLowerCase().includes(needle)) continue;
+      seen.add(c.url);
+      matches.push(c);
+    }
+    matches.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+    if (matches.length > SEARCH_CAP) matches.length = SEARCH_CAP;
+    if (onProgress) onProgress(matches.slice());
+  };
+  for (const k of keys) {
+    const cached = feedCache.get(k);
+    if (cached) addRows(cached.rows);
+  }
+  if (onProgress) onProgress(matches.slice());
+  const pending = keys.filter((k) => !feedCache.has(k));
+  let idx = 0;
+  const workers = Array.from({ length: Math.min(SEARCH_CONCURRENCY, pending.length) }, async () => {
+    while (idx < pending.length) {
+      const key = pending[idx++];
+      try {
+        const rows = await getFeedRows(key);
+        addRows(rows);
+      } catch (e) { /* a failed feed just contributes nothing */ }
+    }
+  });
+  await Promise.all(workers);
+  return matches;
+}
+
+// «منبع دیگه»: search by channel name, play the first source whose
+// URL hasn't already failed for this channel. Same as the phone app
+// (including the entry.rows fix — feedCache values are {rows,
+// fetchedAt} objects, and the whole body is wrapped in try/catch so
+// an error shows «منبع دیگه‌ای پیدا نشد» instead of hanging).
+async function tryAlternate() {
+  if (!currentChannel) return;
+  setPlayerStatus(S('searching'));
+  const name = currentChannel.name;
+  const pick = (list) => (list || []).find((x) => x.url !== currentChannel.url && !triedUrls.has(x.url));
+  let alt = null;
+  try {
+    for (const entry of feedCache.values()) {
+      alt = pick(searchRows(visibleRows(entry.rows), name));
+      if (alt) break;
+    }
+    if (!alt) {
+      const all = await searchAllClient(name);
+      alt = pick(all);
+    }
+  } catch (e) { /* fall through to altNone */ }
+  if (alt) play(alt, true);
+  else setPlayerStatus(S('altNone'), true);
+}
+
+altBtn.addEventListener('click', () => { tryAlternate(); });
+favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
+backBtn.addEventListener('click', () => { exitPlayer(); });
+if (langSelect) {
+  langSelect.addEventListener('change', () => {
+    applyLang(langSelect.value);
+  });
+}
+
+function detectLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved && I18N[saved]) return saved;
+  } catch (e) { /* storage unavailable */ }
+  return 'fa';
+}
+
+(async function init() {
+  applyLang(detectLang());
+  sendEvent('app_open');
+  await loadHidden();
+  loadFavorites();
+  renderChips();
+  await loadFeed();
+})();
