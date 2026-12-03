@@ -59,7 +59,7 @@ body {
 .lang-select.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
 
 /* Feed chips: one horizontal row, scrolls with focus. */
-.chips { display: flex; gap: 20px; overflow-x: auto; padding: 8px 4px 20px; scrollbar-width: none; }
+.chips { display: flex; gap: 28px; overflow-x: auto; padding: 8px 4px 20px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: 0 0 auto;
@@ -77,6 +77,37 @@ body {
 .chip.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; }
 .chip.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.05); }
 
+/* Search: a full-width field under the chips. On a TV the remote
+   opens the on-screen keyboard when the field is focused. */
+.search-row { display: flex; gap: 20px; margin: 8px 4px 20px; }
+.search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 28px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 26px;
+  outline: none;
+}
+.search-input::placeholder { color: var(--muted); }
+.search-input.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
+.search-clear {
+  flex: 0 0 auto;
+  padding: 18px 28px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 26px;
+  cursor: pointer;
+  outline: none;
+}
+.search-clear.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); }
+
 .count { font-size: 24px; color: var(--muted); margin: 12px 4px 20px; }
 .grid {
   list-style: none;
@@ -84,19 +115,19 @@ body {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-  gap: 28px;
+  gap: 36px;
 }
 .tile {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 32px;
   width: 100%;
   min-height: 168px;
   text-align: start;
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: 20px;
-  padding: 20px 24px;
+  padding: 28px 36px;
   color: var(--text);
   font-family: inherit;
   cursor: pointer;
@@ -150,9 +181,28 @@ body {
 }
 .video-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+/* Exit button: a large floating ✕ in the top corner of the video.
+   TVs crop the edges (overscan), so the bottom player bar can sit
+   below the visible area — this button is the always-visible way
+   out. It sits 32px in from the edges (overscan-safe) and is part
+   of the D-pad player zone. */
+.player-exit {
+  position: absolute; top: 32px; left: 32px; z-index: 10;
+  width: 72px; height: 72px; border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.6);
+  background: rgba(13, 13, 15, 0.75);
+  color: #fff;
+  font-family: inherit;
+  font-size: 36px; line-height: 1;
+  cursor: pointer;
+  outline: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.player-exit.focused { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-glow); transform: scale(1.08); }
 .player-bar {
   display: flex; align-items: center; gap: 20px;
-  padding: 20px 32px;
+  /* Overscan-safe: keep the bar clear of the TV's cropped edges. */
+  padding: 20px 40px 32px;
   background: rgba(13, 13, 15, 0.95);
   border-top: 1px solid var(--border);
 }

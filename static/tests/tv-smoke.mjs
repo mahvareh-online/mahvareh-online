@@ -183,13 +183,35 @@ check('ArrowLeft clamps at the first tile (focus never lost)', ev('focusZone') =
 
 // Up from the first row reaches the chips, then the language select.
 key('ArrowUp');
-check('ArrowUp from first row moves to chips', ev('focusZone') === 'chips' && ev('focusIndex') === 0);
+check('ArrowUp from first row moves to search', ev('focusZone') === 'search' && ev('focusIndex') === 0);
+key('ArrowUp');
+check('ArrowUp from search moves to chips', ev('focusZone') === 'chips');
 key('ArrowUp');
 check('ArrowUp from chips moves to language select', ev('focusZone') === 'lang');
 key('ArrowDown');
 check('ArrowDown from language select returns to chips', ev('focusZone') === 'chips');
 key('ArrowDown');
-check('ArrowDown from chips returns to grid', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
+check('ArrowDown from chips moves to search', ev('focusZone') === 'search');
+key('ArrowDown');
+check('ArrowDown from search returns to grid', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
+
+// Search: typing in the field searches ALL feeds; clearing it
+// restores the current feed. (The input listener is a no-op in the
+// sandbox DOM, so the test calls runSearch directly — the same
+// function the debounced input handler calls.)
+const searchInputEl = getEl('searchInput');
+const searchClearEl = getEl('searchClear');
+check('search field exists with Persian placeholder', !!searchInputEl && (searchInputEl.placeholder || '').includes('جستجو'));
+check('search clear button starts hidden', searchClearEl.hidden === true);
+await ev('runSearch("شبکه 1")');
+await waitFor(() => ev('channels.length') > 0, 30000, 'search results for شبکه 1');
+check('search shows only matching channels', ev('channels.length') > 0 && ev('channels.every(c => c.name.includes("شبکه 1"))'));
+check('search clear button appears once there is a query', searchClearEl.hidden === false);
+// Clear the search: the Iran feed comes back.
+ev('clearSearch()');
+await waitFor(() => ev('searchQuery') === '' && ev('channels.length') > 100, 30000, 'feed restored after clear');
+check('clear restores the feed', ev('searchQuery') === '' && ev('channels.length') > 100);
+check('search clear button hides again', searchClearEl.hidden === true);
 
 // Number key jumps to a feed chip.
 const thirdChipKey = ev('chipEls[2]._feedKey');
@@ -208,6 +230,19 @@ check('player focus defaults to Back', ev('focusZone') === 'player' && ev('focus
 key('Escape');
 check('Back/Escape closes the player', ev('playerOpen') === false && overlayEl.hidden === true);
 check('Back returns focus to the played tile', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
+
+// Exit button: a floating ✕ in the top corner of the player, always
+// visible even when the TV crops the bottom bar (overscan). It is
+// part of the player D-pad zone (after Back) and exits on Enter.
+const exitBtnEl = getEl('exitBtn');
+check('exit button exists in the player', !!exitBtnEl);
+key('Enter');
+check('player re-opens for the exit test', ev('playerOpen') === true);
+check('player focus still defaults to Back', ev('focusZone') === 'player' && ev('focusedElement()') === getEl('backBtn'));
+key('ArrowRight');
+check('ArrowRight from Back reaches the exit button', ev('focusedElement()') === exitBtnEl);
+key('Enter');
+check('Enter on the exit button closes the player', ev('playerOpen') === false && overlayEl.hidden === true);
 
 // TV remote compatibility (Reza's Panasonic, 2026-12-03): some TV
 // browsers do not set e.key — they only set e.keyCode — and some

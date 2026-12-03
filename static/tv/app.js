@@ -11,8 +11,9 @@
 //
 // Navigation is remote-only: Arrow keys move a visible focus ring,
 // OK/Enter activates, Back/Escape exits the player. There is no
-// mouse or touch assumption anywhere, and no search box (typing on
-// a remote is painful — the feed chips are the navigation).
+// mouse or touch assumption anywhere. The search field is part of
+// the D-pad flow (chips -> search -> grid); focusing it opens the
+// TV's on-screen keyboard, and typing searches ALL feeds.
 
 // --- Anonymous usage analytics (Cloudflare only) ---
 // Exactly ONE event: 'app_open', once per tab. Same as the phone app.
@@ -68,6 +69,8 @@ const I18N = {
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     back: 'بازگشت',
     hint: 'جهت‌ها: حرکت • OK: پخش • بازگشت: خروج',
+    searchPh: 'جستجوی شبکه…',
+    searchClear: 'پاک کردن جستجو',
   },
   en: {
     brandTitle: 'Watch Satellite TV',
@@ -90,6 +93,8 @@ const I18N = {
     altNone: 'No other source found for this channel.',
     back: 'Back',
     hint: 'Arrows: move • OK: play • Back: exit',
+    searchPh: 'Search channels…',
+    searchClear: 'Clear search',
   },
   zh: {
     brandTitle: '卫星直播',
@@ -112,6 +117,8 @@ const I18N = {
     altNone: '没有找到该频道的其他来源。',
     back: '返回',
     hint: '方向键：移动 • 确定：播放 • 返回：退出',
+    searchPh: '搜索频道…',
+    searchClear: '清除搜索',
   },
   ar: {
     brandTitle: 'البث الفضائي المباشر',
@@ -134,6 +141,8 @@ const I18N = {
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     back: 'رجوع',
     hint: 'الأسهم: للتنقل • موافق: للتشغيل • رجوع: للخروج',
+    searchPh: 'ابحث عن قناة…',
+    searchClear: 'مسح البحث',
   },
   ru: {
     brandTitle: 'Спутниковое ТВ',
@@ -156,6 +165,8 @@ const I18N = {
     altNone: 'Других источников для этого канала нет.',
     back: 'Назад',
     hint: 'Стрелки: перемещение • OK: играть • Назад: выход',
+    searchPh: 'Поиск каналов…',
+    searchClear: 'Очистить поиск',
   },
 };
 
@@ -202,6 +213,8 @@ const countEl = document.getElementById('count');
 const emptyEl = document.getElementById('empty');
 const hintEl = document.getElementById('hint');
 const langSelect = document.getElementById('langSelect');
+const searchInput = document.getElementById('searchInput');
+const searchClearBtn = document.getElementById('searchClear');
 const playerOverlay = document.getElementById('playerOverlay');
 const npNameEl = document.getElementById('npName');
 const npGroupEl = document.getElementById('npGroup');
@@ -209,6 +222,7 @@ const playerStatusEl = document.getElementById('playerStatus');
 const altBtn = document.getElementById('altBtn');
 const favBtn = document.getElementById('favBtn');
 const backBtn = document.getElementById('backBtn');
+const exitBtn = document.getElementById('exitBtn');
 
 // Native HLS support decides the no-CORS filter: TV browsers that
 // play HLS natively (like iOS) can play no-CORS hosts; the rest go
@@ -232,6 +246,11 @@ let favorites = new Map();
 let currentChannel = null;
 let lastGridIndex = 0;
 let playerOpen = false;
+// Search state: when a query is active the grid shows search results
+// across ALL feeds (searchAllClient); clearing restores the feed.
+let searchQuery = '';
+let searchTimer = null;
+let searchSeq = 0;
 
 // --- Focus model (D-pad) ---
 // One focus ring, always visible, never lost. Zones: 'lang' (the
@@ -260,12 +279,22 @@ function playerBtns() {
   if (!altBtn.hidden) out.push(altBtn);
   out.push(favBtn);
   out.push(backBtn);
+  // The floating top-corner exit button is last in the zone: from
+  // the Back button, one more Right reaches it.
+  out.push(exitBtn);
+  return out;
+}
+
+function searchEls() {
+  const out = [searchInput];
+  if (!searchClearBtn.hidden) out.push(searchClearBtn);
   return out;
 }
 
 function focusedElement() {
   if (focusZone === 'lang') return langSelect;
   if (focusZone === 'chips') return chipEls[focusIndex] || null;
+  if (focusZone === 'search') return searchEls()[focusIndex] || null;
   if (focusZone === 'grid') return tileEls[focusIndex] || null;
   if (focusZone === 'player') return playerBtns()[focusIndex] || null;
   return null;
@@ -276,6 +305,7 @@ function renderFocus() {
   // Clamp the index so a re-render (new feed, new page) never leaves
   // focus pointing at an element that no longer exists.
   if (focusZone === 'chips') focusIndex = Math.max(0, Math.min(focusIndex, chipEls.length - 1));
+  if (focusZone === 'search') focusIndex = Math.max(0, Math.min(focusIndex, searchEls().length - 1));
   if (focusZone === 'grid') focusIndex = Math.max(0, Math.min(focusIndex, tileEls.length - 1));
   if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, playerBtns().length - 1));
   if (focusZone === 'lang') focusIndex = 0;
@@ -302,6 +332,14 @@ function moveFocus(dir) {
     if (dir === 'left') setFocus('chips', Math.max(0, focusIndex - 1));
     else if (dir === 'right') setFocus('chips', Math.min(chipEls.length - 1, focusIndex + 1));
     else if (dir === 'up') setFocus('lang', 0);
+    else if (dir === 'down') setFocus('search', 0);
+    return;
+  }
+  if (focusZone === 'search') {
+    const els = searchEls();
+    if (dir === 'left') setFocus('search', Math.max(0, focusIndex - 1));
+    else if (dir === 'right') setFocus('search', Math.min(els.length - 1, focusIndex + 1));
+    else if (dir === 'up') setFocus('chips', Math.min(focusIndex, chipEls.length - 1));
     else if (dir === 'down') {
       if (tileEls.length > 0) setFocus('grid', Math.min(focusIndex, tileEls.length - 1));
     }
@@ -314,7 +352,7 @@ function moveFocus(dir) {
       if (focusIndex === last && hasMore) loadMoreRows();
       setFocus('grid', Math.min(tileEls.length - 1, focusIndex + 1));
     } else if (dir === 'up') {
-      if (focusIndex < cols) setFocus('chips', Math.min(focusIndex, chipEls.length - 1));
+      if (focusIndex < cols) setFocus('search', Math.min(focusIndex, searchEls().length - 1));
       else setFocus('grid', focusIndex - cols);
     } else if (dir === 'down') {
       const next = focusIndex + cols;
@@ -350,6 +388,16 @@ function activateFocused() {
     selectFeed(chipEls[focusIndex] && chipEls[focusIndex]._feedKey);
     return;
   }
+  if (focusZone === 'search') {
+    // Enter on the input hands it real keyboard focus so the TV's
+    // on-screen keyboard opens; Enter on the clear button clears.
+    if (el === searchInput) {
+      try { if (searchInput.focus) searchInput.focus(); } catch (e) { /* stub */ }
+    } else if (el === searchClearBtn) {
+      clearSearch();
+    }
+    return;
+  }
   if (focusZone === 'grid') {
     const c = channels[focusIndex];
     if (c) play(c);
@@ -359,6 +407,7 @@ function activateFocused() {
     if (el === altBtn) tryAlternate();
     else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); }
     else if (el === backBtn) exitPlayer();
+    else if (el === exitBtn) exitPlayer();
     return;
   }
 }
@@ -539,7 +588,10 @@ function applyLang(l) {
   document.getElementById('brandSub').textContent = S('brandSub');
   backBtn.textContent = S('back');
   altBtn.textContent = S('tryOther');
+  if (exitBtn) exitBtn.setAttribute('aria-label', S('back'));
   hintEl.textContent = S('hint');
+  if (searchInput) searchInput.placeholder = S('searchPh');
+  if (searchClearBtn) { searchClearBtn.textContent = '✕ ' + S('searchClear'); searchClearBtn.setAttribute('aria-label', S('searchClear')); }
   if (langSelect) langSelect.value = l;
   if (!currentChannel) setStatus(S('statusPick'));
   try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* storage unavailable */ }
@@ -710,7 +762,7 @@ function play(c, keepTried) {
   favBtn.classList.toggle('fav', favorites.has(c.id));
   openPlayer();
   setPlayerStatus(S('playing'));
-  setFocus('player', playerBtns().length - 1); // default focus: Back
+  setFocus('player', playerBtns().indexOf(backBtn)); // default focus: Back
   renderGrid();
   resetPlayer();
   const url = c.url;
@@ -749,7 +801,7 @@ function play(c, keepTried) {
     if (seq !== playSeq) return;
     altBtn.hidden = true;
     setPlayerStatus(S('nowPlaying') + c.name);
-    setFocus('player', playerBtns().length - 1);
+    setFocus('player', playerBtns().indexOf(backBtn));
   };
   video.onerror = () => fail(S('playFail'));
 }
@@ -804,6 +856,58 @@ async function searchAllClient(q, { onProgress } = {}) {
   return matches;
 }
 
+// --- Search form ---
+// Typing in the field (≥2 chars) searches ALL feeds via
+// searchAllClient and shows the results in the grid. Clearing the
+// field restores the current feed. Debounced 400ms so a slow
+// on-screen keyboard does not fire a search per keystroke.
+async function runSearch(q) {
+  const seq = ++searchSeq;
+  const query = (q || '').trim();
+  searchQuery = query;
+  if (searchClearBtn) searchClearBtn.hidden = query.length === 0;
+  if (query.length < 2) {
+    if (searchQuery === '') loadFeed();
+    return;
+  }
+  setStatus(S('searching'));
+  const results = await searchAllClient(query);
+  if (seq !== searchSeq) return; // a newer search superseded this one
+  channels = results;
+  feedTotal = results.length;
+  setStatus(results.length ? '' : S('noChannels'));
+  renderGrid();
+  setFocus('grid', 0);
+}
+
+function clearSearch() {
+  searchQuery = '';
+  searchSeq++;
+  if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+  if (searchInput) searchInput.value = '';
+  if (searchClearBtn) searchClearBtn.hidden = true;
+  loadFeed();
+  setFocus('search', 0);
+}
+
+function onSearchInput() {
+  const q = searchInput ? searchInput.value : '';
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => runSearch(q), 400);
+}
+
+if (searchInput) {
+  searchInput.addEventListener('input', onSearchInput);
+  searchInput.addEventListener('change', onSearchInput);
+  // When the user finishes typing and leaves the field (remote Back
+  // or Done on the on-screen keyboard), move D-pad focus back to the
+  // search zone so navigation continues from the field.
+  searchInput.addEventListener('blur', () => {
+    if (!playerOpen) setFocus('search', 0);
+  });
+}
+if (searchClearBtn) searchClearBtn.addEventListener('click', clearSearch);
+
 // «منبع دیگه»: search by channel name, play the first source whose
 // URL hasn't already failed for this channel. Same as the phone app
 // (including the entry.rows fix — feedCache values are {rows,
@@ -832,6 +936,7 @@ async function tryAlternate() {
 altBtn.addEventListener('click', () => { tryAlternate(); });
 favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
 backBtn.addEventListener('click', () => { exitPlayer(); });
+exitBtn.addEventListener('click', () => { exitPlayer(); });
 if (langSelect) {
   langSelect.addEventListener('change', () => {
     applyLang(langSelect.value);
@@ -849,6 +954,7 @@ function detectLang() {
 (async function init() {
   applyLang(detectLang());
   sendEvent('app_open');
+  if (searchClearBtn) searchClearBtn.hidden = true;
   await loadHidden();
   loadFavorites();
   renderChips();

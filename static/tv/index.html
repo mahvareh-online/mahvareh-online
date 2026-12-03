@@ -43,6 +43,11 @@
 
     <nav class="chips" id="chips" aria-label="feeds"></nav>
 
+    <div class="search-row">
+      <input type="search" id="searchInput" class="search-input" autocomplete="off" enterkeyhint="search" aria-label="search">
+      <button type="button" class="search-clear" id="searchClear" hidden>✕</button>
+    </div>
+
     <p class="count" id="count"></p>
     <main>
       <ul class="grid" id="grid"></ul>
@@ -55,6 +60,7 @@
   <div class="player-overlay" id="playerOverlay" hidden>
     <div class="video-wrap" id="videoWrap">
       <video id="video" controls playsinline preload="none"></video>
+      <button type="button" class="player-exit" id="exitBtn" aria-label="خروج">✕</button>
       <div class="player-bar">
         <span class="np-name" id="npName"></span>
         <span class="np-group" id="npGroup"></span>
