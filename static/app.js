@@ -107,6 +107,7 @@ const I18N = {
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     fsEnter: 'تمام صفحه',
     fsExit: 'خروج از تمام صفحه',
+    qualityAuto: 'خودکار',
     installIosTitle: 'نصب روی آیفون',
     installIosStep1: 'دکمه‌ی Share (مربع با فلش به بالا) رو بزن',
     installIosStep2: 'گزینه‌ی «Add to Home Screen» رو انتخاب کن',
@@ -141,6 +142,7 @@ const I18N = {
     altNone: 'No other source found for this channel.',
     fsEnter: 'Fullscreen',
     fsExit: 'Exit fullscreen',
+    qualityAuto: 'Auto',
     installIosTitle: 'Install on iPhone',
     installIosStep1: 'Tap the Share button (square with an arrow pointing up)',
     installIosStep2: 'Choose “Add to Home Screen”',
@@ -175,6 +177,7 @@ const I18N = {
     altNone: '没有找到该频道的其他来源。',
     fsEnter: '全屏',
     fsExit: '退出全屏',
+    qualityAuto: '自动',
     installIosTitle: '在 iPhone 上安装',
     installIosStep1: '点击分享按钮（带向上箭头的方框）',
     installIosStep2: '选择“添加到主屏幕”',
@@ -209,6 +212,7 @@ const I18N = {
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     fsEnter: 'ملء الشاشة',
     fsExit: 'الخروج من ملء الشاشة',
+    qualityAuto: 'تلقائي',
     installIosTitle: 'التثبيت على آيفون',
     installIosStep1: 'اضغط على زر المشاركة (مربع بسهم لأعلى)',
     installIosStep2: 'اختر «إضافة إلى الشاشة الرئيسية»',
@@ -243,6 +247,7 @@ const I18N = {
     altNone: 'Других источников для этого канала нет.',
     fsEnter: 'На весь экран',
     fsExit: 'Выйти из полноэкранного режима',
+    qualityAuto: 'Авто',
     installIosTitle: 'Установка на iPhone',
     installIosStep1: 'Нажмите кнопку «Поделиться» (квадрат со стрелкой вверх)',
     installIosStep2: 'Выберите «На экран „Домой“»',
@@ -302,6 +307,7 @@ const nowPlayingEl = document.getElementById('nowPlaying');
 const npNameEl = document.getElementById('npName');
 const npGroupEl = document.getElementById('npGroup');
 const favBtn = document.getElementById('favBtn');
+const qualityBtn = document.getElementById('qualityBtn');
 const reportBtn = document.getElementById('reportBtn');
 const idleOverlay = document.getElementById('idleOverlay');
 const videoWrap = document.querySelector('.video-wrap');
@@ -735,6 +741,70 @@ function resetPlayer() {
   video.load();
 }
 
+// --- Playback quality (hls.js only) ---
+// Some streams are multi-bitrate: their master playlist lists several
+// renditions (e.g. 1080p / 720p / 480p). For those, the user can pick
+// a quality — lower saves data and eases the VPN load. Most streams
+// are single-bitrate (one level only) and native HLS (iOS) exposes no
+// level API at all, so the button stays hidden in both cases. There
+// is no server-side transcoding: the selector only picks among the
+// levels the stream itself offers.
+// qualityLevels: [{height, index}] deduplicated by height, high→low.
+// qualitySel: 0 = Auto (adaptive, hls.currentLevel = -1),
+// 1..n = qualityLevels[qualitySel - 1].
+let qualityLevels = [];
+let qualitySel = 0;
+
+function qualityLabel() {
+  if (qualitySel === 0) return S('qualityAuto');
+  return qualityLevels[qualitySel - 1].height + 'p';
+}
+
+function updateQualityBtn() {
+  if (!qualityBtn) return;
+  // Show only when hls.js is driving playback AND the stream offers
+  // more than one distinct height to choose from.
+  if (!hls || qualityLevels.length <= 1) {
+    qualityBtn.hidden = true;
+    return;
+  }
+  qualityBtn.hidden = false;
+  qualityBtn.textContent = qualityLabel();
+}
+
+function resetQuality() {
+  qualityLevels = [];
+  qualitySel = 0;
+  if (qualityBtn) qualityBtn.hidden = true;
+}
+
+function readQualityLevels() {
+  qualityLevels = [];
+  qualitySel = 0;
+  try {
+    const levels = (hls && hls.levels) || [];
+    const byHeight = new Map();
+    levels.forEach((lv, i) => {
+      const h = lv && lv.height;
+      if (!h || h <= 0) return;
+      if (!byHeight.has(h)) byHeight.set(h, i);
+    });
+    qualityLevels = [...byHeight.entries()]
+      .map(([height, index]) => ({ height, index }))
+      .sort((a, b) => b.height - a.height);
+  } catch (e) { qualityLevels = []; }
+  updateQualityBtn();
+}
+
+function cycleQuality() {
+  if (!hls || qualityLevels.length <= 1) return;
+  qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
+  try {
+    hls.currentLevel = qualitySel === 0 ? -1 : qualityLevels[qualitySel - 1].index;
+  } catch (e) { /* hls.js gone; the label still updates */ }
+  updateQualityBtn();
+}
+
 function play(c, keepTried) {
   const seq = ++playSeq;
   currentChannel = c;
@@ -752,6 +822,7 @@ function play(c, keepTried) {
   fsBtn.hidden = false;
   setStatus(S('playing'));
   renderList();
+  resetQuality();
   resetPlayer();
   const url = c.url;
   const isHls = url.toLowerCase().includes('.m3u8');
@@ -780,7 +851,11 @@ function play(c, keepTried) {
     const inst = hls;
     hls.loadSource(url);
     hls.attachMedia(video);
-    hls.on(window.Hls.Events.MANIFEST_PARSED, () => { if (seq === playSeq) video.play().catch(() => {}); });
+    hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      if (seq !== playSeq) return;
+      readQualityLevels();
+      video.play().catch(() => {});
+    });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
       if (data.fatal && seq === playSeq) {
         fail(S('playFail'));
@@ -928,6 +1003,7 @@ window.addEventListener('scroll', () => {
 });
 
 favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
+qualityBtn.addEventListener('click', () => { cycleQuality(); });
 altBtn.addEventListener('click', () => { tryAlternate(); });
 // No backend to receive reports: the button opens the bot's support
 // chat (still running on tgcloud, unaffected) so the user can send

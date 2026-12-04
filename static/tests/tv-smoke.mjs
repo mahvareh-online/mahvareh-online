@@ -300,6 +300,70 @@ ev('triedUrls = new Set([__base.url])');
 await ev('tryAlternate()');
 check('tryAlternate switches to شبکه 1 (جایگزین)', ev('currentChannel && currentChannel.name') === 'شبکه 1 (جایگزین)');
 
+// --- Playback quality selector (hls.js only, D-pad) ---
+// Fake hls.js class, assigned into the sandbox so the TV app's
+// `new window.Hls()` picks it up.
+class FakeHls {
+  static isSupported() { return true; }
+  static Events = { MANIFEST_PARSED: 'MANIFEST_PARSED', ERROR: 'ERROR' };
+  constructor() {
+    this.levels = [];
+    this.currentLevel = -1;
+    this._handlers = {};
+    FakeHls.instances.push(this);
+  }
+  loadSource() {}
+  attachMedia() {}
+  on(ev, fn) { (this._handlers[ev] = this._handlers[ev] || []).push(fn); }
+  destroy() {}
+  emit(ev) { (this._handlers[ev] || []).forEach((fn) => fn()); }
+}
+FakeHls.instances = [];
+sandbox.window.Hls = FakeHls;
+
+const qBtn = getEl('qualityBtn');
+const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8"))');
+check('seed: an HLS channel exists for the TV quality test', !!qch);
+sandbox.__qch = qch;
+if (ev('playerOpen')) key('Escape');
+FakeHls.instances = [];
+ev('play(__qch)');
+check('TV play creates an hls.js instance', FakeHls.instances.length === 1, 'got ' + FakeHls.instances.length);
+const qhls = FakeHls.instances[0];
+check('TV quality button hidden before levels are known', qBtn.hidden === true);
+check('TV player focus defaults to Back', ev('focusedElement()') === getEl('backBtn'));
+qhls.levels = [{ height: 1080 }, { height: 720 }, { height: 480 }];
+qhls.emit('MANIFEST_PARSED');
+check('TV quality button appears for a 3-level stream', qBtn.hidden === false);
+check('TV quality starts at Auto', qBtn.textContent === 'خودکار', JSON.stringify(qBtn.textContent));
+check('TV focus stays on Back when the quality button appears', ev('focusedElement()') === getEl('backBtn'));
+key('ArrowLeft');
+check('TV ArrowLeft from Back reaches the quality button', ev('focusedElement()') === qBtn);
+key('Enter');
+check('TV Enter cycles to 1080p', qBtn.textContent === '1080p' && qhls.currentLevel === 0, 'label=' + qBtn.textContent + ' level=' + qhls.currentLevel);
+key('Enter');
+check('TV Enter cycles to 720p', qBtn.textContent === '720p' && qhls.currentLevel === 1, 'label=' + qBtn.textContent + ' level=' + qhls.currentLevel);
+key('Enter');
+check('TV Enter cycles to 480p', qBtn.textContent === '480p' && qhls.currentLevel === 2, 'label=' + qBtn.textContent + ' level=' + qhls.currentLevel);
+key('Enter');
+check('TV Enter cycles back to Auto', qBtn.textContent === 'خودکار' && qhls.currentLevel === -1, 'label=' + qBtn.textContent + ' level=' + qhls.currentLevel);
+// Single-level: button hides and focus falls back to Back.
+FakeHls.instances = [];
+ev('play(__qch)');
+const qhls1 = FakeHls.instances[0];
+qhls1.levels = [{ height: 720 }];
+qhls1.emit('MANIFEST_PARSED');
+check('TV quality button hidden for a single-level stream', qBtn.hidden === true);
+check('TV focus is on Back after the quality button hides', ev('focusedElement()') === getEl('backBtn'));
+// Native HLS: the TV reports native support, so no hls.js instance.
+ev('NATIVE_HLS = true');
+FakeHls.instances = [];
+ev('play(__qch)');
+check('TV native HLS creates no hls.js instance', FakeHls.instances.length === 0);
+check('TV quality button hidden with native HLS', qBtn.hidden === true);
+ev('NATIVE_HLS = false');
+if (ev('playerOpen')) key('Escape');
+
 // The TV app reports exactly ONE analytics event: app_open.
 const tvSrc = readFileSync(join(TV, 'app.js'), 'utf-8');
 check('tv app sends only the app_open event',

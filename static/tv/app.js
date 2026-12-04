@@ -68,6 +68,7 @@ const I18N = {
     tryOther: 'منبع دیگه رو امتحان کن',
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     back: 'بازگشت',
+    qualityAuto: 'خودکار',
     hint: 'جهت‌ها: حرکت • OK: پخش • بازگشت: خروج',
     searchPh: 'جستجوی شبکه…',
     searchClear: 'پاک کردن جستجو',
@@ -92,6 +93,7 @@ const I18N = {
     tryOther: 'Try another source',
     altNone: 'No other source found for this channel.',
     back: 'Back',
+    qualityAuto: 'Auto',
     hint: 'Arrows: move • OK: play • Back: exit',
     searchPh: 'Search channels…',
     searchClear: 'Clear search',
@@ -116,6 +118,7 @@ const I18N = {
     tryOther: '试试其他来源',
     altNone: '没有找到该频道的其他来源。',
     back: '返回',
+    qualityAuto: '自动',
     hint: '方向键：移动 • 确定：播放 • 返回：退出',
     searchPh: '搜索频道…',
     searchClear: '清除搜索',
@@ -140,6 +143,7 @@ const I18N = {
     tryOther: 'جرّب مصدرًا آخر',
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     back: 'رجوع',
+    qualityAuto: 'تلقائي',
     hint: 'الأسهم: للتنقل • موافق: للتشغيل • رجوع: للخروج',
     searchPh: 'ابحث عن قناة…',
     searchClear: 'مسح البحث',
@@ -164,6 +168,7 @@ const I18N = {
     tryOther: 'Другой источник',
     altNone: 'Других источников для этого канала нет.',
     back: 'Назад',
+    qualityAuto: 'Авто',
     hint: 'Стрелки: перемещение • OK: играть • Назад: выход',
     searchPh: 'Поиск каналов…',
     searchClear: 'Очистить поиск',
@@ -221,6 +226,7 @@ const npGroupEl = document.getElementById('npGroup');
 const playerStatusEl = document.getElementById('playerStatus');
 const altBtn = document.getElementById('altBtn');
 const favBtn = document.getElementById('favBtn');
+const qualityBtn = document.getElementById('qualityBtn');
 const backBtn = document.getElementById('backBtn');
 const exitBtn = document.getElementById('exitBtn');
 
@@ -278,6 +284,7 @@ function playerBtns() {
   const out = [];
   if (!altBtn.hidden) out.push(altBtn);
   out.push(favBtn);
+  if (qualityBtn && !qualityBtn.hidden) out.push(qualityBtn);
   out.push(backBtn);
   // The floating top-corner exit button is last in the zone: from
   // the Back button, one more Right reaches it.
@@ -406,6 +413,7 @@ function activateFocused() {
   if (focusZone === 'player') {
     if (el === altBtn) tryAlternate();
     else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); }
+    else if (el === qualityBtn) cycleQuality();
     else if (el === backBtn) exitPlayer();
     else if (el === exitBtn) exitPlayer();
     return;
@@ -756,6 +764,73 @@ function exitPlayer() {
   setFocus('grid', lastGridIndex);
 }
 
+// --- Playback quality (hls.js only) ---
+// Same rules as the phone app: only multi-bitrate hls.js streams
+// offer a choice (Auto → highest → … → lowest → Auto). Single-
+// bitrate streams and native HLS hide the button — there is no
+// server-side transcoding, the selector only picks among the levels
+// the stream itself offers.
+let qualityLevels = [];
+let qualitySel = 0;
+
+function qualityLabel() {
+  if (qualitySel === 0) return S('qualityAuto');
+  return qualityLevels[qualitySel - 1].height + 'p';
+}
+
+function updateQualityBtn() {
+  if (!qualityBtn) return;
+  if (!hls || qualityLevels.length <= 1) {
+    qualityBtn.hidden = true;
+  } else {
+    qualityBtn.hidden = false;
+    qualityBtn.textContent = qualityLabel();
+  }
+  // Re-anchor D-pad focus: showing/hiding this button shifts the
+  // playerBtns() array, which would otherwise move the focus ring
+  // to a different button without the user pressing anything. Keep
+  // the ring on the same element; if it was the quality button
+  // itself, fall back to Back.
+  if (playerOpen && focusZone === 'player' && focusedEl) {
+    const idx = playerBtns().indexOf(focusedEl);
+    focusIndex = idx >= 0 ? idx : playerBtns().indexOf(backBtn);
+    renderFocus();
+  }
+}
+
+function resetQuality() {
+  qualityLevels = [];
+  qualitySel = 0;
+  if (qualityBtn) qualityBtn.hidden = true;
+}
+
+function readQualityLevels() {
+  qualityLevels = [];
+  qualitySel = 0;
+  try {
+    const levels = (hls && hls.levels) || [];
+    const byHeight = new Map();
+    levels.forEach((lv, i) => {
+      const h = lv && lv.height;
+      if (!h || h <= 0) return;
+      if (!byHeight.has(h)) byHeight.set(h, i);
+    });
+    qualityLevels = [...byHeight.entries()]
+      .map(([height, index]) => ({ height, index }))
+      .sort((a, b) => b.height - a.height);
+  } catch (e) { qualityLevels = []; }
+  updateQualityBtn();
+}
+
+function cycleQuality() {
+  if (!hls || qualityLevels.length <= 1) return;
+  qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
+  try {
+    hls.currentLevel = qualitySel === 0 ? -1 : qualityLevels[qualitySel - 1].index;
+  } catch (e) { /* hls.js gone; the label still updates */ }
+  updateQualityBtn();
+}
+
 function play(c, keepTried) {
   const seq = ++playSeq;
   currentChannel = c;
@@ -769,6 +844,10 @@ function play(c, keepTried) {
   favBtn.classList.toggle('fav', favorites.has(c.id));
   openPlayer();
   setPlayerStatus(S('playing'));
+  // Reset quality BEFORE computing Back's index: hiding the quality
+  // button shrinks playerBtns(), and an index taken before the reset
+  // would land on the wrong button.
+  resetQuality();
   setFocus('player', playerBtns().indexOf(backBtn)); // default focus: Back
   renderGrid();
   resetPlayer();
@@ -791,7 +870,11 @@ function play(c, keepTried) {
     const inst = hls;
     hls.loadSource(url);
     hls.attachMedia(video);
-    hls.on(window.Hls.Events.MANIFEST_PARSED, () => { if (seq === playSeq) video.play().catch(() => {}); });
+    hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      if (seq !== playSeq) return;
+      readQualityLevels();
+      video.play().catch(() => {});
+    });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
       if (data.fatal && seq === playSeq) {
         fail(S('playFail'));
@@ -942,6 +1025,7 @@ async function tryAlternate() {
 
 altBtn.addEventListener('click', () => { tryAlternate(); });
 favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
+qualityBtn.addEventListener('click', () => { cycleQuality(); });
 backBtn.addEventListener('click', () => { exitPlayer(); });
 exitBtn.addEventListener('click', () => { exitPlayer(); });
 if (langSelect) {
