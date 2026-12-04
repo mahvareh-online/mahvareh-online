@@ -300,19 +300,21 @@ ev('triedUrls = new Set([__base.url])');
 await ev('tryAlternate()');
 check('tryAlternate switches to شبکه 1 (جایگزین)', ev('currentChannel && currentChannel.name') === 'شبکه 1 (جایگزین)');
 
-// --- Playback quality selector (hls.js only, D-pad) ---
+// --- Playback quality selector (variant URLs — all players, D-pad) ---
 // Fake hls.js class, assigned into the sandbox so the TV app's
-// `new window.Hls()` picks it up.
+// `new window.Hls()` picks it up. Records the URL each instance
+// was asked to load.
 class FakeHls {
   static isSupported() { return true; }
   static Events = { MANIFEST_PARSED: 'MANIFEST_PARSED', ERROR: 'ERROR' };
   constructor() {
     this.levels = [];
     this.currentLevel = -1;
+    this.loadedUrl = null;
     this._handlers = {};
     FakeHls.instances.push(this);
   }
-  loadSource() {}
+  loadSource(url) { this.loadedUrl = url; }
   attachMedia() {}
   on(ev, fn) { (this._handlers[ev] = this._handlers[ev] || []).push(fn); }
   destroy() {}
@@ -321,47 +323,118 @@ class FakeHls {
 FakeHls.instances = [];
 sandbox.window.Hls = FakeHls;
 
+// Stub fetch for the quality tests: the channel's master playlist
+// answers with a fake 3-variant master (relative URIs, like Iran
+// International's real akamaized master). Feed fetches are done by
+// now, so stubbing fetch here is safe.
+const MASTER_3 = `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+1080p.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720
+720p.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=854x480
+480p.m3u8
+`;
+const MASTER_1 = `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720
+720p.m3u8
+`;
+let masterText = MASTER_3;
+let qualityFetchCalls = 0;
+let fetchShouldFail = false;
+const realFetch = sandbox.fetch;
+sandbox.fetch = async (url, opts) => {
+  if (String(url).toLowerCase().includes('.m3u8')) {
+    qualityFetchCalls++;
+    if (fetchShouldFail) throw new Error('CORS blocked');
+    return { ok: true, text: async () => masterText };
+  }
+  return realFetch(url, opts);
+};
+const waitQualityFetch = async (before, label) => {
+  await waitFor(() => qualityFetchCalls > before, 5000, label);
+  // The fetch resolving schedules more microtasks (res.text(),
+  // parse, updateQualityBtn) BEHIND this wait's own continuation —
+  // let one macrotask pass so they all drain before asserting.
+  await new Promise((r) => setTimeout(r, 100));
+};
+
 const qBtn = getEl('qualityBtn');
+const videoEl = getEl('video');
 const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8"))');
 check('seed: an HLS channel exists for the TV quality test', !!qch);
 sandbox.__qch = qch;
+const variantUrl = (rel) => new URL(rel, qch.url).href;
+const lastHls = () => FakeHls.instances[FakeHls.instances.length - 1];
 if (ev('playerOpen')) key('Escape');
+
+// hls.js path: play creates an instance; the button appears once the
+// master playlist (stubbed) answers with 3 variants.
+masterText = MASTER_3;
 FakeHls.instances = [];
+let calls = qualityFetchCalls;
 ev('play(__qch)');
 check('TV play creates an hls.js instance', FakeHls.instances.length === 1, 'got ' + FakeHls.instances.length);
-const qhls = FakeHls.instances[0];
-check('TV quality button hidden before levels are known', qBtn.hidden === true);
+check('TV quality button hidden before the master playlist answers', qBtn.hidden === true);
 check('TV player focus defaults to Back', ev('focusedElement()') === getEl('backBtn'));
-qhls.levels = [{ height: 1080 }, { height: 720 }, { height: 480 }];
-qhls.emit('MANIFEST_PARSED');
+await waitQualityFetch(calls, 'TV quality button appears for a 3-level stream');
 check('TV quality button appears for a 3-level stream', qBtn.hidden === false);
 check('TV quality starts at Auto', qBtn.textContent === 'خودکار', JSON.stringify(qBtn.textContent));
 check('TV focus stays on Back when the quality button appears', ev('focusedElement()') === getEl('backBtn'));
 key('ArrowLeft');
 check('TV ArrowLeft from Back reaches the quality button', ev('focusedElement()') === qBtn);
 key('Enter');
-check('TV Enter cycles to 1080p', qBtn.textContent === '1080p' && qhls.currentLevel === 0, 'label=' + qBtn.textContent + ' level=' + qhls.currentLevel);
+check('TV Enter cycles to 1080p (variant URL loaded)', qBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
 key('Enter');
-check('TV Enter cycles to 720p', qBtn.textContent === '720p' && qhls.currentLevel === 1, 'label=' + qBtn.textContent + ' level=' + qhls.currentLevel);
+check('TV Enter cycles to 720p (variant URL loaded)', qBtn.textContent === '720p' && lastHls().loadedUrl === variantUrl('720p.m3u8'), 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
 key('Enter');
-check('TV Enter cycles to 480p', qBtn.textContent === '480p' && qhls.currentLevel === 2, 'label=' + qBtn.textContent + ' level=' + qhls.currentLevel);
+check('TV Enter cycles to 480p (variant URL loaded)', qBtn.textContent === '480p' && lastHls().loadedUrl === variantUrl('480p.m3u8'), 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
 key('Enter');
-check('TV Enter cycles back to Auto', qBtn.textContent === 'خودکار' && qhls.currentLevel === -1, 'label=' + qBtn.textContent + ' level=' + qhls.currentLevel);
-// Single-level: button hides and focus falls back to Back.
+check('TV Enter cycles back to Auto (master URL loaded)', qBtn.textContent === 'خودکار' && lastHls().loadedUrl === qch.url, 'label=' + qBtn.textContent + ' url=' + lastHls().loadedUrl);
+// Single-variant: button hides and focus falls back to Back.
+masterText = MASTER_1;
 FakeHls.instances = [];
+calls = qualityFetchCalls;
 ev('play(__qch)');
-const qhls1 = FakeHls.instances[0];
-qhls1.levels = [{ height: 720 }];
-qhls1.emit('MANIFEST_PARSED');
-check('TV quality button hidden for a single-level stream', qBtn.hidden === true);
+await waitQualityFetch(calls, 'TV single-variant master fetch settles');
+check('TV quality button hidden for a single-variant stream', qBtn.hidden === true);
 check('TV focus is on Back after the quality button hides', ev('focusedElement()') === getEl('backBtn'));
-// Native HLS: the TV reports native support, so no hls.js instance.
+// Native HLS: the TV reports native support, so no hls.js instance —
+// but the button MUST still appear, because quality now comes from
+// the master playlist, not from an hls.js level API.
+masterText = MASTER_3;
 ev('NATIVE_HLS = true');
 FakeHls.instances = [];
+calls = qualityFetchCalls;
 ev('play(__qch)');
 check('TV native HLS creates no hls.js instance', FakeHls.instances.length === 0);
-check('TV quality button hidden with native HLS', qBtn.hidden === true);
+await waitQualityFetch(calls, 'TV quality button appears with native HLS');
+check('TV quality button APPEARS with native HLS (variant URLs)', qBtn.hidden === false, 'hidden=' + qBtn.hidden);
+check('TV focus stays on Back when the button appears (native)', ev('focusedElement()') === getEl('backBtn'));
+key('ArrowLeft');
+check('TV ArrowLeft from Back reaches the quality button (native)', ev('focusedElement()') === qBtn);
+key('Enter');
+check('TV native Enter cycles to 1080p (video.src reloaded)', qBtn.textContent === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qBtn.textContent + ' src=' + videoEl.src);
+key('Enter');
+check('TV native Enter cycles to 720p (video.src reloaded)', qBtn.textContent === '720p' && videoEl.src === variantUrl('720p.m3u8'), 'label=' + qBtn.textContent + ' src=' + videoEl.src);
+key('Enter');
+check('TV native Enter cycles to 480p (video.src reloaded)', qBtn.textContent === '480p' && videoEl.src === variantUrl('480p.m3u8'), 'label=' + qBtn.textContent + ' src=' + videoEl.src);
+key('Enter');
+check('TV native Enter cycles back to Auto (master URL)', qBtn.textContent === 'خودکار' && videoEl.src === qch.url, 'label=' + qBtn.textContent + ' src=' + videoEl.src);
 ev('NATIVE_HLS = false');
+// Fetch failure (CORS blocked): the button stays hidden, focus
+// stays on Back, and playback is unaffected — play() still loads
+// the master URL.
+fetchShouldFail = true;
+FakeHls.instances = [];
+calls = qualityFetchCalls;
+ev('play(__qch)');
+await waitQualityFetch(calls, 'TV failed master fetch settles');
+check('TV quality button hidden when the master fetch fails', qBtn.hidden === true);
+check('TV focus is on Back when the master fetch fails', ev('focusedElement()') === getEl('backBtn'));
+check('TV playback unaffected by failed master fetch (master URL loaded)', FakeHls.instances.length === 1 && lastHls().loadedUrl === qch.url, 'instances=' + FakeHls.instances.length + ' url=' + (lastHls() && lastHls().loadedUrl));
+fetchShouldFail = false;
+sandbox.fetch = realFetch;
 if (ev('playerOpen')) key('Escape');
 
 // The TV app reports exactly ONE analytics event: app_open.

@@ -764,12 +764,16 @@ function exitPlayer() {
   setFocus('grid', lastGridIndex);
 }
 
-// --- Playback quality (hls.js only) ---
-// Same rules as the phone app: only multi-bitrate hls.js streams
-// offer a choice (Auto → highest → … → lowest → Auto). Single-
-// bitrate streams and native HLS hide the button — there is no
-// server-side transcoding, the selector only picks among the levels
-// the stream itself offers.
+// --- Playback quality (variant URLs — works on every player) ---
+// Same approach as the phone app: fetch the master playlist, parse
+// the variant URLs, and RELOAD the player with the chosen variant's
+// direct URL (Auto = the master URL). Works on every player,
+// including a TV browser with native HLS (which has no level API).
+// Single-bitrate streams and failed playlist fetches hide the
+// button — there is no server-side transcoding, the selector only
+// picks among the variants the stream itself offers.
+// qualityLevels: [{height, url}] deduplicated by height, high→low.
+// qualitySel: 0 = Auto (the master URL), 1..n = qualityLevels[sel-1].
 let qualityLevels = [];
 let qualitySel = 0;
 
@@ -780,7 +784,7 @@ function qualityLabel() {
 
 function updateQualityBtn() {
   if (!qualityBtn) return;
-  if (!hls || qualityLevels.length <= 1) {
+  if (qualityLevels.length <= 1) {
     qualityBtn.hidden = true;
   } else {
     qualityBtn.hidden = false;
@@ -804,31 +808,115 @@ function resetQuality() {
   if (qualityBtn) qualityBtn.hidden = true;
 }
 
-function readQualityLevels() {
+// Parse a master playlist into [{height, url}]. Each
+// #EXT-X-STREAM-INF line carries a RESOLUTION; the variant playlist
+// URI is the next non-comment line after it (often relative —
+// resolved against the master playlist URL).
+function parseMasterPlaylist(text, masterUrl) {
+  const byHeight = new Map();
+  try {
+    const lines = String(text).split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line.startsWith('#EXT-X-STREAM-INF')) continue;
+      const m = /RESOLUTION=\d+x(\d+)/.exec(line);
+      if (!m) continue;
+      const height = parseInt(m[1], 10);
+      if (!height || height <= 0 || byHeight.has(height)) continue;
+      let uri = null;
+      for (let j = i + 1; j < lines.length; j++) {
+        const t = lines[j].trim();
+        if (!t) continue;
+        if (t.startsWith('#')) continue;
+        uri = t;
+        break;
+      }
+      if (!uri) continue;
+      let abs;
+      try { abs = new URL(uri, masterUrl).href; } catch (e) { continue; }
+      byHeight.set(height, abs);
+    }
+  } catch (e) { return []; }
+  return [...byHeight.entries()]
+    .map(([height, url]) => ({ height, url }))
+    .sort((a, b) => b.height - a.height);
+}
+
+// Fetch the master playlist and learn its variants. Runs in the
+// background after play() starts; a failure (CORS, network,
+// timeout, not a master playlist) just means no quality choice.
+async function fetchQualityLevels(masterUrl, seq) {
   qualityLevels = [];
   qualitySel = 0;
   try {
-    const levels = (hls && hls.levels) || [];
-    const byHeight = new Map();
-    levels.forEach((lv, i) => {
-      const h = lv && lv.height;
-      if (!h || h <= 0) return;
-      if (!byHeight.has(h)) byHeight.set(h, i);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    let res;
+    try {
+      res = await fetch(masterUrl, { signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res || !res.ok) return;
+    const text = await res.text();
+    if (seq !== playSeq) return; // stale: the user already switched channel
+    qualityLevels = parseMasterPlaylist(text, masterUrl);
+  } catch (e) {
+    qualityLevels = [];
+  }
+  if (seq === playSeq) updateQualityBtn();
+}
+
+// The fail handler of the current play() — loadStream routes its
+// errors through it, so a variant reload fails exactly like the
+// original play (same message, same «منبع دیگه» button).
+let currentFail = null;
+
+// Loads a stream URL into the <video> element — native HLS where
+// the TV browser supports it, hls.js elsewhere, direct otherwise.
+// Shared by play() (the master URL) and cycleQuality() (a variant
+// URL, or the master URL for Auto).
+function loadStream(url, seq) {
+  const isHls = url.toLowerCase().includes('.m3u8');
+  const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
+  if (isHls && NATIVE_HLS) {
+    video.src = url;
+    video.load();
+    video.play().catch(failShort);
+  } else if (isHls && window.Hls && window.Hls.isSupported()) {
+    hls = new window.Hls({ maxBufferLength: 30 });
+    const inst = hls;
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      if (seq !== playSeq) return;
+      video.play().catch(() => {});
     });
-    qualityLevels = [...byHeight.entries()]
-      .map(([height, index]) => ({ height, index }))
-      .sort((a, b) => b.height - a.height);
-  } catch (e) { qualityLevels = []; }
-  updateQualityBtn();
+    hls.on(window.Hls.Events.ERROR, (_e, data) => {
+      if (data.fatal && seq === playSeq) {
+        if (currentFail) currentFail(S('playFail'));
+        try { inst.destroy(); } catch (e) { /* already dead */ }
+        if (hls === inst) hls = null;
+      }
+    });
+  } else {
+    video.src = url;
+    video.load();
+    video.play().catch(failShort);
+  }
 }
 
 function cycleQuality() {
-  if (!hls || qualityLevels.length <= 1) return;
+  if (qualityLevels.length <= 1 || !currentChannel) return;
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
-  try {
-    hls.currentLevel = qualitySel === 0 ? -1 : qualityLevels[qualitySel - 1].index;
-  } catch (e) { /* hls.js gone; the label still updates */ }
   updateQualityBtn();
+  // Reload the player with the chosen variant (or the master URL
+  // for Auto). A variant playlist is single-bitrate, so it plays
+  // fine on any player — native HLS included.
+  const url = qualitySel === 0 ? currentChannel.url : qualityLevels[qualitySel - 1].url;
+  setPlayerStatus(S('playing'));
+  resetPlayer();
+  loadStream(url, playSeq);
 }
 
 function play(c, keepTried) {
@@ -861,32 +949,12 @@ function play(c, keepTried) {
     altBtn.hidden = false;
     setFocus('player', 0);
   };
-  if (isHls && NATIVE_HLS) {
-    video.src = url;
-    video.load();
-    video.play().catch(() => fail(S('playFailShort')));
-  } else if (isHls && window.Hls && window.Hls.isSupported()) {
-    hls = new window.Hls({ maxBufferLength: 30 });
-    const inst = hls;
-    hls.loadSource(url);
-    hls.attachMedia(video);
-    hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-      if (seq !== playSeq) return;
-      readQualityLevels();
-      video.play().catch(() => {});
-    });
-    hls.on(window.Hls.Events.ERROR, (_e, data) => {
-      if (data.fatal && seq === playSeq) {
-        fail(S('playFail'));
-        try { inst.destroy(); } catch (e) { /* already dead */ }
-        if (hls === inst) hls = null;
-      }
-    });
-  } else {
-    video.src = url;
-    video.load();
-    video.play().catch(() => fail(S('playFailShort')));
-  }
+  currentFail = fail;
+  loadStream(url, seq);
+  // Learn the stream's quality variants in the background (the
+  // button appears once the master playlist answers, if it has 2+
+  // variants). Non-HLS URLs have no master playlist to parse.
+  if (isHls) fetchQualityLevels(url, seq);
   video.onplaying = () => {
     if (seq !== playSeq) return;
     altBtn.hidden = true;

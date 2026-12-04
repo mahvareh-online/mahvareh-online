@@ -107,6 +107,7 @@ const I18N = {
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     fsEnter: 'تمام صفحه',
     fsExit: 'خروج از تمام صفحه',
+    qualityAuto: 'خودکار',
     installIosTitle: 'نصب روی آیفون',
     installIosStep1: 'دکمه‌ی Share (مربع با فلش به بالا) رو بزن',
     installIosStep2: 'گزینه‌ی «Add to Home Screen» رو انتخاب کن',
@@ -141,6 +142,7 @@ const I18N = {
     altNone: 'No other source found for this channel.',
     fsEnter: 'Fullscreen',
     fsExit: 'Exit fullscreen',
+    qualityAuto: 'Auto',
     installIosTitle: 'Install on iPhone',
     installIosStep1: 'Tap the Share button (square with an arrow pointing up)',
     installIosStep2: 'Choose “Add to Home Screen”',
@@ -175,6 +177,7 @@ const I18N = {
     altNone: '没有找到该频道的其他来源。',
     fsEnter: '全屏',
     fsExit: '退出全屏',
+    qualityAuto: '自动',
     installIosTitle: '在 iPhone 上安装',
     installIosStep1: '点击分享按钮（带向上箭头的方框）',
     installIosStep2: '选择“添加到主屏幕”',
@@ -209,6 +212,7 @@ const I18N = {
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     fsEnter: 'ملء الشاشة',
     fsExit: 'الخروج من ملء الشاشة',
+    qualityAuto: 'تلقائي',
     installIosTitle: 'التثبيت على آيفون',
     installIosStep1: 'اضغط على زر المشاركة (مربع بسهم لأعلى)',
     installIosStep2: 'اختر «إضافة إلى الشاشة الرئيسية»',
@@ -243,6 +247,7 @@ const I18N = {
     altNone: 'Других источников для этого канала нет.',
     fsEnter: 'На весь экран',
     fsExit: 'Выйти из полноэкранного режима',
+    qualityAuto: 'Авто',
     installIosTitle: 'Установка на iPhone',
     installIosStep1: 'Нажмите кнопку «Поделиться» (квадрат со стрелкой вверх)',
     installIosStep2: 'Выберите «На экран „Домой“»',
@@ -302,6 +307,7 @@ const nowPlayingEl = document.getElementById('nowPlaying');
 const npNameEl = document.getElementById('npName');
 const npGroupEl = document.getElementById('npGroup');
 const favBtn = document.getElementById('favBtn');
+const qualityBtn = document.getElementById('qualityBtn');
 const reportBtn = document.getElementById('reportBtn');
 const idleOverlay = document.getElementById('idleOverlay');
 const videoWrap = document.querySelector('.video-wrap');
@@ -735,6 +741,163 @@ function resetPlayer() {
   video.load();
 }
 
+// --- Playback quality (variant URLs — works on every player) ---
+// Some streams are multi-bitrate: their master playlist lists several
+// renditions (e.g. 1080p / 720p / 480p). For those, the user can pick
+// a quality — lower saves data and eases the VPN load. This works on
+// EVERY player, including iOS native HLS (which has no level API):
+// we fetch the master playlist, parse the variant URLs, and RELOAD
+// the player with the chosen variant's direct URL. Picking Auto
+// reloads with the original master URL. Most streams are
+// single-bitrate (one variant only) — then the button stays hidden.
+// If the playlist fetch fails (CORS blocked, network error, not a
+// master playlist), the button stays hidden and playback is
+// unaffected. There is no server-side transcoding: the selector only
+// picks among the variants the stream itself offers.
+// qualityLevels: [{height, url}] deduplicated by height, high→low.
+// qualitySel: 0 = Auto (the master URL), 1..n = qualityLevels[sel-1].
+let qualityLevels = [];
+let qualitySel = 0;
+
+function qualityLabel() {
+  if (qualitySel === 0) return S('qualityAuto');
+  return qualityLevels[qualitySel - 1].height + 'p';
+}
+
+function updateQualityBtn() {
+  if (!qualityBtn) return;
+  // Show only when the stream offers more than one distinct height
+  // to choose from — regardless of which player is driving playback.
+  if (qualityLevels.length <= 1) {
+    qualityBtn.hidden = true;
+    return;
+  }
+  qualityBtn.hidden = false;
+  qualityBtn.textContent = qualityLabel();
+}
+
+function resetQuality() {
+  qualityLevels = [];
+  qualitySel = 0;
+  if (qualityBtn) qualityBtn.hidden = true;
+}
+
+// Parse a master playlist into [{height, url}]. Each
+// #EXT-X-STREAM-INF line carries a RESOLUTION; the variant playlist
+// URI is the next non-comment line after it (often relative —
+// resolved against the master playlist URL).
+function parseMasterPlaylist(text, masterUrl) {
+  const byHeight = new Map();
+  try {
+    const lines = String(text).split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line.startsWith('#EXT-X-STREAM-INF')) continue;
+      const m = /RESOLUTION=\d+x(\d+)/.exec(line);
+      if (!m) continue;
+      const height = parseInt(m[1], 10);
+      if (!height || height <= 0 || byHeight.has(height)) continue;
+      let uri = null;
+      for (let j = i + 1; j < lines.length; j++) {
+        const t = lines[j].trim();
+        if (!t) continue;
+        if (t.startsWith('#')) continue;
+        uri = t;
+        break;
+      }
+      if (!uri) continue;
+      let abs;
+      try { abs = new URL(uri, masterUrl).href; } catch (e) { continue; }
+      byHeight.set(height, abs);
+    }
+  } catch (e) { return []; }
+  return [...byHeight.entries()]
+    .map(([height, url]) => ({ height, url }))
+    .sort((a, b) => b.height - a.height);
+}
+
+// Fetch the master playlist and learn its variants. Runs in the
+// background after play() starts; a failure (CORS, network,
+// timeout, not a master playlist) just means no quality choice.
+async function fetchQualityLevels(masterUrl, seq) {
+  qualityLevels = [];
+  qualitySel = 0;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    let res;
+    try {
+      res = await fetch(masterUrl, { signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res || !res.ok) return;
+    const text = await res.text();
+    if (seq !== playSeq) return; // stale: the user already switched channel
+    qualityLevels = parseMasterPlaylist(text, masterUrl);
+  } catch (e) {
+    qualityLevels = [];
+  }
+  if (seq === playSeq) updateQualityBtn();
+}
+
+// The fail handler of the current play() — loadStream routes its
+// errors through it, so a variant reload fails exactly like the
+// original play (same message, same «منبع دیگه» button).
+let currentFail = null;
+
+// Loads a stream URL into the <video> element — native HLS on iOS,
+// hls.js elsewhere, direct otherwise. Shared by play() (the master
+// URL) and cycleQuality() (a variant URL, or the master URL for
+// Auto), so there is ONE code path for both players.
+function loadStream(url, seq) {
+  const isHls = url.toLowerCase().includes('.m3u8');
+  const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
+  if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
+    // iOS Safari / WKWebView: native HLS needs NO CORS header, so
+    // streams without Access-Control-Allow-Origin (e.g. GEM on
+    // abntv.live) play here while hls.js would refuse them. Native
+    // first on iOS; hls.js only where native HLS is unavailable.
+    video.src = url;
+    video.load();
+    video.play().catch(failShort);
+  } else if (isHls && window.Hls && window.Hls.isSupported()) {
+    hls = new window.Hls({ maxBufferLength: 30 });
+    const inst = hls;
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      if (seq !== playSeq) return;
+      video.play().catch(() => {});
+    });
+    hls.on(window.Hls.Events.ERROR, (_e, data) => {
+      if (data.fatal && seq === playSeq) {
+        if (currentFail) currentFail(S('playFail'));
+        // Don't leave a dead instance attached to the video element.
+        try { inst.destroy(); } catch (e) { /* already dead */ }
+        if (hls === inst) hls = null;
+      }
+    });
+  } else {
+    video.src = url;
+    video.load();
+    video.play().catch(failShort);
+  }
+}
+
+function cycleQuality() {
+  if (qualityLevels.length <= 1 || !currentChannel) return;
+  qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
+  updateQualityBtn();
+  // Reload the player with the chosen variant (or the master URL
+  // for Auto). A variant playlist is single-bitrate, so it plays
+  // fine on any player — native HLS included.
+  const url = qualitySel === 0 ? currentChannel.url : qualityLevels[qualitySel - 1].url;
+  setStatus(S('playing'));
+  resetPlayer();
+  loadStream(url, playSeq);
+}
+
 function play(c, keepTried) {
   const seq = ++playSeq;
   currentChannel = c;
@@ -752,6 +915,7 @@ function play(c, keepTried) {
   fsBtn.hidden = false;
   setStatus(S('playing'));
   renderList();
+  resetQuality();
   resetPlayer();
   const url = c.url;
   const isHls = url.toLowerCase().includes('.m3u8');
@@ -767,33 +931,12 @@ function play(c, keepTried) {
     // for the same channel, if the client-side search finds one.
     failActionsEl.hidden = false;
   };
-  if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
-    // iOS Safari / WKWebView: native HLS needs NO CORS header, so
-    // streams without Access-Control-Allow-Origin (e.g. GEM on
-    // abntv.live) play here while hls.js would refuse them. Native
-    // first on iOS; hls.js only where native HLS is unavailable.
-    video.src = url;
-    video.load();
-    video.play().catch(() => fail(S('playFailShort')));
-  } else if (isHls && window.Hls && window.Hls.isSupported()) {
-    hls = new window.Hls({ maxBufferLength: 30 });
-    const inst = hls;
-    hls.loadSource(url);
-    hls.attachMedia(video);
-    hls.on(window.Hls.Events.MANIFEST_PARSED, () => { if (seq === playSeq) video.play().catch(() => {}); });
-    hls.on(window.Hls.Events.ERROR, (_e, data) => {
-      if (data.fatal && seq === playSeq) {
-        fail(S('playFail'));
-        // Don't leave a dead instance attached to the video element.
-        try { inst.destroy(); } catch (e) { /* already dead */ }
-        if (hls === inst) hls = null;
-      }
-    });
-  } else {
-    video.src = url;
-    video.load();
-    video.play().catch(() => fail(S('playFailShort')));
-  }
+  currentFail = fail;
+  loadStream(url, seq);
+  // Learn the stream's quality variants in the background (the
+  // button appears once the master playlist answers, if it has 2+
+  // variants). Non-HLS URLs have no master playlist to parse.
+  if (isHls) fetchQualityLevels(url, seq);
   video.onplaying = () => {
     if (seq !== playSeq) return;
     failActionsEl.hidden = true;
@@ -928,6 +1071,7 @@ window.addEventListener('scroll', () => {
 });
 
 favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
+qualityBtn.addEventListener('click', () => { cycleQuality(); });
 altBtn.addEventListener('click', () => { tryAlternate(); });
 // No backend to receive reports: the button opens the bot's support
 // chat (still running on tgcloud, unaffected) so the user can send
