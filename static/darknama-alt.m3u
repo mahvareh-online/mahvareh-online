@@ -1,0 +1,79 @@
+#EXTM3U
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219578.png" group-title="اخبار" ,ایران اینترنشنال (سرور خارج ۲)
+https://dev-live.livetvstream.co.uk/LS-63503-4/index.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219578.png" group-title="اخبار" ,ایران اینترنشنال (سرور خارج ۳)
+https://live.playstop.me/LS-63503-4/index.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219578.png" group-title="اخبار" ,ایران اینترنشنال (سرور خارج ۴)
+https://live.playstop.me/1816184091/chunklist_b1196000.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219578.png" group-title="اخبار" ,ایران اینترنشنال (سرور خارج ۵)
+https://1681299670.rsc.cdn77.org/LS-63503-4/index.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219413.jpg" group-title="اخبار" ,پراجکت لئون (سرور ایران)
+https://ca.onetvapi.win:8443/pleonhls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219582.png" group-title="اخبار" ,کلمه تی‌وی (سرور خارج)
+https://klmhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219677.png" group-title="سرگرمی" ,راوی تیوی (سرور ایران)
+https://cp12.adabmedia.com/hls/ravitv/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219471.jpg" group-title="سرگرمی" ,شبکه یورتایم (سرور ایران)
+https://cp12.adabmedia.com/hls/ytime/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219472.jpg" group-title="سرگرمی" ,فوریو تی‌وی (سرور ایران)
+https://ca.onetvapi.win:8443/hls.4utv.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219464.png" group-title="سرگرمی" ,فوریو فمیلی (سرور ایران)
+https://cp12.adabmedia.com/hls/4utv/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219562.png" group-title="شبکه های جم" ,جم تیوی (سرور ایران)
+https://cp12.adabmedia.com/hls/live4/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219549.png" group-title="شبکه های جم" ,جم جونیور (سرور ایران)
+https://cp12.adabmedia.com/hls/gmjun/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219543.png" group-title="شبکه های جم" ,جم دراما (سرور ایران)
+https://cp12.adabmedia.com/hls/drama/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219547.png" group-title="شبکه های جم" ,جم فیت (سرور ایران)
+https://cp12.adabmedia.com/hls/gmfit/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219540.png" group-title="شبکه های جم" ,جم کلاسیک (سرور ایران)
+https://cp12.adabmedia.com/hls/gmcl/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219541.png" group-title="شبکه های جم" ,جم کمدی (سرور ایران)
+https://cp12.adabmedia.com/hls/gmcm/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219550.png" group-title="شبکه های جم" ,جم کیدز (سرور ایران)
+https://cp12.adabmedia.com/hls/gmkid/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219684.png" group-title="شبکه های جم" ,روبیکس (سرور ایران)
+https://cp12.adabmedia.com/hls/RUB/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219679.png" group-title="شبکه های جم" ,ریور (سرور ایران)
+https://cp12.adabmedia.com/hls/RIV/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219496.png" group-title="فیلم و سریال" ,آوا سریس (سرور ایران)
+https://ca.onetvapi.win:8443/avaserieshls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219633.png" group-title="فیلم و سریال" ,اس ال تی‌وی 1 (سرور خارج)
+https://piraxy.tamashaland.com/cors?url=https://slonehls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219634.png" group-title="فیلم و سریال" ,اس ال تی‌وی 2 (سرور ایران)
+https://cp12.adabmedia.com/hls/sl2/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219634.png" group-title="فیلم و سریال" ,اس ال تی‌وی 2 (سرور خارج)
+https://ca.onetvapi.win:8443/sltwohls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219640.png" group-title="فیلم و سریال" ,ام بی سی پرشیا (سرور ایران)
+https://cp12.adabmedia.com/hls/mbpersia/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219438.jpg" group-title="فیلم و سریال" ,اکران مووی (سرور ایران)
+https://cp12.adabmedia.com/hls/ekranm/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1722612066740.png" group-title="فیلم و سریال" ,تونل زمان (خاطره ها (سرور ایران)
+https://cp12.adabmedia.com/hls/TunnelZaman/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219642.png" group-title="فیلم و سریال" ,متا فیلم (سرور خارج)
+https://piraxy.tamashaland.com/cors?url=https://metafilmhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219642.png" group-title="فیلم و سریال" ,متا فیلم (سرور ایران)
+https://ca.onetvapi.win:8443/metafilmhls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219646.png" group-title="فیلم و سریال" ,مووی تایم (سرور ایران)
+https://ca.onetvapi.win:8443/moviethls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219512.png" group-title="فیلم و سریال" ,کلاسیک تی وی (سرور ایران)
+https://piraxy.tamashaland.com/cors?url=https://clshls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219647.jpg" group-title="موزیک" ,ام تی سی (سرور ایران)
+https://cp12.adabmedia.com/hls/mtc/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219724.png" group-title="موزیک" ,تی ۲ تی‌وی (سرور ایران)
+https://ca.onetvapi.win:8443/t2hls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219477.png" group-title="موزیک" ,رادیو جوان (سرور ایران)
+https://cp12.adabmedia.com/hls/rjavan/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219453.jpg" group-title="موزیک" ,پی ام سی (سرور ایران)
+https://cp12.adabmedia.com/hls/pm30/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219673.jpg" group-title="موزیک" ,پی ام سی رویال (سرور ایران)
+https://ca.onetvapi.win:8443/pmcrohls.wns.live/hls/stream.m3u8?token=onetv202
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219673.jpg" group-title="موزیک" ,پی ام سی رویال (سرور خارج)
+https://piraxy.tamashaland.com/cors?url=https://pmcrohls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219669.jpg" group-title="ورزشی" ,پرشیانا اسپورت 1 (سرور ایران)
+https://cp11.adabmedia.com/hls2/persiana.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219437.png" group-title="کودک و نوجوان" ,اف ایکس کارتون (سرور ایران)
+https://cp12.adabmedia.com/hls/fx2/stream.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219437.png" group-title="کودک و نوجوان" ,اف ایکس کارتون (سرور خارج)
+https://ca.onetvapi.win:8443/toonixhls.wns.live/hls/stream.m3u8?token=onetv202

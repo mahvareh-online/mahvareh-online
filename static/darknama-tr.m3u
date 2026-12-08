@@ -47,3 +47,5 @@ https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8
 https://live.duhnet.tv/S2/HLS_LIVE/kanalddainp/playlist.m3u8
 #EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219753.png" group-title="ترکی" ,یورو دی
 https://live.duhnet.tv/S2/HLS_LIVE/eurodnp/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/DarkNamaTv/FaTv/main/data/logos/1782140219739.png" group-title="ترکی" ,تی ار تی 1 (سرور ایران)
+https://tv-trt1.medya.trt.com.tr/master.m3u8

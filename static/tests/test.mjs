@@ -36,6 +36,7 @@ check('PERSIANA_DEAD: 19 urls', D.PERSIANA_DEAD.size === 19);
 // --- DarkNama (FaTv) channels — a source of the Iran feed, NOT a
 // separate feed (Reza, 2026-12-02) ---
 check('fas has darknama source', D.FEEDS.fas.sources.some((s) => s.key === 'darknama' && s.url === 'https://mahvareh-online.github.io/app/darknama.m3u'));
+check('fas has darknama-alt source', D.FEEDS.fas.sources.some((s) => s.key === 'darknama-alt' && s.url === 'https://mahvareh-online.github.io/app/darknama-alt.m3u'));
 check('no separate darknama feed', !D.FEEDS.darknama);
 const darknamaM3u = readFileSync(join(STATIC, 'darknama.m3u'), 'utf-8');
 const darknamaRows = D.parseM3u(darknamaM3u);
@@ -43,18 +44,31 @@ check('darknama.m3u parses to 49 channels (tr/ar moved out)', darknamaRows.lengt
 check('darknama.m3u all https', darknamaRows.every((r) => r.url.startsWith('https://')));
 check('darknama.m3u no dup urls', new Set(darknamaRows.map((r) => r.url)).size === 49);
 check('darknama.m3u no Turkish/Arabic groups left', darknamaRows.every((r) => r.group !== 'ترکی' && r.group !== 'عربی'));
+// DarkNama alternate servers (FaTv sources[]) — verified live
+// 2026-12-08: 39 rows in the Iran feed + TRT 1's alternate in the
+// Turkey feed. Every row carries the FaTv channel_image as its logo.
+const darknamaAltM3u = readFileSync(join(STATIC, 'darknama-alt.m3u'), 'utf-8');
+const darknamaAltRows = D.parseM3u(darknamaAltM3u);
+check('darknama-alt.m3u parses to 39 channels', darknamaAltRows.length === 39, String(darknamaAltRows.length));
+check('darknama-alt.m3u all https', darknamaAltRows.every((r) => r.url.startsWith('https://')));
+check('darknama-alt.m3u no dup urls', new Set(darknamaAltRows.map((r) => r.url)).size === 39);
+check('darknama-alt.m3u every row has a FaTv logo', darknamaAltRows.every((r) => r.logo && r.logo.includes('DarkNamaTv/FaTv')));
+check('darknama-alt.m3u no Turkish group (TRT 1 went to tr)', darknamaAltRows.every((r) => r.group !== 'ترکی'));
+check('darknama-alt.m3u no GEM Series rows', darknamaAltRows.every((r) => !r.name.includes('جم سریس')));
 const darknamaTrM3u = readFileSync(join(STATIC, 'darknama-tr.m3u'), 'utf-8');
 const darknamaTrRows = D.parseM3u(darknamaTrM3u);
-check('darknama-tr.m3u parses to 24 channels', darknamaTrRows.length === 24, String(darknamaTrRows.length));
+check('darknama-tr.m3u parses to 25 channels (TRT 1 alternate added)', darknamaTrRows.length === 25, String(darknamaTrRows.length));
 check('darknama-tr.m3u all Turkish group', darknamaTrRows.every((r) => r.group === 'ترکی'));
 const darknamaArM3u = readFileSync(join(STATIC, 'darknama-ar.m3u'), 'utf-8');
 const darknamaArRows = D.parseM3u(darknamaArM3u);
 check('darknama-ar.m3u parses to 15 channels', darknamaArRows.length === 15, String(darknamaArRows.length));
 check('tr feed has darknama-tr source', D.FEEDS.tr.sources.some((s) => s.key === 'darknama-tr' && s.url === 'https://mahvareh-online.github.io/app/darknama-tr.m3u'));
 check('sa feed has darknama-ar source', D.FEEDS.sa.sources.some((s) => s.key === 'darknama-ar' && s.url === 'https://mahvareh-online.github.io/app/darknama-ar.m3u'));
-check('NO_CORS_HOSTS: 17 entries', D.NO_CORS_HOSTS.length === 17, String(D.NO_CORS_HOSTS.length));
+check('NO_CORS_HOSTS: 21 entries', D.NO_CORS_HOSTS.length === 21, String(D.NO_CORS_HOSTS.length));
 check('isNoCorsUrl: cp12 adabmedia (no CORS)', D.isNoCorsUrl('https://cp12.adabmedia.com/hls/funplus/stream.m3u8') === true);
 check('isNoCorsUrl: cp11 adabmedia (has CORS) not flagged', D.isNoCorsUrl('https://cp11.adabmedia.com/hls2/sport.m3u8') === false);
+check('isNoCorsUrl: piraxy tamashaland (alt, no CORS)', D.isNoCorsUrl('https://piraxy.tamashaland.com/cors?url=https://x.wns.live/hls/stream.m3u8') === true);
+check('isNoCorsUrl: live.playstop.me (alt, no CORS)', D.isNoCorsUrl('https://live.playstop.me/LS-63503-4/index.m3u8') === true);
 check('isNoCorsUrl: daioncdn.net subdomain', D.isNoCorsUrl('https://trt.daioncdn.net/hls/x.m3u8') === true);
 
 // --- filter unit checks ---

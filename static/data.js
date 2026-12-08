@@ -33,6 +33,17 @@ const FEEDS = {
       // updates. It is a SOURCE of the Iran feed, not a separate
       // feed (Reza, 2026-12-02: no separate DarkNama feed).
       { key: 'darknama', url: 'https://mahvareh-online.github.io/app/darknama.m3u' },
+      // DarkNama alternate servers (FaTv sources[]) — 39 rows verified
+      // live 2026-12-08 (HTTP 200 + valid playlist): 11 with CORS *
+      // (play everywhere), 28 no-CORS (iOS only — hosts in
+      // NO_CORS_HOSTS above). Each row is a channel already in the
+      // app under its Persian name + a server suffix (سرور ایران /
+      // سرور خارج / جایگزین); logos are the FaTv channel_image.
+      // Excluded: GEM Series (7 alternates — removed by Reza),
+      // 13 alternates already in the app, 108 dead/invalid.
+      // TRT 1's alternate is NOT here — it went to darknama-tr.m3u
+      // (Turkey feed, where its main lives).
+      { key: 'darknama-alt', url: 'https://mahvareh-online.github.io/app/darknama-alt.m3u' },
     ],
   },
   // Country feeds — one iptv-org playlist each, Iran first. No probe
@@ -603,6 +614,14 @@ const NO_CORS_HOSTS = [
   // play on iOS (native HLS) only. Full hostnames are used (not a
   // parent domain) wherever a sibling host on the same domain DOES
   // have CORS — notably cp12.adabmedia.com (cp11 has CORS *).
+  // Added 2026-12-08 (FaTv alternate servers, probed same day):
+  // piraxy.tamashaland.com (CORS-proxy URLs), live.playstop.me,
+  // dev-live.livetvstream.co.uk, 1681299670.rsc.cdn77.org
+  // (Iran International alternates). Same full-host rule.
+  '1681299670.rsc.cdn77.org',
+  'dev-live.livetvstream.co.uk',
+  'live.playstop.me',
+  'piraxy.tamashaland.com',
   'alpha.tv.online.tm',
   'amagi.tv',
   'c5c391eb5d6c43019e76edc4ea5c726b.mediatailor.us-east-1.amazonaws.com',

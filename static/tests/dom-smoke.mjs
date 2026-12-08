@@ -87,7 +87,13 @@ const sandbox = {
   },
   window: null,
   fetch: (url, opts) => {
-    const abs = String(url).startsWith('http') ? String(url) : BASE + String(url);
+    // Pages-hosted M3Us (darknama*.m3u) resolve to the LOCAL static/
+    // files, so the test verifies the new files before they are
+    // synced to Pages; every other origin fetches for real.
+    const PAGES = 'https://mahvareh-online.github.io/app/';
+    let abs = String(url);
+    if (abs.startsWith(PAGES)) abs = BASE + abs.slice(PAGES.length);
+    else if (!abs.startsWith('http')) abs = BASE + abs;
     return fetch(abs, opts);
   },
 };
@@ -126,7 +132,7 @@ const countEl = getEl('count');
 
 await waitFor(() => listEl.children.length > 0, 30000, 'fas feed list to render');
 check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
-check('count text shows 340 (fa digits)', String(countEl.textContent).includes('۳۴۰'), JSON.stringify(countEl.textContent));
+check('count text shows 384 (fa digits)', String(countEl.textContent).includes('۳۸۴'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 193 feeds', chipsEl.children.length === 194, 'got ' + chipsEl.children.length);
 

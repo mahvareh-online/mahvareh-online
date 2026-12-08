@@ -113,7 +113,13 @@ const sandbox = {
   },
   window: null,
   fetch: (url, opts) => {
-    const abs = String(url).startsWith('http') ? String(url) : BASE + String(url).replace(/^\.\.\//, '');
+    // Pages-hosted M3Us (darknama*.m3u) resolve to the LOCAL static/
+    // files, so the test verifies the new files before they are
+    // synced to Pages; every other origin fetches for real.
+    const PAGES = 'https://mahvareh-online.github.io/app/';
+    let abs = String(url);
+    if (abs.startsWith(PAGES)) abs = BASE + abs.slice(PAGES.length);
+    else if (!abs.startsWith('http')) abs = BASE + abs.replace(/^\.\.\//, '');
     return fetch(abs, opts);
   },
 };
@@ -158,11 +164,12 @@ const overlayEl = getEl('playerOverlay');
 await waitFor(() => gridEl.children.length > 0, 30000, 'fas feed grid to render');
 check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60, 'got ' + gridEl.children.length);
 // The TV sandbox has no native HLS (canPlayType ''), so the no-CORS
-// filter applies — 36 no-CORS rows are hidden (17 ib.abntv.live incl.
-// GEM, 5 cp12.adabmedia.com, 14 assorted incl. DarkNama), exactly
-// like Android on the phone app: 340 - 36 = 304. A TV browser WITH
-// native HLS would show all 340.
-check('count text shows 304 (340 minus 36 no-CORS rows)', String(countEl.textContent).includes('۳۰۴'), JSON.stringify(countEl.textContent));
+// filter applies — 67 no-CORS rows are hidden (17 ib.abntv.live incl.
+// GEM, 25 cp12.adabmedia.com, 7 piraxy.tamashaland.com, 4 Iran
+// International alternates, 14 assorted), exactly like Android on
+// the phone app: 384 - 67 = 317. A TV browser WITH native HLS would
+// show all 384.
+check('count text shows 317 (384 minus 67 no-CORS rows)', String(countEl.textContent).includes('۳۱۷'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 193 feeds', chipsEl.children.length === 194, 'got ' + chipsEl.children.length);
 check('cols is 6 at 1920px wide', ev('cols') === 6, 'got ' + ev('cols'));
