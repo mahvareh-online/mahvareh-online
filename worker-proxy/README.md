@@ -1,6 +1,6 @@
 # Watch Satellite TV — Worker, STATIC-ONLY (LIVE)
 
-Status: **LIVE since 2026-12-01 ~15:00 Tehran; current URL https://shabakehaye.mahvareh.workers.dev, Version e7054ad8** (font-assets deploy 2026-12-01 ~17:38). History: proxy Worker since 2026-11-30 ~13:47 (subdomain `instagram-in-telegram`, name `mahvareh`); 2026-12-01 ~12:42 subdomain changed to `mahvareh` by Reza in the dashboard and Worker renamed to `shabakehaye` (Version 8d07808d); 2026-12-01 ~15:00 cut over to fully static (no backend, no database, no tokens); 2026-12-01 ~16:52 Pages base moved to the repo root `mahvareh-online.github.io` (Worker PAGES updated, Version 87459249); 2026-12-01 ~17:38 font assets added (Version e7054ad8). BotFather Menu Button must point at the current URL.
+Status: **LIVE since 2026-12-01 ~15:00 Tehran; current URL https://mahvareh-online.reza-shakeri.workers.dev, Version e7054ad8** (font-assets deploy 2026-12-01 ~17:38). History: proxy Worker since 2026-11-30 ~13:47 (subdomain `instagram-in-telegram`, name `mahvareh`); 2026-12-01 ~12:42 subdomain changed to `mahvareh` by Reza in the dashboard and Worker renamed to `shabakehaye` (Version 8d07808d); 2026-12-01 ~15:00 cut over to fully static (no backend, no database, no tokens); 2026-12-01 ~16:52 Pages base moved to the repo root `mahvareh-online.github.io` (Worker PAGES updated, Version 87459249); 2026-12-01 ~17:38 font assets added (Version e7054ad8). BotFather Menu Button must point at the current URL.
 
 ## What it does now
 

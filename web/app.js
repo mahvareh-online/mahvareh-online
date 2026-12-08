@@ -70,7 +70,7 @@ function sendEvent(name) {
   try {
     if (!EVENT_ALLOWLIST.has(name)) return;
     const body = { event: name, session: sessionId };
-    fetch('https://shabakehaye.mahvareh.workers.dev/event', {
+    fetch('https://mahvareh-online.reza-shakeri.workers.dev/event', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

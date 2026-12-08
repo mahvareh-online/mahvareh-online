@@ -6,7 +6,7 @@
 // directly in the browser (both hosts send
 // Access-Control-Allow-Origin: *), so the Worker is only a
 // same-origin file server for the address users already know:
-// https://shabakehaye.mahvareh.workers.dev
+// https://mahvareh-online.reza-shakeri.workers.dev
 // (GitHub Pages alone would serve the same files, but the Worker URL
 // is the established address — BotFather points at it — and
 // workers.dev is directly reachable from Iran.)

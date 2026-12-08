@@ -207,7 +207,7 @@ check('worker.js: no secret in file', !workerSrc.includes('AE_READ_TOKEN =') && 
 const captured = [];
 const envWithBinding = { EVENTS: { writeDataPoint: (dp) => { captured.push(dp); } }, ACCOUNT_ID: 'f25a0c789fab71c00b1a76ac5aad3b1e' };
 async function postEvent(payload, env, rawBody) {
-  const req = new Request('https://shabakehaye.mahvareh.workers.dev/event', {
+  const req = new Request('https://mahvareh-online.reza-shakeri.workers.dev/event', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: rawBody !== undefined ? rawBody : JSON.stringify(payload),
@@ -249,7 +249,7 @@ async function postEvent(payload, env, rawBody) {
 // (Worker, GitHub Pages, local file), so /event must answer CORS.
 {
   const pre = await worker.default.fetch(
-    new Request('https://shabakehaye.mahvareh.workers.dev/event', {
+    new Request('https://mahvareh-online.reza-shakeri.workers.dev/event', {
       method: 'OPTIONS',
       headers: { 'Origin': 'https://mahvareh-online.github.io', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
     }),
@@ -308,7 +308,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
 }
 {
   const res = await worker.default.fetch(
-    new Request('https://shabakehaye.mahvareh.workers.dev/stats', { method: 'GET' }),
+    new Request('https://mahvareh-online.reza-shakeri.workers.dev/stats', { method: 'GET' }),
     { ACCOUNT_ID: 'f25a0c789fab71c00b1a76ac5aad3b1e' }, // no AE_READ_TOKEN
   );
   const text = await res.text();
@@ -317,7 +317,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
 }
 {
   const res = await worker.default.fetch(
-    new Request('https://shabakehaye.mahvareh.workers.dev/stats.json', { method: 'GET' }),
+    new Request('https://mahvareh-online.reza-shakeri.workers.dev/stats.json', { method: 'GET' }),
     { ACCOUNT_ID: 'f25a0c789fab71c00b1a76ac5aad3b1e' }, // no AE_READ_TOKEN
   );
   const body = await res.json();
