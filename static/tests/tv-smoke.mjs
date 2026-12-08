@@ -167,9 +167,9 @@ check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60,
 // filter applies — 67 no-CORS rows are hidden (17 ib.abntv.live incl.
 // GEM, 25 cp12.adabmedia.com, 7 piraxy.tamashaland.com, 4 Iran
 // International alternates, 14 assorted), exactly like Android on
-// the phone app: 384 - 67 = 317. A TV browser WITH native HLS would
-// show all 384.
-check('count text shows 317 (384 minus 67 no-CORS rows)', String(countEl.textContent).includes('۳۱۷'), JSON.stringify(countEl.textContent));
+// the phone app: 385 - 68 = 317. A TV browser WITH native HLS would
+// show all 385.
+check('count text shows 317 (385 minus 68 no-CORS rows)', String(countEl.textContent).includes('۳۱۷'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 193 feeds', chipsEl.children.length === 194, 'got ' + chipsEl.children.length);
 check('cols is 6 at 1920px wide', ev('cols') === 6, 'got ' + ev('cols'));

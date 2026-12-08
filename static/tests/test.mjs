@@ -49,12 +49,16 @@ check('darknama.m3u no Turkish/Arabic groups left', darknamaRows.every((r) => r.
 // Turkey feed. Every row carries the FaTv channel_image as its logo.
 const darknamaAltM3u = readFileSync(join(STATIC, 'darknama-alt.m3u'), 'utf-8');
 const darknamaAltRows = D.parseM3u(darknamaAltM3u);
-check('darknama-alt.m3u parses to 39 channels', darknamaAltRows.length === 39, String(darknamaAltRows.length));
+check('darknama-alt.m3u parses to 40 channels', darknamaAltRows.length === 40, String(darknamaAltRows.length));
 check('darknama-alt.m3u all https', darknamaAltRows.every((r) => r.url.startsWith('https://')));
-check('darknama-alt.m3u no dup urls', new Set(darknamaAltRows.map((r) => r.url)).size === 39);
+check('darknama-alt.m3u no dup urls', new Set(darknamaAltRows.map((r) => r.url)).size === 40);
 check('darknama-alt.m3u every row has a FaTv logo', darknamaAltRows.every((r) => r.logo && r.logo.includes('DarkNamaTv/FaTv')));
 check('darknama-alt.m3u no Turkish group (TRT 1 went to tr)', darknamaAltRows.every((r) => r.group !== 'ترکی'));
-check('darknama-alt.m3u no GEM Series rows', darknamaAltRows.every((r) => !r.name.includes('جم سریس')));
+// GEM Series re-added 2026-12-08 at Reza's request with the one working
+// FaTv server (cp12 "سرور مناسب ایران ۱", iOS-only, no CORS) after the
+// 2026-11-27 removal. The other 7 FaTv GEM Series servers are dead.
+check('darknama-alt.m3u has GEM Series (cp12 Iran server)',
+  darknamaAltRows.some((r) => r.name.includes('جم سریس') && r.url === 'https://cp12.adabmedia.com/hls/live1/stream.m3u8'));
 const darknamaTrM3u = readFileSync(join(STATIC, 'darknama-tr.m3u'), 'utf-8');
 const darknamaTrRows = D.parseM3u(darknamaTrM3u);
 check('darknama-tr.m3u parses to 25 channels (TRT 1 alternate added)', darknamaTrRows.length === 25, String(darknamaTrRows.length));
