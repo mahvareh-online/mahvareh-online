@@ -1,0 +1,333 @@
+// DOM smoke test — runs the REAL static/app.js in a stubbed browser
+// (node:vm) against a local HTTP server serving static/ on
+// 127.0.0.1:8931, plus the real playlist origins for feed fetches.
+// Usage: (cd static && python3 -m http.server 8931 &) then
+//   node static/tests/dom-smoke.mjs
+// Asserts: init loads the fas feed end-to-end (real fetch + parse),
+// chips/list render, favorites toggle persists to localStorage, and
+// the client-side search finds a channel across feeds.
+
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const STATIC = join(ROOT, 'static');
+const BASE = 'http://127.0.0.1:8931/';
+
+let passed = 0;
+let failed = 0;
+function check(name, cond, extra = '') {
+  if (cond) { passed++; console.log('ok   ' + name); }
+  else { failed++; console.log('FAIL ' + name + (extra ? ' — ' + extra : '')); }
+}
+
+// --- minimal DOM stubs ---
+function makeEl(tag = 'div') {
+  const el = {
+    tagName: tag.toUpperCase(),
+    children: [],
+    style: {},
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    textContent: '',
+    value: '',
+    hidden: false,
+    src: '',
+    alt: '',
+    loading: '',
+    _innerHTML: '',
+    appendChild(c) { this.children.push(c); return c; },
+    replaceWith(c) { /* logo fallback: no-op in stub */ },
+    addEventListener() {},
+    setAttribute() {},
+    getAttribute() { return null; },
+    removeAttribute() {},
+    load() {},
+    pause() {},
+    play() { return Promise.resolve(); },
+    scrollIntoView() {},
+    canPlayType() { return ''; },
+    requestFullscreen() { return Promise.resolve(); },
+  };
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return el._innerHTML; },
+    set(v) { el._innerHTML = v; el.children = []; },
+  });
+  return el;
+}
+
+const els = new Map();
+function getEl(id) {
+  if (!els.has(id)) els.set(id, makeEl());
+  return els.get(id);
+}
+
+const store = new Map();
+const sandbox = {
+  console,
+  setTimeout,
+  clearTimeout,
+  AbortController,
+  URL,
+  navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', language: 'fa-IR' },
+  localStorage: {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  },
+  document: {
+    title: '',
+    documentElement: makeEl('html'),
+    getElementById: (id) => getEl(id),
+    querySelector: (sel) => getEl(sel === '.video-wrap' ? 'videoWrap' : sel),
+    createElement: (tag) => makeEl(tag),
+    addEventListener() {},
+  },
+  window: null,
+  fetch: (url, opts) => {
+    // Pages-hosted M3Us (darknama*.m3u) resolve to the LOCAL static/
+    // files, so the test verifies the new files before they are
+    // synced to Pages; every other origin fetches for real.
+    const PAGES = 'https://mahvareh-online.github.io/app/';
+    let abs = String(url);
+    if (abs.startsWith(PAGES)) abs = BASE + abs.slice(PAGES.length);
+    else if (!abs.startsWith('http')) abs = BASE + abs;
+    return fetch(abs, opts);
+  },
+};
+sandbox.window = {
+  addEventListener() {},
+  innerHeight: 800,
+  scrollY: 0,
+  open() {},
+  Hls: undefined,
+  Telegram: undefined,
+};
+sandbox.window.window = sandbox.window;
+sandbox.self = sandbox.window;
+vm.createContext(sandbox);
+
+// Load data.js then app.js (same order as index.html).
+for (const f of ['data.js', 'app.js']) {
+  vm.runInContext(readFileSync(join(STATIC, f), 'utf-8'), sandbox, { filename: f });
+}
+
+// Wait for init() to finish loading the fas feed (real network).
+async function waitFor(cond, timeoutMs, label) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (cond()) return true;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  console.log('TIMEOUT waiting for: ' + label);
+  return false;
+}
+
+const listEl = getEl('list');
+const chipsEl = getEl('chips');
+const statusEl = getEl('status');
+const countEl = getEl('count');
+
+await waitFor(() => listEl.children.length > 0, 30000, 'fas feed list to render');
+check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
+check('count text shows 470 (fa digits)', String(countEl.textContent).includes('۴۷۰'), JSON.stringify(countEl.textContent));
+check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
+check('chips rendered: fav + 193 feeds', chipsEl.children.length === 194, 'got ' + chipsEl.children.length);
+
+// Favorites toggle (localStorage backend in a plain browser).
+// NOTE: feedCache/favorites are top-level const/let in app.js — they
+// are NOT properties of the global object, so read them via runInContext.
+const ev = (code) => vm.runInContext(code, sandbox);
+const firstRow = ev('feedCache.get("fas").rows.find(r => r.name === "جم اسپورت")');
+check('seed: جم اسپورت in fas rows', !!firstRow);
+sandbox.__row = firstRow;
+ev('toggleFav(__row)');
+check('favorite saved to localStorage', (store.get('msat_favs_v1') || '').includes('جم اسپورت'));
+check('favorite in memory', ev('favorites.has(__row.id)'));
+ev('toggleFav(__row)');
+check('favorite removed', !ev('favorites.has(__row.id)') && !(store.get('msat_favs_v1') || '').includes('جم اسپورت'));
+
+// Client-side search across feeds (fetches the rest in background).
+const results = await ev('searchAllClient("جم")');
+check('search "جم" finds جم اسپورت', results.some((r) => r.name === 'جم اسپورت'));
+check('search "جم" returns >1 result', results.length > 1, 'got ' + results.length);
+check('search results deduped by url', results.length === new Set(results.map((r) => r.url)).size);
+check('search fetched extra feeds into cache', ev('feedCache.size') > 1, 'cache feeds: ' + ev('feedCache.size'));
+
+// «منبع دیگه» (regression 2026-12-01, Reza's report: tapping it left
+// the status stuck on «در حال جستجو»): feedCache values are
+// {rows, fetchedAt} objects, and the fast path must read entry.rows —
+// passing the value itself to visibleRows threw (objects have no
+// .filter), so the alternate was never found and the status never
+// cleared. Here the fas feed holds both «شبکه 1» (ncdn) and its sdm
+// alternate «شبکه 1 (جایگزین)» — tryAlternate must switch to an
+// alternate. Since 2026-12-11 there is also the Telewebion Aburayhan
+// «شبکه 1 (جایگزین ۲)» row (darknama-alt source, merged before
+// EXTRA_FAS), so pick() lands on that one first; either is correct.
+const base1 = ev('feedCache.get("fas").rows.find(r => r.name === "شبکه 1")');
+const sdm1 = ev('feedCache.get("fas").rows.find(r => r.name === "شبکه 1 (جایگزین)")');
+check('seed: شبکه 1 and its sdm alternate in fas rows', !!base1 && !!sdm1);
+sandbox.__base = base1;
+ev('currentChannel = __base');
+ev('triedUrls = new Set([__base.url])');
+await ev('tryAlternate()');
+check('tryAlternate switches to a شبکه 1 alternate',
+  ['شبکه 1 (جایگزین)', 'شبکه 1 (جایگزین ۲)'].includes(ev('currentChannel && currentChannel.name')));
+check('tryAlternate clears the searching status', statusEl.textContent !== '' && !String(statusEl.textContent).includes('جستجو'), JSON.stringify(statusEl.textContent));
+
+// --- Playback quality selector (variant URLs — all players) ---
+// Fake hls.js class, assigned into the sandbox so the app's
+// `new window.Hls()` picks it up. It records instances and the URL
+// each one was asked to load, and lets the test fire MANIFEST_PARSED.
+class FakeHls {
+  static isSupported() { return true; }
+  static Events = { MANIFEST_PARSED: 'MANIFEST_PARSED', ERROR: 'ERROR' };
+  constructor() {
+    this.levels = [];
+    this.currentLevel = -1;
+    this.loadedUrl = null;
+    this._handlers = {};
+    FakeHls.instances.push(this);
+  }
+  loadSource(url) { this.loadedUrl = url; }
+  attachMedia() {}
+  on(ev, fn) { (this._handlers[ev] = this._handlers[ev] || []).push(fn); }
+  destroy() {}
+  emit(ev) { (this._handlers[ev] || []).forEach((fn) => fn()); }
+}
+FakeHls.instances = [];
+sandbox.window.Hls = FakeHls;
+
+// Stub fetch for the quality tests: the channel's master playlist
+// answers with a fake 3-variant master (relative URIs, like Iran
+// International's real akamaized master: 1080/720/576). Feed fetches
+// are done by now, so stubbing fetch here is safe. masterText is
+// swapped per case; qualityFetchCalls counts master fetches so the
+// test can wait for the async fetch to settle (microtasks finish
+// before the next 200ms waitFor poll).
+const MASTER_3 = `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+1080p.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720
+720p.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=854x480
+480p.m3u8
+`;
+const MASTER_DUP = `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+1080p.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720
+720p-a.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+720p-b.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=854x480
+480p.m3u8
+`;
+const MASTER_1 = `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720
+720p.m3u8
+`;
+let masterText = MASTER_3;
+let qualityFetchCalls = 0;
+let fetchShouldFail = false;
+const realFetch = sandbox.fetch;
+sandbox.fetch = async (url, opts) => {
+  if (String(url).toLowerCase().includes('.m3u8')) {
+    qualityFetchCalls++;
+    if (fetchShouldFail) throw new Error('CORS blocked');
+    return { ok: true, text: async () => masterText };
+  }
+  return realFetch(url, opts);
+};
+const waitQualityFetch = async (before, label) => {
+  await waitFor(() => qualityFetchCalls > before, 5000, label);
+  // The fetch resolving schedules more microtasks (res.text(),
+  // parse, updateQualityBtn) BEHIND this wait's own continuation —
+  // let one macrotask pass so they all drain before asserting.
+  await new Promise((r) => setTimeout(r, 100));
+};
+
+const qualityBtn = getEl('qualityBtn');
+const videoEl = getEl('video');
+const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8"))');
+check('seed: an HLS channel exists for the quality test', !!qch);
+sandbox.__qch = qch;
+const variantUrl = (rel) => new URL(rel, qch.url).href;
+const lastHls = () => FakeHls.instances[FakeHls.instances.length - 1];
+
+// hls.js path: play creates an instance; the button appears once the
+// master playlist (stubbed) answers with 3 variants.
+masterText = MASTER_3;
+FakeHls.instances = [];
+let calls = qualityFetchCalls;
+ev('play(__qch)');
+check('play creates an hls.js instance', FakeHls.instances.length === 1, 'got ' + FakeHls.instances.length);
+check('quality button hidden before the master playlist answers', qualityBtn.hidden === true);
+await waitQualityFetch(calls, 'quality button appears for a 3-level stream');
+check('quality button appears for a 3-level stream', qualityBtn.hidden === false);
+check('quality starts at Auto', qualityBtn.textContent === 'خودکار', JSON.stringify(qualityBtn.textContent));
+// Cycling reloads the player with the variant URL (not a level switch).
+ev('cycleQuality()');
+check('cycle 1 → 1080p (variant URL loaded)', qualityBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+ev('cycleQuality()');
+check('cycle 2 → 720p (variant URL loaded)', qualityBtn.textContent === '720p' && lastHls().loadedUrl === variantUrl('720p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+ev('cycleQuality()');
+check('cycle 3 → 480p (variant URL loaded)', qualityBtn.textContent === '480p' && lastHls().loadedUrl === variantUrl('480p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+ev('cycleQuality()');
+check('cycle 4 → back to Auto (master URL loaded)', qualityBtn.textContent === 'خودکار' && lastHls().loadedUrl === qch.url, 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+// Duplicate heights collapse to one option (two 720p renditions).
+masterText = MASTER_DUP;
+FakeHls.instances = [];
+calls = qualityFetchCalls;
+ev('play(__qch)');
+await waitQualityFetch(calls, 'quality button appears for duplicate-height master');
+ev('cycleQuality()');
+check('duplicate heights deduped (1080p first)', qualityBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'));
+ev('cycleQuality()');
+check('duplicate heights deduped (720p uses first 720p variant)', qualityBtn.textContent === '720p' && lastHls().loadedUrl === variantUrl('720p-a.m3u8'));
+// Single-variant: button hides.
+masterText = MASTER_1;
+FakeHls.instances = [];
+calls = qualityFetchCalls;
+ev('play(__qch)');
+await waitQualityFetch(calls, 'single-variant master fetch settles');
+check('quality button hidden for a single-variant stream', qualityBtn.hidden === true);
+// Native HLS (iOS): the video element claims native support, so the
+// app takes the native branch and never creates an hls.js instance —
+// but the button MUST still appear, because quality now comes from
+// the master playlist, not from an hls.js level API (this is the
+// 2026-12-04 fix for Reza's report: no button on his iPhone).
+masterText = MASTER_3;
+getEl('video').canPlayType = () => 'maybe';
+FakeHls.instances = [];
+calls = qualityFetchCalls;
+ev('play(__qch)');
+check('native HLS creates no hls.js instance', FakeHls.instances.length === 0);
+await waitQualityFetch(calls, 'quality button appears with native HLS');
+check('quality button APPEARS with native HLS (variant URLs)', qualityBtn.hidden === false, 'hidden=' + qualityBtn.hidden);
+check('native HLS quality starts at Auto', qualityBtn.textContent === 'خودکار', JSON.stringify(qualityBtn.textContent));
+ev('cycleQuality()');
+check('native HLS cycle 1 → 1080p reloads video.src', qualityBtn.textContent === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+ev('cycleQuality()');
+check('native HLS cycle 2 → 720p reloads video.src', qualityBtn.textContent === '720p' && videoEl.src === variantUrl('720p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+ev('cycleQuality()');
+check('native HLS cycle 3 → 480p reloads video.src', qualityBtn.textContent === '480p' && videoEl.src === variantUrl('480p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+ev('cycleQuality()');
+check('native HLS cycle 4 → Auto reloads master URL', qualityBtn.textContent === 'خودکار' && videoEl.src === qch.url, 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+getEl('video').canPlayType = () => '';
+// Fetch failure (CORS blocked): the button stays hidden and
+// playback is unaffected — play() still loads the master URL.
+fetchShouldFail = true;
+FakeHls.instances = [];
+calls = qualityFetchCalls;
+ev('play(__qch)');
+await waitQualityFetch(calls, 'failed master fetch settles');
+check('quality button hidden when the master fetch fails', qualityBtn.hidden === true);
+check('playback unaffected by failed master fetch (master URL loaded)', FakeHls.instances.length === 1 && lastHls().loadedUrl === qch.url, 'instances=' + FakeHls.instances.length + ' url=' + (lastHls() && lastHls().loadedUrl));
+fetchShouldFail = false;
+sandbox.fetch = realFetch;
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

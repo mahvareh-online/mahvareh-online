@@ -132,7 +132,7 @@ const countEl = getEl('count');
 
 await waitFor(() => listEl.children.length > 0, 30000, 'fas feed list to render');
 check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
-check('count text shows 385 (fa digits)', String(countEl.textContent).includes('۳۸۵'), JSON.stringify(countEl.textContent));
+check('count text shows 470 (fa digits)', String(countEl.textContent).includes('۴۷۰'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 193 feeds', chipsEl.children.length === 194, 'got ' + chipsEl.children.length);
 
@@ -162,7 +162,10 @@ check('search fetched extra feeds into cache', ev('feedCache.size') > 1, 'cache 
 // passing the value itself to visibleRows threw (objects have no
 // .filter), so the alternate was never found and the status never
 // cleared. Here the fas feed holds both «شبکه 1» (ncdn) and its sdm
-// alternate «شبکه 1 (جایگزین)» — tryAlternate must switch to it.
+// alternate «شبکه 1 (جایگزین)» — tryAlternate must switch to an
+// alternate. Since 2026-12-11 there is also the Telewebion Aburayhan
+// «شبکه 1 (جایگزین ۲)» row (darknama-alt source, merged before
+// EXTRA_FAS), so pick() lands on that one first; either is correct.
 const base1 = ev('feedCache.get("fas").rows.find(r => r.name === "شبکه 1")');
 const sdm1 = ev('feedCache.get("fas").rows.find(r => r.name === "شبکه 1 (جایگزین)")');
 check('seed: شبکه 1 and its sdm alternate in fas rows', !!base1 && !!sdm1);
@@ -170,7 +173,8 @@ sandbox.__base = base1;
 ev('currentChannel = __base');
 ev('triedUrls = new Set([__base.url])');
 await ev('tryAlternate()');
-check('tryAlternate switches to شبکه 1 (جایگزین)', ev('currentChannel && currentChannel.name') === 'شبکه 1 (جایگزین)');
+check('tryAlternate switches to a شبکه 1 alternate',
+  ['شبکه 1 (جایگزین)', 'شبکه 1 (جایگزین ۲)'].includes(ev('currentChannel && currentChannel.name')));
 check('tryAlternate clears the searching status', statusEl.textContent !== '' && !String(statusEl.textContent).includes('جستجو'), JSON.stringify(statusEl.textContent));
 
 // --- Playback quality selector (variant URLs — all players) ---

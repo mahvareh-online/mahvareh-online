@@ -33,6 +33,26 @@ const FEEDS = {
       // updates. It is a SOURCE of the Iran feed, not a separate
       // feed (Reza, 2026-12-02: no separate DarkNama feed).
       { key: 'darknama', url: 'https://mahvareh-online.github.io/app/darknama.m3u' },
+      // DarkNama alternate servers (FaTv sources[]) — 39 rows verified
+      // live 2026-12-08 (HTTP 200 + valid playlist): 11 with CORS *
+      // (play everywhere), 28 no-CORS (iOS only — hosts in
+      // NO_CORS_HOSTS above). Each row is a channel already in the
+      // app under its Persian name + a server suffix (سرور ایران /
+      // سرور خارج / جایگزین); logos are the FaTv channel_image.
+      // Excluded: GEM Series (7 alternates — removed by Reza),
+      // 13 alternates already in the app, 108 dead/invalid.
+      // TRT 1's alternate is NOT here — it went to darknama-tr.m3u
+      // (Turkey feed, where its main lives).
+      // GEM Series re-added 2026-12-08 (cp12, iOS-only) → 40 rows.
+      // +14 new Persian channels 2026-12-11 (deep search) → 54 rows.
+      // +71 alternate servers 2026-12-11 (Reza approved): 70
+      // Telewebion Aburayhan «(جایگزین)» rows (iOS-only, CORS
+      // restricted to telewebion.ir; «(جایگزین ۲)» where an sdm/
+      // adabmedia alternate already holds the name) + VOA Persian
+      // alternate voaphls.wns.live (CORS *) → 125 rows. Persiana
+      // Sports alternates were all dead on probe (ardanmi/behbodin
+      // socket errors, bitaneshan/abntv 403) — none added.
+      { key: 'darknama-alt', url: 'https://mahvareh-online.github.io/app/darknama-alt.m3u' },
     ],
   },
   // Country feeds — one iptv-org playlist each, Iran first. No probe
@@ -603,6 +623,14 @@ const NO_CORS_HOSTS = [
   // play on iOS (native HLS) only. Full hostnames are used (not a
   // parent domain) wherever a sibling host on the same domain DOES
   // have CORS — notably cp12.adabmedia.com (cp11 has CORS *).
+  // Added 2026-12-08 (FaTv alternate servers, probed same day):
+  // piraxy.tamashaland.com (CORS-proxy URLs), live.playstop.me,
+  // dev-live.livetvstream.co.uk, 1681299670.rsc.cdn77.org
+  // (Iran International alternates). Same full-host rule.
+  '1681299670.rsc.cdn77.org',
+  'dev-live.livetvstream.co.uk',
+  'live.playstop.me',
+  'piraxy.tamashaland.com',
   'alpha.tv.online.tm',
   'amagi.tv',
   'c5c391eb5d6c43019e76edc4ea5c726b.mediatailor.us-east-1.amazonaws.com',
@@ -619,6 +647,27 @@ const NO_CORS_HOSTS = [
   'stream.skynewsarabia.com',
   'stream01.gaplication.com',
   'turnerlive.warnermediacdn.com',
+  // Added 2026-12-11 (deep Persian search): Telewebion Aburayhan
+  // hosts for کارون / شبکه مکران / شبکه یک پلاس — CORS is restricted
+  // to https://telewebion.ir, so iOS-only. Full hostnames only:
+  // flagging the parent telewebion.ir would also flag the existing
+  // ncdn.telewebion.ir rows and distort the Android/TV counts.
+  'live-aburayhan1102.telewebion.ir',
+  'live-aburayhan1105.telewebion.ir',
+  'live-aburayhan1108.telewebion.ir',
+  // Added 2026-12-11 (alternate servers): the remaining Aburayhan
+  // hosts serving the 70 Telewebion «(جایگزین)» rows in
+  // darknama-alt.m3u — same telewebion.ir-only CORS, iOS-only.
+  'live-aburayhan1101.telewebion.ir',
+  'live-aburayhan1103.telewebion.ir',
+  'live-aburayhan1104.telewebion.ir',
+  'live-aburayhan1106.telewebion.ir',
+  'live-aburayhan1107.telewebion.ir',
+  'live-aburayhan1109.telewebion.ir',
+  'live-aburayhan1110.telewebion.ir',
+  'live-aburayhan1111.telewebion.ir',
+  'live-aburayhan1112.telewebion.ir',
+  'live-aburayhan1113.telewebion.ir',
 ];
 
 // Feed cache TTL (same as the server's REFRESH_AFTER_S).

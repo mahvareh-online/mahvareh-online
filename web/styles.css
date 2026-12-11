@@ -61,6 +61,10 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .np-group { font-size: 12px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
 .icon-btn { margin-inline-start: auto; background: var(--surface2); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; width: 36px; height: 36px; font-size: 20px; cursor: pointer; }
 .icon-btn.fav { color: var(--accent); }
+/* Quality selector: a small pill next to the favorite star. It only
+   appears for multi-bitrate hls.js streams (see updateQualityBtn);
+   single-bitrate streams and native HLS hide it. */
+.quality-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; min-width: 52px; height: 36px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .report-btn { background: none; border: none; color: var(--muted); font-family: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
 .fail-actions { margin: 8px 2px 0; }
 .fail-btn { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }

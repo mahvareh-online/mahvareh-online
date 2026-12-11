@@ -36,6 +36,7 @@ check('PERSIANA_DEAD: 19 urls', D.PERSIANA_DEAD.size === 19);
 // --- DarkNama (FaTv) channels — a source of the Iran feed, NOT a
 // separate feed (Reza, 2026-12-02) ---
 check('fas has darknama source', D.FEEDS.fas.sources.some((s) => s.key === 'darknama' && s.url === 'https://mahvareh-online.github.io/app/darknama.m3u'));
+check('fas has darknama-alt source', D.FEEDS.fas.sources.some((s) => s.key === 'darknama-alt' && s.url === 'https://mahvareh-online.github.io/app/darknama-alt.m3u'));
 check('no separate darknama feed', !D.FEEDS.darknama);
 const darknamaM3u = readFileSync(join(STATIC, 'darknama.m3u'), 'utf-8');
 const darknamaRows = D.parseM3u(darknamaM3u);
@@ -43,18 +44,58 @@ check('darknama.m3u parses to 49 channels (tr/ar moved out)', darknamaRows.lengt
 check('darknama.m3u all https', darknamaRows.every((r) => r.url.startsWith('https://')));
 check('darknama.m3u no dup urls', new Set(darknamaRows.map((r) => r.url)).size === 49);
 check('darknama.m3u no Turkish/Arabic groups left', darknamaRows.every((r) => r.group !== 'ترکی' && r.group !== 'عربی'));
+// DarkNama alternate servers (FaTv sources[]) — verified live
+// 2026-12-08: 39 rows in the Iran feed + TRT 1's alternate in the
+// Turkey feed. Every row carries the FaTv channel_image as its logo.
+const darknamaAltM3u = readFileSync(join(STATIC, 'darknama-alt.m3u'), 'utf-8');
+const darknamaAltRows = D.parseM3u(darknamaAltM3u);
+check('darknama-alt.m3u parses to 125 channels', darknamaAltRows.length === 125, String(darknamaAltRows.length));
+check('darknama-alt.m3u all https', darknamaAltRows.every((r) => r.url.startsWith('https://')));
+check('darknama-alt.m3u no dup urls', new Set(darknamaAltRows.map((r) => r.url)).size === 125);
+// 71 alternate servers added 2026-12-11 (Reza approved): 70 Telewebion
+// Aburayhan «(جایگزین)» rows (playlist + segment verified; iOS-only,
+// CORS restricted to telewebion.ir) + VOA Persian alternate
+// (voaphls.wns.live, CORS *). «(جایگزین ۲)» where an sdm/adabmedia
+// alternate already holds the «(جایگزین)» name. Persiana Sports
+// alternates were all dead on probe — none added.
+check('darknama-alt.m3u 71 alternate-server rows', darknamaAltRows.slice(54).length === 71
+  && darknamaAltRows.slice(54).every((r) => /\(جایگزین( ۲)?\)$/.test(r.name)));
+check('darknama-alt.m3u Telewebion alternates on aburayhan hosts',
+  darknamaAltRows.slice(54, 124).every((r) => /^https:\/\/live-aburayhan11\d\d\.telewebion\.ir\//.test(r.url)));
+check('darknama-alt.m3u VOA alternate present (CORS *)',
+  darknamaAltRows.some((r) => r.name === 'صدای آمریکا (جایگزین)' && r.url === 'https://voaphls.wns.live/hls/stream.m3u8'));
+check('darknama-alt.m3u no new Persiana Sports alternate (all dead on probe)',
+  darknamaAltRows.slice(54).every((r) => !/پرشیانا اسپورت/.test(r.name)));
+// First 40 rows are the FaTv alternates (FaTv logo each). The 14 rows
+// added 2026-12-11 (deep Persian search) carry source logos where the
+// source had one; کارون / شبکه مکران / شبکه یک پلاس have none (red tile).
+check('darknama-alt.m3u FaTv rows have FaTv logos', darknamaAltRows.slice(0, 40).every((r) => r.logo && r.logo.includes('DarkNamaTv/FaTv')));
+check('darknama-alt.m3u deep-search rows present', ['سیمای آزادی','ایران پرس','ایرنا','شبکه هادی','FX TV','Arvan TV','کارون','شبکه مکران','شبکه یک پلاس','Kayhan TV','1 TV Afghanistan'].every((n) => darknamaAltRows.some((r) => r.name === n)));
+check('darknama-alt.m3u Afghan rows grouped افغانستان', darknamaAltRows.filter((r) => r.group === 'افغانستان').length === 2);
+check('darknama-alt.m3u no Turkish group (TRT 1 went to tr)', darknamaAltRows.every((r) => r.group !== 'ترکی'));
+// GEM Series re-added 2026-12-08 at Reza's request with the one working
+// FaTv server (cp12 "سرور مناسب ایران ۱", iOS-only, no CORS) after the
+// 2026-11-27 removal. The other 7 FaTv GEM Series servers are dead.
+check('darknama-alt.m3u has GEM Series (cp12 Iran server)',
+  darknamaAltRows.some((r) => r.name.includes('جم سریس') && r.url === 'https://cp12.adabmedia.com/hls/live1/stream.m3u8'));
 const darknamaTrM3u = readFileSync(join(STATIC, 'darknama-tr.m3u'), 'utf-8');
 const darknamaTrRows = D.parseM3u(darknamaTrM3u);
-check('darknama-tr.m3u parses to 24 channels', darknamaTrRows.length === 24, String(darknamaTrRows.length));
+check('darknama-tr.m3u parses to 25 channels (TRT 1 alternate added)', darknamaTrRows.length === 25, String(darknamaTrRows.length));
 check('darknama-tr.m3u all Turkish group', darknamaTrRows.every((r) => r.group === 'ترکی'));
 const darknamaArM3u = readFileSync(join(STATIC, 'darknama-ar.m3u'), 'utf-8');
 const darknamaArRows = D.parseM3u(darknamaArM3u);
 check('darknama-ar.m3u parses to 15 channels', darknamaArRows.length === 15, String(darknamaArRows.length));
 check('tr feed has darknama-tr source', D.FEEDS.tr.sources.some((s) => s.key === 'darknama-tr' && s.url === 'https://mahvareh-online.github.io/app/darknama-tr.m3u'));
 check('sa feed has darknama-ar source', D.FEEDS.sa.sources.some((s) => s.key === 'darknama-ar' && s.url === 'https://mahvareh-online.github.io/app/darknama-ar.m3u'));
-check('NO_CORS_HOSTS: 17 entries', D.NO_CORS_HOSTS.length === 17, String(D.NO_CORS_HOSTS.length));
+check('NO_CORS_HOSTS: 34 entries', D.NO_CORS_HOSTS.length === 34, String(D.NO_CORS_HOSTS.length));
+check('isNoCorsUrl: aburayhan telewebion (CORS restricted)', D.isNoCorsUrl('https://live-aburayhan1108.telewebion.ir/ek/karoon/live/576p/index.m3u8') === true);
+check('isNoCorsUrl: aburayhan1113 telewebion (alternate rows)', D.isNoCorsUrl('https://live-aburayhan1113.telewebion.ir/ek/esfahan/live/576p/index.m3u8') === true);
+check('isNoCorsUrl: voaphls.wns.live not flagged (CORS *)', D.isNoCorsUrl('https://voaphls.wns.live/hls/stream.m3u8') === false);
+check('isNoCorsUrl: ncdn telewebion not flagged (parent not listed)', D.isNoCorsUrl('https://ncdn.telewebion.ir/x/live/playlist.m3u8') === false);
 check('isNoCorsUrl: cp12 adabmedia (no CORS)', D.isNoCorsUrl('https://cp12.adabmedia.com/hls/funplus/stream.m3u8') === true);
 check('isNoCorsUrl: cp11 adabmedia (has CORS) not flagged', D.isNoCorsUrl('https://cp11.adabmedia.com/hls2/sport.m3u8') === false);
+check('isNoCorsUrl: piraxy tamashaland (alt, no CORS)', D.isNoCorsUrl('https://piraxy.tamashaland.com/cors?url=https://x.wns.live/hls/stream.m3u8') === true);
+check('isNoCorsUrl: live.playstop.me (alt, no CORS)', D.isNoCorsUrl('https://live.playstop.me/LS-63503-4/index.m3u8') === true);
 check('isNoCorsUrl: daioncdn.net subdomain', D.isNoCorsUrl('https://trt.daioncdn.net/hls/x.m3u8') === true);
 
 // --- filter unit checks ---
@@ -130,7 +171,7 @@ check('app.js: CloudStorage with localStorage fallback', appSrc.includes('CloudS
 // The app reports exactly ONE event — 'app_open', once per tab.
 // That is the only stat the app collects: how many users it has.
 check('app.js: exactly one /event beacon to the Worker',
-  (appSrc.match(/fetch\('https:\/\/shabakehaye\.mahvareh\.workers\.dev\/event'/g) || []).length === 1);
+  (appSrc.match(/fetch\('https:\/\/mahvareh-online\.reza-shakeri\.workers\.dev\/event'/g) || []).length === 1);
 check('app.js: no relative /event beacon (stats must work from Pages too)',
   !appSrc.includes("fetch('/event'"));
 check('app.js: sendEvent allowlist has only app_open',
