@@ -3,7 +3,7 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v5';
+const CACHE = 'mahvareh-v6';
 const SHELL = [
   './',
   './index.html',

@@ -69,6 +69,13 @@ const I18N = {
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     back: 'بازگشت',
     qualityAuto: 'خودکار',
+    continueTitle: 'ادامه‌ی تماشا',
+    sleepLabel: 'تایمر خواب',
+    sleepOff: 'خاموش',
+    sleepDone: 'تایمر خواب تموم شد — پخش متوقف شد.',
+    radioLabel: '📻 رادیو',
+    epgNow: 'الان',
+    epgNext: 'بعدی',
     hint: 'جهت‌ها: حرکت • OK: پخش • بازگشت: خروج',
     searchPh: 'جستجوی شبکه…',
     searchClear: 'پاک کردن جستجو',
@@ -94,6 +101,13 @@ const I18N = {
     altNone: 'No other source found for this channel.',
     back: 'Back',
     qualityAuto: 'Auto',
+    continueTitle: 'Continue watching',
+    sleepLabel: 'Sleep timer',
+    sleepOff: 'Off',
+    sleepDone: 'Sleep timer finished — playback stopped.',
+    radioLabel: '📻 Radio',
+    epgNow: 'Now',
+    epgNext: 'Next',
     hint: 'Arrows: move • OK: play • Back: exit',
     searchPh: 'Search channels…',
     searchClear: 'Clear search',
@@ -119,6 +133,13 @@ const I18N = {
     altNone: '没有找到该频道的其他来源。',
     back: '返回',
     qualityAuto: '自动',
+    continueTitle: '继续观看',
+    sleepLabel: '睡眠定时',
+    sleepOff: '关闭',
+    sleepDone: '睡眠定时结束——已停止播放。',
+    radioLabel: '📻 广播',
+    epgNow: '正在播出',
+    epgNext: '接下来',
     hint: '方向键：移动 • 确定：播放 • 返回：退出',
     searchPh: '搜索频道…',
     searchClear: '清除搜索',
@@ -144,6 +165,13 @@ const I18N = {
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     back: 'رجوع',
     qualityAuto: 'تلقائي',
+    continueTitle: 'متابعة المشاهدة',
+    sleepLabel: 'مؤقت النوم',
+    sleepOff: 'إيقاف',
+    sleepDone: 'انتهى مؤقت النوم — توقف التشغيل.',
+    radioLabel: '📻 راديو',
+    epgNow: 'الآن',
+    epgNext: 'التالي',
     hint: 'الأسهم: للتنقل • موافق: للتشغيل • رجوع: للخروج',
     searchPh: 'ابحث عن قناة…',
     searchClear: 'مسح البحث',
@@ -169,6 +197,13 @@ const I18N = {
     altNone: 'Других источников для этого канала нет.',
     back: 'Назад',
     qualityAuto: 'Авто',
+    continueTitle: 'Продолжить просмотр',
+    sleepLabel: 'Таймер сна',
+    sleepOff: 'Выкл',
+    sleepDone: 'Таймер сна завершён — воспроизведение остановлено.',
+    radioLabel: '📻 Радио',
+    epgNow: 'Сейчас',
+    epgNext: 'Далее',
     hint: 'Стрелки: перемещение • OK: играть • Назад: выход',
     searchPh: 'Поиск каналов…',
     searchClear: 'Очистить поиск',
@@ -229,6 +264,11 @@ const favBtn = document.getElementById('favBtn');
 const qualityBtn = document.getElementById('qualityBtn');
 const backBtn = document.getElementById('backBtn');
 const exitBtn = document.getElementById('exitBtn');
+const sleepBtn = document.getElementById('sleepBtn');
+const npEpgEl = document.getElementById('npEpg');
+const audioOverlay = document.getElementById('audioOverlay');
+const audioLogo = document.getElementById('audioLogo');
+const audioName = document.getElementById('audioName');
 
 // Native HLS support decides the no-CORS filter: TV browsers that
 // play HLS natively (like iOS) can play no-CORS hosts; the rest go
@@ -286,6 +326,7 @@ function playerBtns() {
   out.push(favBtn);
   if (qualityBtn && !qualityBtn.hidden) out.push(qualityBtn);
   out.push(backBtn);
+  if (sleepBtn) out.push(sleepBtn);
   // The floating top-corner exit button is last in the zone: from
   // the Back button, one more Right reaches it.
   out.push(exitBtn);
@@ -414,6 +455,7 @@ function activateFocused() {
     if (el === altBtn) tryAlternate();
     else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); }
     else if (el === qualityBtn) cycleQuality();
+    else if (el === sleepBtn) cycleSleep();
     else if (el === backBtn) exitPlayer();
     else if (el === exitBtn) exitPlayer();
     return;
@@ -595,6 +637,7 @@ function applyLang(l) {
   document.getElementById('brandTitle').textContent = S('brandTitle');
   document.getElementById('brandSub').textContent = S('brandSub');
   backBtn.textContent = S('back');
+  updateSleepBtn();
   altBtn.textContent = S('tryOther');
   if (exitBtn) exitBtn.setAttribute('aria-label', S('back'));
   hintEl.textContent = S('hint');
@@ -610,14 +653,16 @@ function applyLang(l) {
 function feedList() {
   return fetchableFeeds().map((key) => ({
     key,
-    label: key === 'fas' ? S('fasLabel') : FEEDS[key].label,
+    label: key === 'fas' ? S('fasLabel') : (key === 'radio' ? S('radioLabel') : FEEDS[key].label),
   }));
 }
 
 function renderChips() {
   chipsEl.innerHTML = '';
   chipEls = [];
-  const all = [{ key: 'fav', label: S('favChip') }].concat(feedList());
+  const all = [{ key: 'fav', label: S('favChip') }]
+    .concat(watchHistory.length ? [{ key: 'recent', label: '▶ ' + S('continueTitle') }] : [])
+    .concat(feedList());
   all.forEach((f) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -660,6 +705,12 @@ function makeTile(c) {
   group.textContent = c.group || '';
   body.appendChild(name);
   body.appendChild(group);
+  const epg = document.createElement('div');
+  epg.className = 'tile-epg';
+  epg.hidden = true;
+  if (c.tvgId) epg.dataset.tvgid = c.tvgId;
+  epg.dataset.name = c.name;
+  body.appendChild(epg);
   // The layout lives in a <div> inside the <button>, NOT on the
   // button itself: old TV browsers do not lay out flexbox correctly
   // inside a <button> (the logo and the text collapse together no
@@ -690,6 +741,7 @@ function renderGrid() {
   renderedCount = Math.min(PAGE_SIZE, channels.length);
   hasMore = renderedCount < channels.length;
   appendRows(channels.slice(0, renderedCount));
+  fillEpgLines();
   renderFocus();
 }
 
@@ -699,6 +751,7 @@ function loadMoreRows() {
   renderedCount += next.length;
   hasMore = renderedCount < channels.length;
   appendRows(next);
+  fillEpgLines();
 }
 
 function selectFeed(key) {
@@ -717,6 +770,14 @@ async function loadFeed() {
   renderedCount = 0;
   hasMore = false;
   try {
+    if (currentFeed === 'recent') {
+      channels = watchHistory.slice();
+      feedTotal = channels.length;
+      setStatus(channels.length ? '' : S('noChannels'));
+      renderGrid();
+      setFocus('grid', 0);
+      return;
+    }
     if (currentFeed === 'fav') {
       channels = [...favorites.values()];
       feedTotal = channels.length;
@@ -735,6 +796,305 @@ async function loadFeed() {
     setStatus(S('loadFail'), true);
     renderGrid();
   }
+}
+
+
+// --- Continue watching (history) ---
+// Same localStorage key as the phone app. On TV it is a chip
+// («ادامه‌ی تماشا») that shows the history in the grid — the D-pad
+// flow stays identical to every other feed.
+const HIST_KEY = 'msat_history_v1';
+const HIST_CAP = 20;
+let watchHistory = [];
+try {
+  const raw = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  if (Array.isArray(raw)) watchHistory = raw.filter((c) => c && c.url && c.name);
+} catch (e) { watchHistory = []; }
+
+function pushHistory(c) {
+  try {
+    watchHistory = watchHistory.filter((x) => x.url !== c.url);
+    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, ts: Date.now() });
+    if (watchHistory.length > HIST_CAP) watchHistory.length = HIST_CAP;
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(watchHistory)); } catch (e) { /* storage unavailable */ }
+    renderChips();
+  } catch (e) { /* history must never break playback */ }
+}
+
+// --- Wake lock: keep the screen on while playing (no-op where
+// unsupported; most TV browsers simply ignore it). ---
+let wakeLock = null;
+async function acquireWakeLock() {
+  try {
+    if (!navigator.wakeLock || wakeLock) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    if (wakeLock && wakeLock.addEventListener) {
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch (e) { wakeLock = null; }
+}
+function releaseWakeLock() {
+  try { if (wakeLock) wakeLock.release(); } catch (e) { /* already gone */ }
+  wakeLock = null;
+}
+video.addEventListener('playing', () => { acquireWakeLock(); });
+video.addEventListener('pause', () => { releaseWakeLock(); });
+video.addEventListener('ended', () => { releaseWakeLock(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !video.paused && currentChannel) acquireWakeLock();
+});
+
+// --- Sleep timer: off -> 15 -> 30 -> 60 -> 90 -> off. The button
+// shows remaining mm:ss; on fire, playback stops and the player
+// closes back to the grid. ---
+const SLEEP_STEPS = [0, 15, 30, 60, 90];
+let sleepIdx = 0;
+let sleepEndsAt = 0;
+let sleepTimer = null;
+let sleepTicker = null;
+
+function fmtRemaining(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+}
+
+function updateSleepBtn() {
+  if (!sleepBtn) return;
+  sleepBtn.setAttribute('aria-label', S('sleepLabel'));
+  sleepBtn.textContent = sleepEndsAt
+    ? '⏰ ' + fmtRemaining(sleepEndsAt - Date.now())
+    : '⏰ ' + S('sleepOff');
+}
+
+function clearSleep() {
+  sleepIdx = 0;
+  sleepEndsAt = 0;
+  if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
+  if (sleepTicker) { clearInterval(sleepTicker); sleepTicker = null; }
+  updateSleepBtn();
+}
+
+function cycleSleep() {
+  sleepIdx = (sleepIdx + 1) % SLEEP_STEPS.length;
+  const mins = SLEEP_STEPS[sleepIdx];
+  if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
+  if (sleepTicker) { clearInterval(sleepTicker); sleepTicker = null; }
+  if (!mins) { sleepEndsAt = 0; updateSleepBtn(); return; }
+  sleepEndsAt = Date.now() + mins * 60 * 1000;
+  sleepTicker = setInterval(updateSleepBtn, 1000);
+  sleepTimer = setTimeout(() => {
+    clearSleep();
+    exitPlayer();
+    setStatus(S('sleepDone'));
+  }, mins * 60 * 1000);
+  updateSleepBtn();
+}
+if (sleepBtn) sleepBtn.addEventListener('click', cycleSleep);
+
+// Radio stations have no picture: show logo + name over the video.
+function updateAudioOverlay(c) {
+  if (!audioOverlay) return;
+  if (c && c.feed === 'radio') {
+    if (audioName) audioName.textContent = c.name;
+    if (audioLogo) {
+      if (c.logo) { audioLogo.src = c.logo; audioLogo.hidden = false; }
+      else audioLogo.hidden = true;
+    }
+    audioOverlay.hidden = false;
+  } else {
+    audioOverlay.hidden = true;
+  }
+}
+
+
+// --- EPG (program guide) ---
+// Two free XMLTV guides, fetched LAZILY (never on app load — first
+// list render of a guide-bearing feed, or first play) and parsed
+// with a targeted regex scan (no DOMParser over 3.7 MB of XML on a
+// phone). Only programmes within [now-1h, now+48h] are kept.
+// Sources (verified 2026-12-11, CORS *):
+//  - sepehr.xml: IRIB nationals + provincials (46 channels, ~80 KB
+//    on the wire). ~2-day window, refreshed about daily.
+//  - persiana.xml: Persiana mains + MBC/Shahid block (~300 KB
+//    wire, 9-day window, daily). Also gives the sa feed a bonus.
+// NOT used: persiana final.xml.gz / irib.xml.gz (June-stale) and
+// iptv-org's hosted EPG (404). Matching: tvg-id (strip @SD), else
+// normalized Persian name (display-names from the XML itself plus
+// a small alias map for digit forms). Placeholder titles
+// (میان برنامه, آگهی, time blocks) are filtered — showing nothing
+// beats showing «18:00 - 20:00». No guide exists for GEM / Iran
+// International / BBC Persian / satellite channels; those rows
+// simply get no line. Any fetch/parse failure degrades to no EPG.
+const EPG_SOURCES = [
+  'https://raw.githubusercontent.com/Samhouston010/sepehr-irib-epg/main/sepehr.xml',
+  'https://raw.githubusercontent.com/Samhouston010/persiana-tv-epg/main/persiana.xml',
+];
+const EPG_ALIASES = {
+  '1': 'IRIB1.ir', '2': 'IRIB2.ir', '3': 'IRIB3.ir', '4': 'IRIB4.ir',
+  'تهران': 'TehranTV.ir', 'ورزش': 'VarzeshTV.ir', 'خبر': 'IRINN.ir',
+  'خبر 2': 'IRINN2.ir', 'نسیم': 'Nasim.ir', 'افق': 'OfoghTV.ir',
+  'آموزش': 'AmouzeshTV.ir', 'نمایش': 'NamayeshTV.ir',
+  'مستند': 'IRIBMostanad.ir', 'سلامت': 'SalamatTV.ir',
+  'پویا': 'PooyaTV.ir', 'امید': 'IRIBOmid.ir', 'فراتر': 'IRIBUHD.ir',
+  'آی فیلم': 'iFilmPersian.ir', 'پرشیانا چین': 'China',
+  'پرشیانا پادکست': 'Podcast', 'پرشیانا وویاژ': 'Voyage',
+};
+const EPG_PLACEHOLDERS = new Set([
+  'میان برنامه', 'آگهی بازرگانی', 'آرم استیشن', 'آگهی',
+  'TV guide is not available',
+]);
+let epgById = new Map(); // epgId -> [{start, stop, title}] sorted
+let epgNameToId = new Map(); // normalized display name -> epgId
+let epgFetchStarted = false;
+
+function normalizeEpgName(name) {
+  let n = String(name || '').toLowerCase()
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/\u200c/g, ' ')
+    .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  n = n.replace(/^شبکه\s+/, '');
+  const words = { 'یک': '1', 'دو': '2', 'سه': '3', 'چهار': '4', 'پنج': '5' };
+  n = n.split(' ').map((w) => words[w] || w).join(' ');
+  return n.trim();
+}
+
+function xmltvTime(s, offset) {
+  // "20261210210723" + "+0000" -> epoch ms
+  const y = +s.slice(0, 4), mo = +s.slice(4, 6) - 1, d = +s.slice(6, 8);
+  const h = +s.slice(8, 10), mi = +s.slice(10, 12), sec = +s.slice(12, 14);
+  const sign = offset[0] === '-' ? -1 : 1;
+  const offMin = sign * ((+offset.slice(1, 3)) * 60 + (+offset.slice(3, 5)));
+  return Date.UTC(y, mo, d, h, mi, sec) - offMin * 60000;
+}
+
+function decodeXmlEntities(t) {
+  return String(t || '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&').trim();
+}
+
+function parseEpgXml(text) {
+  const now = Date.now();
+  const from = now - 3600 * 1000;
+  const to = now + 48 * 3600 * 1000;
+  // Channel display-names -> name matching (MBC Persia, provincials).
+  const chRe = /<channel id="([^"]*)">([\s\S]*?)<\/channel>/g;
+  let m;
+  while ((m = chRe.exec(text)) !== null) {
+    const id = m[1];
+    if (!id) continue;
+    const dn = /<display-name[^>]*>([^<]*)<\/display-name>/.exec(m[2]);
+    if (!dn) continue;
+    const key = normalizeEpgName(decodeXmlEntities(dn[1]));
+    if (key && !epgNameToId.has(key)) epgNameToId.set(key, id);
+  }
+  const prRe = /<programme start="(\d{14}) ([+-]\d{4})" stop="(\d{14}) ([+-]\d{4})" channel="([^"]*)">\s*<title[^>]*>([^<]*)<\/title>/g;
+  while ((m = prRe.exec(text)) !== null) {
+    const id = m[5];
+    if (!id) continue;
+    const start = xmltvTime(m[1], m[2]);
+    const stop = xmltvTime(m[3], m[4]);
+    if (stop < from || start > to) continue;
+    const title = decodeXmlEntities(m[6]);
+    if (!title) continue;
+    if (!epgById.has(id)) epgById.set(id, []);
+    epgById.get(id).push({ start, stop, title });
+  }
+  for (const list of epgById.values()) list.sort((a, b) => a.start - b.start);
+}
+
+function isPlaceholderTitle(t) {
+  return EPG_PLACEHOLDERS.has(t) || /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(t);
+}
+
+function epgIdFor(c) {
+  if (!c) return null;
+  if (c.tvgId) {
+    const id = String(c.tvgId).split('@')[0];
+    if (epgById.has(id)) return id;
+  }
+  const key = normalizeEpgName(c.name);
+  const alias = EPG_ALIASES[key];
+  if (alias && epgById.has(alias)) return alias;
+  const byName = epgNameToId.get(key);
+  if (byName && epgById.has(byName)) return byName;
+  return null;
+}
+
+function epgNowNext(c) {
+  const id = epgIdFor(c);
+  if (!id) return null;
+  const list = epgById.get(id) || [];
+  const now = Date.now();
+  let cur = null;
+  let next = null;
+  for (const p of list) {
+    if (isPlaceholderTitle(p.title)) continue;
+    if (p.start <= now && now < p.stop) cur = p;
+    else if (p.start > now && !next) next = p;
+    if (cur && next) break;
+  }
+  if (!cur && !next) return null;
+  return { now: cur, next };
+}
+
+function fmtEpgTime(ts) {
+  try {
+    return new Date(ts).toLocaleTimeString(NUM_LOCALES[lang] || 'fa-IR', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return ''; }
+}
+
+function epgLineText(c) {
+  const nn = epgNowNext(c);
+  if (!nn) return '';
+  const parts = [];
+  if (nn.now) parts.push(S('epgNow') + ': ' + nn.now.title);
+  if (nn.next) parts.push(S('epgNext') + ' ' + fmtEpgTime(nn.next.start) + ': ' + nn.next.title);
+  return parts.join(' • ');
+}
+
+function updateNpEpg(c) {
+  if (!npEpgEl) return;
+  const text = c ? epgLineText(c) : '';
+  npEpgEl.textContent = text;
+  npEpgEl.hidden = !text;
+  if (c) ensureEpg();
+}
+
+function ensureEpg() {
+  if (epgFetchStarted) return;
+  epgFetchStarted = true;
+  (async () => {
+    for (const url of EPG_SOURCES) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 20000);
+        let res;
+        try { res = await fetch(url, { signal: ctrl.signal }); }
+        finally { clearTimeout(timer); }
+        if (!res || !res.ok) continue;
+        parseEpgXml(await res.text());
+        fillEpgLines();
+        if (currentChannel) updateNpEpg(currentChannel);
+      } catch (e) { /* no guide from this source — degrade silently */ }
+    }
+  })();
+}
+
+
+function fillEpgLines() {
+  if (typeof document.querySelectorAll !== 'function') return;
+  if (['fas', 'sa', 'ae', 'ar', 'fav', 'recent'].includes(currentFeed) || searchQuery.trim().length >= 2) ensureEpg();
+  document.querySelectorAll('.tile-epg').forEach((el) => {
+    const text = epgLineText({ tvgId: el.dataset.tvgid || null, name: el.dataset.name || '' });
+    el.textContent = text;
+    el.hidden = !text;
+  });
 }
 
 // --- Player ---
@@ -757,6 +1117,7 @@ function exitPlayer() {
   if (!playerOpen) return;
   playerOpen = false;
   resetPlayer();
+  if (audioOverlay) audioOverlay.hidden = true;
   playerOverlay.hidden = true;
   altBtn.hidden = true;
   setPlayerStatus('');
@@ -931,6 +1292,9 @@ function play(c, keepTried) {
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   openPlayer();
+  pushHistory(c);
+  updateAudioOverlay(c);
+  updateNpEpg(c);
   setPlayerStatus(S('playing'));
   // Reset quality BEFORE computing Back's index: hiding the quality
   // button shrinks playerBtns(), and an index taken before the reset

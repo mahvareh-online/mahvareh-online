@@ -27,8 +27,8 @@ const appSrc = readFileSync(join(STATIC, 'app.js'), 'utf-8');
 const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds};')();
 
 // --- data integrity ---
-check('FEEDS: 194 feeds', Object.keys(D.FEEDS).length === 194, String(Object.keys(D.FEEDS).length));
-check('fetchableFeeds: 193 (other dropped)', D.fetchableFeeds().length === 193);
+check('FEEDS: 195 feeds', Object.keys(D.FEEDS).length === 195, String(Object.keys(D.FEEDS).length));
+check('fetchableFeeds: 194 (other dropped)', D.fetchableFeeds().length === 194);
 check('EXTRA_FAS: 108 rows', D.EXTRA_FAS.length === 108);
 check('PLAYABLE_FAS: 142 urls', D.PLAYABLE_FAS.size === 142);
 check('PERSIANA_DEAD: 19 urls', D.PERSIANA_DEAD.size === 19);
@@ -87,7 +87,7 @@ const darknamaArRows = D.parseM3u(darknamaArM3u);
 check('darknama-ar.m3u parses to 15 channels', darknamaArRows.length === 15, String(darknamaArRows.length));
 check('tr feed has darknama-tr source', D.FEEDS.tr.sources.some((s) => s.key === 'darknama-tr' && s.url === 'https://mahvareh-online.github.io/app/darknama-tr.m3u'));
 check('sa feed has darknama-ar source', D.FEEDS.sa.sources.some((s) => s.key === 'darknama-ar' && s.url === 'https://mahvareh-online.github.io/app/darknama-ar.m3u'));
-check('NO_CORS_HOSTS: 34 entries', D.NO_CORS_HOSTS.length === 34, String(D.NO_CORS_HOSTS.length));
+check('NO_CORS_HOSTS: 35 entries', D.NO_CORS_HOSTS.length === 35, String(D.NO_CORS_HOSTS.length));
 check('isNoCorsUrl: aburayhan telewebion (CORS restricted)', D.isNoCorsUrl('https://live-aburayhan1108.telewebion.ir/ek/karoon/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: aburayhan1113 telewebion (alternate rows)', D.isNoCorsUrl('https://live-aburayhan1113.telewebion.ir/ek/esfahan/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: voaphls.wns.live not flagged (CORS *)', D.isNoCorsUrl('https://voaphls.wns.live/hls/stream.m3u8') === false);
@@ -470,6 +470,59 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     appSrc.includes("playFailShort: 'پخش نشد — یه بار با فیلترشکن روشن امتحان کن.'"));
   check('vpn: all 5 languages mention VPN in the play-fail text',
     (appSrc.match(/VPN/g) || []).length >= 10);
+}
+
+
+// --- 2026-12-11 features: EPG, continue watching, audio-only, PiP,
+// sleep timer, wake lock, share deep link, radio ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  const tvSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvHtml = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  // Radio feed + playlist
+  check('radio: feed wired to Pages radio.m3u', D.FEEDS.radio && D.FEEDS.radio.url === 'https://mahvareh-online.github.io/app/radio.m3u');
+  const radioRows = D.parseM3u(readFileSync(join(STATIC, 'radio.m3u'), 'utf-8'));
+  check('radio: 60 stations', radioRows.length === 60, String(radioRows.length));
+  check('radio: all https', radioRows.every((r) => r.url.startsWith('https://')));
+  check('radio: IRIB stations present', ['رادیو ایران', 'رادیو جوان', 'رادیو پیام'].every((n) => radioRows.some((r) => r.name === n)));
+  check('radio: no-CORS path entry flags IRIB radio only',
+    D.isNoCorsUrl('https://ncdn.telewebion.ir/radioiran/live/playlist.m3u8')
+    && !D.isNoCorsUrl('https://ncdn.telewebion.ir/tv3/live/playlist.m3u8'));
+  check('radio: label in all 5 languages (phone+tv)',
+    (appSrc.match(/radioLabel:/g) || []).length === 5 && (tvSrc.match(/radioLabel:/g) || []).length === 5);
+  // EPG
+  check('epg: two lazy XMLTV sources, no stale final.xml',
+    appSrc.includes('sepehr-irib-epg/main/sepehr.xml')
+    && appSrc.includes('persiana-tv-epg/main/persiana.xml')
+    && !appSrc.includes('persiana-tv-epg/main/final'));
+  check('epg: placeholder titles filtered', appSrc.includes('میان برنامه') && appSrc.includes('isPlaceholderTitle'));
+  check('epg: now/next hooks in phone+tv shells',
+    indexHtml.includes('id="npEpg"') && tvHtml.includes('id="npEpg"')
+    && appSrc.includes('fillEpgLines') && tvSrc.includes('fillEpgLines'));
+  check('epg: strings in all 5 languages (phone+tv)',
+    (appSrc.match(/epgNow:/g) || []).length === 5 && (tvSrc.match(/epgNow:/g) || []).length === 5);
+  // Continue watching
+  check('history: shared localStorage key phone+tv',
+    appSrc.includes("HIST_KEY = 'msat_history_v1'") && tvSrc.includes("HIST_KEY = 'msat_history_v1'"));
+  check('history: phone row + tv chip', indexHtml.includes('id="continueRow"') && tvSrc.includes("'recent'"));
+  // Audio-only / PiP / sleep / wake lock / share (phone)
+  check('audio-only: overlay + rendition parsing',
+    indexHtml.includes('id="audioOverlay"') && appSrc.includes('parseAudioRenditions') && appSrc.includes('setAudioOnly'));
+  check('pip: standard + iOS presentation mode, hidden when unsupported',
+    appSrc.includes('requestPictureInPicture') && appSrc.includes('webkitSetPresentationMode') && appSrc.includes('PIP_SUPPORTED'));
+  check('sleep: steps + remaining label (phone+tv)',
+    appSrc.includes('SLEEP_STEPS = [0, 15, 30, 60, 90]') && tvSrc.includes('SLEEP_STEPS = [0, 15, 30, 60, 90]'));
+  check('wake lock: acquire/release/visibility (phone+tv)',
+    appSrc.includes("navigator.wakeLock.request('screen')") && tvSrc.includes("navigator.wakeLock.request('screen')"));
+  check('share: deep link encode/decode + web share + clipboard fallback',
+    appSrc.includes('encodeChannelLink') && appSrc.includes('decodeChannelLink')
+    && appSrc.includes('navigator.share') && appSrc.includes('navigator.clipboard.writeText')
+    && appSrc.includes("get('ch')"));
+  check('features: new strings in all 5 languages',
+    ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
+      (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
+  check('PWA: sw cache bumped to mahvareh-v6', swSrc.includes("CACHE = 'mahvareh-v6'"));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

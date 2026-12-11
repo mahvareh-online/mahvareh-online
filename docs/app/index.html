@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ماهواره زنده — تماشای تلویزیون ماهواره‌ای</title>
+  <title>ماهواره آنلاین — تماشای تلویزیون ماهواره‌ای</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d0d0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ماهواره آنلاین">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <!-- Fully static build (2026-12-01): no backend, no /api, no Telegram
        Serverless. The app fetches the public playlists directly in the
        browser (both playlist hosts send Access-Control-Allow-Origin: *)
@@ -26,7 +33,7 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-title" id="brandTitle">ماهواره زنده</span>
+        <span class="brand-title" id="brandTitle">ماهواره آنلاین</span>
         <span class="brand-sub" id="brandSub">پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش</span>
       </div>
       <select id="langSelect" class="lang-select" aria-label="Language">
@@ -46,17 +53,33 @@
           <span class="idle-text" id="idleText">برای تماشا، یه شبکه رو انتخاب کن</span>
         </div>
         <button type="button" class="fs-btn" id="fsBtn" aria-label="تمام صفحه" hidden>⛶</button>
+        <div class="audio-overlay" id="audioOverlay" hidden>
+          <img class="audio-logo" id="audioLogo" alt="" hidden>
+          <span class="audio-name" id="audioName"></span>
+          <span class="audio-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </div>
       </div>
       <div class="now-playing" id="nowPlaying" hidden>
         <span class="np-name" id="npName"></span>
         <span class="np-group" id="npGroup"></span>
         <button type="button" class="icon-btn" id="favBtn" aria-label="علاقه‌مندی">☆</button>
+        <button type="button" class="quality-btn" id="qualityBtn" hidden></button>
+        <button type="button" class="quality-btn tool-btn" id="audioBtn"></button>
+        <button type="button" class="quality-btn tool-btn" id="pipBtn" hidden></button>
+        <button type="button" class="quality-btn tool-btn" id="sleepBtn"></button>
+        <button type="button" class="quality-btn tool-btn" id="shareBtn"></button>
         <button type="button" class="report-btn" id="reportBtn">پخش نمی‌شه؟ گزارش بده</button>
       </div>
+      <p class="np-epg" id="npEpg" hidden></p>
       <p class="status" id="status">یه شبکه رو از لیست پایین انتخاب کن 👇</p>
       <div class="fail-actions" id="failActions" hidden>
         <button type="button" class="fail-btn" id="altBtn"></button>
       </div>
+    </section>
+
+    <section class="continue" id="continueSection" hidden>
+      <h2 class="continue-title" id="continueTitle">ادامه‌ی تماشا</h2>
+      <div class="continue-row" id="continueRow"></div>
     </section>
 
     <section class="controls">
@@ -71,6 +94,19 @@
       <p class="note" id="noteText">فقط شبکه‌هایی نشون داده می‌شن که مستقیم توی گوشی پخش می‌شن. اگه شبکه‌ای پخش نشد، دکمه‌ی «گزارش بده» رو بزن تا چت پشتیبانی باز بشه.</p>
     </main>
   </div>
+  <div class="install-modal" id="installModal" hidden>
+    <div class="install-modal-card">
+      <p class="install-modal-title" id="installModalTitle"></p>
+      <ol class="install-modal-steps" id="installModalSteps"></ol>
+      <p class="install-modal-note" id="installModalNote" hidden></p>
+      <button type="button" class="install-modal-close" id="installModalClose"></button>
+    </div>
+  </div>
   <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  </script>
 </body>
 </html>

@@ -69,6 +69,10 @@ const sandbox = {
   console,
   setTimeout,
   clearTimeout,
+  setInterval,
+  clearInterval,
+  btoa,
+  atob,
   AbortController,
   URL,
   navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', language: 'fa-IR' },
@@ -134,7 +138,7 @@ await waitFor(() => listEl.children.length > 0, 30000, 'fas feed list to render'
 check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
 check('count text shows 470 (fa digits)', String(countEl.textContent).includes('۴۷۰'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
-check('chips rendered: fav + 193 feeds', chipsEl.children.length === 194, 'got ' + chipsEl.children.length);
+check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
 
 // Favorites toggle (localStorage backend in a plain browser).
 // NOTE: feedCache/favorites are top-level const/let in app.js — they
@@ -328,6 +332,30 @@ check('quality button hidden when the master fetch fails', qualityBtn.hidden ===
 check('playback unaffected by failed master fetch (master URL loaded)', FakeHls.instances.length === 1 && lastHls().loadedUrl === qch.url, 'instances=' + FakeHls.instances.length + ' url=' + (lastHls() && lastHls().loadedUrl));
 fetchShouldFail = false;
 sandbox.fetch = realFetch;
+
+
+// --- 2026-12-11 features (behavior) ---
+check('history: play recorded to localStorage', (store.get('msat_history_v1') || '').includes('جم') || (store.get('msat_history_v1') || '').length > 10);
+check('history: continue row rendered', getEl('continueSection').hidden === false && getEl('continueRow').children.length > 0);
+check('sleep: cycle arms 15 min', (ev('cycleSleep()'), ev('sleepEndsAt') > Date.now()));
+check('sleep: button shows remaining', /⏰ \d+:\d{2}/.test(getEl('sleepBtn').textContent), getEl('sleepBtn').textContent);
+ev('clearSleep()');
+check('sleep: cleared back to off', ev('sleepEndsAt') === 0);
+check('share: deep link round-trips', (() => {
+  const c = { feed: 'fas', name: 'شبکه ۳', url: 'https://example.com/x.m3u8', logo: '', group: 'g', tvgId: 'IRIB3.ir@SD' };
+  sandbox.__c = c;
+  const enc = ev('encodeChannelLink(__c)');
+  sandbox.__enc = enc;
+  const dec = ev('decodeChannelLink(__enc)');
+  return dec && dec.name === c.name && dec.url === c.url && dec.feed === 'fas';
+})());
+check('epg: normalize strips شبکه + digits', ev('normalizeEpgName("شبکه ۳ (جایگزین)")') === '3');
+check('epg: placeholder filter', ev('isPlaceholderTitle("میان برنامه")') && ev('isPlaceholderTitle("18:00 - 20:00")') && !ev('isPlaceholderTitle("پانتولیگ")'));
+check('audio-only: renditions parsed', ev('parseAudioRenditions("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\\"a\\",URI=\\"audio.m3u8\\"", "https://example.com/master.m3u8")')[0] === 'https://example.com/audio.m3u8');
+check('radio: feed rows load locally', await (async () => {
+  const rows = await ev('getFeedRows("radio")');
+  return rows.length === 60 && rows.some((r) => r.name === 'رادیو ایران');
+})());
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

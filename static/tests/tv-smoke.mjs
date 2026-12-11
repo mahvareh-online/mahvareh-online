@@ -96,6 +96,8 @@ const sandbox = {
   console,
   setTimeout,
   clearTimeout,
+  setInterval,
+  clearInterval,
   AbortController,
   URL,
   navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) SmartTV', language: 'fa-IR' },
@@ -173,7 +175,7 @@ check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60,
 // show all 470.
 check('count text shows 329 (470 minus 141 no-CORS rows)', String(countEl.textContent).includes('۳۲۹'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
-check('chips rendered: fav + 193 feeds', chipsEl.children.length === 194, 'got ' + chipsEl.children.length);
+check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
 check('cols is 6 at 1920px wide', ev('cols') === 6, 'got ' + ev('cols'));
 check('initial focus: grid, first tile', ev('focusZone') === 'grid' && ev('focusIndex') === 0);
 check('focused tile has the focus ring', gridEl.children[0].children[0].classList.contains('focused'));
@@ -249,7 +251,12 @@ key('Enter');
 check('player re-opens for the exit test', ev('playerOpen') === true);
 check('player focus still defaults to Back', ev('focusZone') === 'player' && ev('focusedElement()') === getEl('backBtn'));
 key('ArrowRight');
-check('ArrowRight from Back reaches the exit button', ev('focusedElement()') === exitBtnEl);
+check('ArrowRight from Back reaches the sleep button', ev('focusedElement()') === getEl('sleepBtn'));
+key('Enter');
+check('sleep timer arms from the player bar', ev('sleepEndsAt') > Date.now());
+ev('clearSleep()');
+key('ArrowRight');
+check('ArrowRight from sleep reaches the exit button', ev('focusedElement()') === exitBtnEl);
 key('Enter');
 check('Enter on the exit button closes the player', ev('playerOpen') === false && overlayEl.hidden === true);
 

@@ -90,13 +90,22 @@ export const NO_CORS_HOSTS = [
   'live-aburayhan1111.telewebion.ir',
   'live-aburayhan1112.telewebion.ir',
   'live-aburayhan1113.telewebion.ir',
+  // Added 2026-12-11 (radio): IRIB radio on ncdn — master playlist
+  // sends CORS *, but variant+segments restrict to telewebion.ir,
+  // so hls.js is blocked (iOS native HLS only). Path-prefix entry:
+  // flagging the whole ncdn host would also hide the existing fas
+  // TV rows on Android/TV and distort their counts.
+  'ncdn.telewebion.ir/radio',
 ];
 
 export function noCorsConditions() {
-  return NO_CORS_HOSTS.flatMap((h) => [
-    sql`${channels.url} NOT LIKE ${'%://' + h + '/%'}`,
-    sql`${channels.url} NOT LIKE ${'%://%.' + h + '/%'}`,
-  ]);
+  return NO_CORS_HOSTS.flatMap((h) => h.includes('/')
+    // Path-prefix entry (host/path): match the prefix itself.
+    ? [sql`${channels.url} NOT LIKE ${'%://' + h + '%'}`]
+    : [
+      sql`${channels.url} NOT LIKE ${'%://' + h + '/%'}`,
+      sql`${channels.url} NOT LIKE ${'%://%.' + h + '/%'}`,
+    ]);
 }
 
 // Channel catalog — iptv-org playlists, fetched lazily and cached in
@@ -158,6 +167,14 @@ export const FEEDS = {
       { key: 'darknama-alt', url: 'https://mahvareh-online.github.io/app/darknama-alt.m3u' },
     ],
   },
+  // Persian radio (2026-12-11, Reza approved): 60 verified stations
+  // baked into radio.m3u (static/ + web/, served from Pages).
+  // Mined from Radio Browser + FarsiRadio + persiana final.m3u
+  // (iptv-org has NO radio category); every stream probed live.
+  // 44 send CORS (play everywhere); the 16 IRIB/Telewebion rows
+  // (ncdn.telewebion.ir/radio*) are iOS-only — see NO_CORS_HOSTS.
+  // BBC Persian radio has no working stream (410) — not included.
+  radio: { label: '📻 رادیو', url: 'https://mahvareh-online.github.io/app/radio.m3u' },
   // Country feeds — one iptv-org playlist each, Iran first. No probe
   // data for these (same as the category feeds below: everything
   // https is kept). Every iptv-org country playlist with >=1 channel
