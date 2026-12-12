@@ -1,4 +1,4 @@
-package io.github.mahvarehonline.app
+package com.mahvarehonline.app
 
 import android.content.Intent
 import androidx.annotation.OptIn

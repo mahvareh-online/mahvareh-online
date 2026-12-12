@@ -218,20 +218,25 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
     'android/app/build.gradle',
     'android/app/src/main/AndroidManifest.xml',
     'android/app/src/main/res/xml/network_security_config.xml',
-    'android/app/src/main/res/drawable/tv_banner.xml',
-    'android/app/src/main/java/io/github/mahvarehonline/app/MainActivity.kt',
-    'android/app/src/main/java/io/github/mahvarehonline/app/PlaybackService.kt',
-    'android/app/src/main/java/io/github/mahvarehonline/app/NativeMediaPlugin.kt',
-    'android/app/src/main/java/io/github/mahvarehonline/app/MediaStoreWriter.kt',
-    'android/app/src/main/java/io/github/mahvarehonline/app/NativeHlsRecorder.kt',
+    'android/app/src/main/res/drawable/tv_banner.png',
+    'android/app/src/main/java/com/mahvarehonline/app/MainActivity.kt',
+    'android/app/src/main/java/com/mahvarehonline/app/PlaybackService.kt',
+    'android/app/src/main/java/com/mahvarehonline/app/NativeMediaPlugin.kt',
+    'android/app/src/main/java/com/mahvarehonline/app/MediaStoreWriter.kt',
+    'android/app/src/main/java/com/mahvarehonline/app/NativeHlsRecorder.kt',
   ];
   for (const rel of requiredFiles) {
     assert.equal(existsSync(join(ROOT, rel)), true, `Missing required file: ${rel}`);
   }
   assert.equal(
-    existsSync(join(ANDROID, 'app/src/main/java/io/github/mahvarehonline/app/MainActivity.java')),
+    existsSync(join(ANDROID, 'app/src/main/java/com/mahvarehonline/app/MainActivity.java')),
     false,
     'Legacy MainActivity.java must be removed so MainActivity.kt does not collide',
+  );
+  assert.equal(
+    existsSync(join(ANDROID, 'app/src/main/java/io/github/mahvarehonline/app')),
+    false,
+    'Old io.github.mahvarehonline.app package directory must be removed',
   );
 
   const manifest = readFileSync(join(ANDROID, 'app/src/main/AndroidManifest.xml'), 'utf-8');
@@ -243,6 +248,7 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
   assert.match(manifest, /\.PlaybackService/);
 
   const appGradle = readFileSync(join(ANDROID, 'app/build.gradle'), 'utf-8');
+  assert.match(appGradle, /applicationId\s+"com\.mahvarehonline\.app"/);
   assert.match(appGradle, /org\.jetbrains\.kotlin\.android/);
   assert.match(appGradle, /media3-exoplayer-hls/);
   assert.match(appGradle, /media3-exoplayer-dash/);
@@ -250,7 +256,8 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
   assert.match(appGradle, /media3-datasource-okhttp/);
   assert.match(appGradle, /androidx\.leanback:leanback/);
 
-  const mainKt = readFileSync(join(ANDROID, 'app/src/main/java/io/github/mahvarehonline/app/MainActivity.kt'), 'utf-8');
+  const mainKt = readFileSync(join(ANDROID, 'app/src/main/java/com/mahvarehonline/app/MainActivity.kt'), 'utf-8');
+  assert.match(mainKt, /package com\.mahvarehonline\.app/);
   assert.match(mainKt, /registerPlugin\(NativeMediaPlugin::class\.java\)/);
   assert.match(mainKt, /dispatchKeyEvent/);
   assert.match(mainKt, /FEATURE_LEANBACK/);

@@ -1,4 +1,4 @@
-package io.github.mahvarehonline.app
+package com.mahvarehonline.app
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

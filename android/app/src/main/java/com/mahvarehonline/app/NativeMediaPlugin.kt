@@ -1,4 +1,4 @@
-package io.github.mahvarehonline.app
+package com.mahvarehonline.app
 
 import android.content.ComponentName
 import android.net.Uri

@@ -32,6 +32,7 @@
 - 🚩 **گزارش شبکه‌ی خراب** — شبکه‌های مرده بررسی و حذف می‌شن
 - 💬 **پیام به پشتیبانی** — از داخل ربات تلگرام، به ۵ زبان
 - 📱 **روی هر دستگاه** — توی مرورگر هر گوشی و کامپیوتر کار می‌کنه؛ چیزی نصب نمی‌شه
+- 📺 **اپ اندروید و Android TV** — نسخه‌ی نیتیو با Capacitor + AndroidX Media3 (ExoPlayer)؛ پشتیبانی از کانال‌های بدون CORS، سرورهای جایگزین تلوبیون، رادیو، `http://` و `.mpd`، تصویر در تصویر (PiP)، ضبط در گالری (MediaStore) و ریموت تلویزیون (Leanback)
 
 ## 📊 آمار
 
@@ -45,9 +46,10 @@
 
 ## 🏗 چطور کار می‌کنه؟
 
-پروژه دو بخش داره — هر دو بدون سرور و بدون هزینه:
+پروژه سه بخش داره — همگی بدون سرور و بدون هزینه:
 
 - **وب‌اپ (استاتیک):** فرانت‌اند کاملاً استاتیک که روی GitHub Pages میزبانی می‌شه و از طریق یک Cloudflare Worker سرو می‌شه. بدون دیتابیس، بدون توکن، بدون بک‌اند — پلی‌لیست‌ها مستقیم توی مرورگر خونده و پارس می‌شن و پخش مستقیم از دستگاه کاربر به منبع استریمه. کدش توی `static/` و `docs/app/`ـه.
+- **اپ اندروید و Android TV:** همون رابط کاربری وب و تلویزیون توی یک پروژه‌ی Capacitor بسته‌بندی شده و کنارش یک لایه‌ی سبک نیتیو با Kotlin (`android/`) قرار داره که پخش رو به AndroidX Media3 (ExoPlayer)، ذخیره ضبط رو به MediaStore و کلیدهای ریموت TV و نوارهای سیستم (Gesture / سه‌دکمه‌ای / Immersive) رو نیتیو هندل می‌کنه. روی مرورگر و مینی‌اپ تلگرام این لایه بی‌صدا غیرفعاله و رفتار نسخه وب تغییری نمی‌کنه.
 - **ربات تلگرام:** با [Telegram Serverless (tgcloud)](https://tgcloud.ai) — پنل ادمین، آمار، پیام همگانی و صندوق پشتیبانی. کدش توی `tgcloud/`ـه.
 
 ویدیو هیچ‌وقت از سرور ما رد نمی‌شه؛ گوشی مستقیم به CDN کانال وصل می‌شه.
@@ -60,6 +62,26 @@ cd mahvareh-online
 npm install
 npm run build
 ```
+
+### اپلیکیشن اندروید و Android TV
+
+یه فایل APK واحد هم روی گوشی/تبلت اندروید کار می‌کنه و هم روی Android TV (به‌صورت خودکار رابط ۱۰ فوتی `/tv/` و لانچر Leanback رو باز می‌کنه).
+
+**بیلد خودکار با GitHub Actions (بدون نیاز به نصب Android Studio):**
+1. بعد از Push روی شاخه‌ی `main` (یا اجرای دستی از تب **Actions ← Build Android & Android TV APK ← Run workflow**)، بیلد به‌صورت خودکار با JDK 21 و Android SDK انجام می‌شه.
+2. از بخش **Artifacts** فایل `mahvareh-online-android-apk` رو دانلود و نصب کن.
+3. برای بیلد `release` امضاشده می‌تونی سکرت‌های `ANDROID_KEYSTORE_BASE64`، `ANDROID_KEYSTORE_PASSWORD`، `ANDROID_KEY_ALIAS` و `ANDROID_KEY_PASSWORD` رو توی تنظیمات مخزن ست کنی.
+
+**بیلد محلی (Android Studio / Gradle — نیازمند JDK 21 و Node 22+):**
+
+```bash
+npm install
+npm run test:native        # اجرای تست‌های واحد پل نیتیو
+npm run android:sync       # بیلد وب/TV و همگام‌سازی با پوشه android/
+cd android && ./gradlew assembleDebug
+```
+
+فایل خروجی توی `android/app/build/outputs/apk/debug/app-debug.apk` ساخته می‌شه (یا می‌تونی پوشه‌ی `android/` رو مستقیم توی Android Studio باز و بیلد کنی).
 
 ### ربات تلگرام (tgcloud)
 
@@ -82,7 +104,7 @@ TGCLOUD_TOKEN='<token>' npx tgcloud migrate --yes
 
 ## 🤝 مشارکت
 
-پروژه متن‌بازه و مشارکت استقبال می‌شه — Issue باز کن یا Pull Request بفرست. قبل از ارسال، `npm run build` رو اجرا کن و مطمئن شو تست‌ها پاس می‌شن.
+پروژه متن‌بازه و مشارکت استقبال می‌شه — Issue باز کن یا Pull Request بفرست. قبل از ارسال، `npm run build` و `npm run test:native` رو اجرا کن و مطمئن شو تست‌ها پاس می‌شن.
 
 ## ⚖️ نکته
 

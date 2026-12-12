@@ -1,5 +1,5 @@
 {
-  "appId": "io.github.mahvarehonline.app",
+  "appId": "com.mahvarehonline.app",
   "appName": "ماهواره آنلاین",
   "webDir": "dist-android",
   "server": {
