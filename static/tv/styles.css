@@ -224,6 +224,9 @@ body {
 }
 .video-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+/* Dormant iframe-embed player: in-flow flex child where the video
+   sits, so the player bar stays visible below it. */
+.video-wrap .embed-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #000; }
 /* Exit button: a large floating ✕ in the top corner of the video.
    TVs crop the edges (overscan), so the bottom player bar can sit
    below the visible area — this button is the always-visible way

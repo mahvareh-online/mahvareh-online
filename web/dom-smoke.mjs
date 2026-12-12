@@ -48,7 +48,10 @@ function makeEl(tag = 'div') {
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
-    canPlayType() { return ''; },
+    // Native-HLS capable (Android Chrome / recent desktop Chrome /
+    // iOS): no-CORS rows are VISIBLE and attempted natively, so the
+    // fas count is the full 470. Sections below flip this per case.
+    canPlayType(t) { return String(t).includes('mpegurl') ? 'maybe' : ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
   Object.defineProperty(el, 'innerHTML', {
@@ -267,8 +270,10 @@ const waitQualityFetch = async (before, label) => {
 
 const qualityBtn = getEl('qualityBtn');
 const videoEl = getEl('video');
-const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8"))');
-check('seed: an HLS channel exists for the quality test', !!qch);
+// CORS channel only: a no-CORS row would take the native-attempt
+// path and never create an hls.js instance or fetch quality levels.
+const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8") && !isNoCorsUrl(r.url))');
+check('seed: a CORS HLS channel exists for the quality test', !!qch);
 sandbox.__qch = qch;
 const variantUrl = (rel) => new URL(rel, qch.url).href;
 const lastHls = () => FakeHls.instances[FakeHls.instances.length - 1];
@@ -527,6 +532,68 @@ check('subtitles: retry after silence error restarts capture',
   ev('subState') === 'on' && ev('subCaptureConnected') === true);
 await ev('toggleSubtitles()');
 check('subtitles: final toggle off', ev('subState') === 'off');
+
+// --- 2026-12-12 CORS fallback chain (behavior) ---
+// No-CORS channels are visible where native HLS is capable (this
+// sandbox), play via direct video.src (no hls.js, no quality
+// fetch), hide record/subtitles, show the VLC tool, and land on
+// the [VLC][منبع دیگه][گزارش] panel when the native attempt fails.
+getEl('video').canPlayType = (t) => (String(t).includes('mpegurl') ? 'maybe' : '');
+check('cors: capability detected (native HLS)', ev('NATIVE_HLS_CAPABLE') === true);
+const gemSeries = ev('feedCache.get("fas").rows.find(r => r.name.includes("جم سریس"))');
+check('seed: جم سریس (cp12, no-CORS) in fas rows', !!gemSeries);
+sandbox.__gem = gemSeries;
+check('cors: جم سریس visible with native-HLS capability',
+  ev('visibleRows(feedCache.get("fas").rows).some(r => r.url === __gem.url)'));
+check('cors: جم سریس is a known no-CORS url', ev('isNoCorsUrl(__gem.url)') === true);
+FakeHls.instances = [];
+videoEl.readyState = 4; // buffered: watchdog must not fail it
+ev('play(__gem)');
+check('cors: native attempt sets video.src, no hls.js instance',
+  videoEl.src === gemSeries.url && FakeHls.instances.length === 0,
+  'src=' + videoEl.src + ' hls=' + FakeHls.instances.length);
+check('cors: VLC tool shown, record/subtitles/quality hidden',
+  getEl('vlcBtn').hidden === false && getEl('recBtn').hidden === true
+  && getEl('subtitleBtn').hidden === true && getEl('qualityBtn').hidden === true);
+await new Promise((r) => setTimeout(r, 150));
+check('cors: buffered native attempt does not fail', getEl('failActions').hidden === true);
+// Watchdog failure: shrink the window, no buffered data -> panel.
+ev('NATIVE_ATTEMPT_TIMEOUT_MS = 30');
+videoEl.readyState = 0;
+ev('play(__gem)');
+await new Promise((r) => setTimeout(r, 250));
+check('cors: watchdog failure shows [VLC][alt][report] panel',
+  getEl('failActions').hidden === false && getEl('vlcFailBtn').hidden === false
+  && getEl('altBtn').hidden === false && getEl('reportFailBtn').hidden === false,
+  'failActions.hidden=' + getEl('failActions').hidden);
+check('cors: failure status mentions VLC', String(statusEl.textContent).includes('VLC'),
+  JSON.stringify(statusEl.textContent));
+ev('NATIVE_ATTEMPT_TIMEOUT_MS = 8000');
+// VLC deep-link formats per platform (pure function).
+check('vlc: android intent url',
+  ev('vlcUrlFor("https://cp12.adabmedia.com/hls/live1/stream.m3u8", "android")')
+    .startsWith('intent://cp12.adabmedia.com/hls/live1/stream.m3u8#Intent;scheme=https;package=org.videolan.vlc;type=video/*;'));
+check('vlc: ios x-callback url',
+  ev('vlcUrlFor("https://cp12.adabmedia.com/hls/live1/stream.m3u8", "ios")')
+    === 'vlc-x-callback://x-callback-url/stream?url=https%3A%2F%2Fcp12.adabmedia.com%2Fhls%2Flive1%2Fstream.m3u8');
+check('vlc: desktop vlc:// url',
+  ev('vlcUrlFor("https://cp12.adabmedia.com/hls/live1/stream.m3u8", "other")')
+    === 'vlc://https://cp12.adabmedia.com/hls/live1/stream.m3u8');
+// Dormant iframe embed: renders iframe, hides video + data tools;
+// switching back to a stream channel tears it down and restores.
+sandbox.__embedCh = { id: 'fas|https://example.com/x.m3u8', feed: 'fas', name: 'Embed TV', url: 'https://example.com/x.m3u8', logo: '', group: '', tvgId: null, embed: 'https://example.com/player' };
+ev('play(__embedCh)');
+check('embed: iframe shown with embed url, video hidden',
+  getEl('embedFrame').hidden === false && getEl('embedFrame').src === 'https://example.com/player'
+  && videoEl.hidden === true);
+check('embed: vlc/record/subtitles hidden',
+  getEl('vlcBtn').hidden === true && getEl('recBtn').hidden === true
+  && getEl('subtitleBtn').hidden === true);
+ev('play(__qch)');
+check('embed: stream channel tears iframe down, tools restored',
+  getEl('embedFrame').hidden === true && videoEl.hidden === false
+  && getEl('recBtn').hidden === false && getEl('subtitleBtn').hidden === false
+  && getEl('vlcBtn').hidden === true);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

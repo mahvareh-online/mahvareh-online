@@ -45,6 +45,11 @@ body {
 .player { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-bottom: 8px; }
 .video-wrap { position: relative; }
 video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px; display: block; }
+/* Dormant iframe-embed player: fills the same 16/9 box as the video.
+   While an embed shows, the wrap itself carries the aspect ratio
+   (the video element is hidden, so it no longer sizes the box). */
+.video-wrap.embed-on { aspect-ratio: 16 / 9; }
+.embed-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 14px; background: #000; }
 /* Custom fullscreen button: the native fullscreen button is dead inside
    Telegram's Android WebView (no fullscreen API), so this one drives
    real fullscreen where it exists and a CSS pseudo-fullscreen fallback. */
@@ -60,13 +65,15 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .np-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .np-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 16px; }
 .np-group { font-size: 12px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
-/* Player control bar: the 8 tool buttons in two justified rows.
+/* Player control bar: the tool buttons in two justified rows.
    flex-grow makes every row stretch edge to edge with equal-width
    pills, so the bar stays tidy whatever the label lengths are.
    flex-basis 22% caps a row at 4 buttons: 4 + 4 with everything
    visible, 4 + 3 / 4 + 2 when quality and/or PiP hide
    (single-rendition stream / unsupported) — rows always
-   re-justify, never a lone stretched button. */
+   re-justify, never a lone stretched button. The 9th button (VLC)
+   only shows for no-CORS channels, where record + subtitles hide
+   instead, so the visible count never exceeds 8. */
 .np-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .np-tools > button { flex: 1 1 22%; min-width: 0; height: 36px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 760px) {
@@ -87,8 +94,8 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
    (see updateQualityBtn); single-bitrate streams hide it. */
 .quality-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; min-width: 52px; height: 36px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .report-btn { display: block; margin-top: 6px; padding: 2px 0; background: none; border: none; color: var(--muted); font-family: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
-.fail-actions { margin: 8px 2px 0; }
-.fail-btn { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.fail-actions { display: flex; gap: 8px; margin: 8px 2px 0; }
+.fail-btn { flex: 1 1 0; min-width: 0; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status { margin: 6px 2px 0; font-size: 13px; color: var(--muted); min-height: 18px; }
 .status.error { color: #ff9a9a; }
 .controls { margin-top: 4px; }

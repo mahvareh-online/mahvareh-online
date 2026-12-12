@@ -269,12 +269,13 @@ const npEpgEl = document.getElementById('npEpg');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
+const embedFrame = document.getElementById('embedFrame');
 
 // Native HLS support decides the no-CORS filter: TV browsers that
 // play HLS natively (like iOS) can play no-CORS hosts; the rest go
-// through hls.js and cannot. Unlike the phone app (which keys this
-// off the Android platform), the TV app keys it off the capability
-// itself — TV browsers vary too much to guess from the UA.
+// through hls.js and cannot. Keyed off the capability itself, not
+// the UA — TV browsers vary too much to guess (the phone app uses
+// the same capability rule since 2026-12-12).
 let NATIVE_HLS = false;
 try { NATIVE_HLS = !!video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) { NATIVE_HLS = false; }
 
@@ -626,7 +627,7 @@ function saveFavorites() {
 
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
-  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null });
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   saveFavorites();
@@ -912,7 +913,7 @@ try {
 function pushHistory(c) {
   try {
     watchHistory = watchHistory.filter((x) => x.url !== c.url);
-    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, ts: Date.now() });
+    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, embed: c.embed || null, ts: Date.now() });
     if (watchHistory.length > HIST_CAP) watchHistory.length = HIST_CAP;
     try { localStorage.setItem(HIST_KEY, JSON.stringify(watchHistory)); } catch (e) { /* storage unavailable */ }
     renderChips();
@@ -1196,10 +1197,45 @@ function fillEpgLines() {
 }
 
 // --- Player ---
+// Native-playback attempt watchdog for no-CORS channels (same as
+// the phone app): success is 'playing' or buffered data by the
+// deadline; failure is an error, a play() rejection, or
+// NATIVE_ATTEMPT_TIMEOUT_MS with no progress — then the fail state
+// shows «منبع دیگه» focused. No VLC on TV. `let` so tests can
+// shrink the window.
+let NATIVE_ATTEMPT_TIMEOUT_MS = 8000;
+let nativeAttempt = null; // { timer } of the in-flight attempt
+function clearNativeAttempt() {
+  if (nativeAttempt) { clearTimeout(nativeAttempt.timer); nativeAttempt = null; }
+}
+
+// Dormant iframe-embed player (same mechanism as the phone app):
+// only used if a channel row ever carries an embed URL. The iframe
+// is never focused programmatically, so the D-pad focus model is
+// untouched; note a clicked/focused iframe can swallow remote keys
+// (known limitation of a dormant path).
+function channelEmbedUrl(c) {
+  return (c && typeof c.embed === 'string' && /^https:\/\//i.test(c.embed)) ? c.embed : null;
+}
+function showEmbedPlayer(c) {
+  if (!embedFrame) return;
+  video.hidden = true;
+  embedFrame.src = channelEmbedUrl(c);
+  embedFrame.hidden = false;
+}
+function hideEmbedPlayer() {
+  if (!embedFrame || embedFrame.hidden) return;
+  embedFrame.hidden = true;
+  embedFrame.removeAttribute('src');
+  video.hidden = false;
+}
+
 // Full reset before every channel switch (same reason as the phone
 // app: a failed load leaves the <video> element in an error state
 // and every later play() rejects until the element is reset).
 function resetPlayer() {
+  clearNativeAttempt();
+  hideEmbedPlayer();
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
   video.removeAttribute('src');
@@ -1336,12 +1372,39 @@ let currentFail = null;
 // Shared by play() (the master URL) and cycleQuality() (a variant
 // URL, or the master URL for Auto).
 function loadStream(url, seq) {
+  clearNativeAttempt();
   const isHls = url.toLowerCase().includes('.m3u8');
   const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
   if (isHls && NATIVE_HLS) {
     video.src = url;
     video.load();
-    video.play().catch(failShort);
+    if (isNoCorsUrl(url)) {
+      // No-CORS channel on the native stack: judge the attempt with
+      // a watchdog (some TV browsers hang silently instead of
+      // erroring) so the user lands on «منبع دیگه», not on a frozen
+      // «در حال پخش…» forever.
+      const attempt = { timer: null };
+      nativeAttempt = attempt;
+      const onPlaying = () => {
+        if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+        if (nativeAttempt === attempt) clearNativeAttempt();
+      };
+      if (video.addEventListener) video.addEventListener('playing', onPlaying);
+      attempt.timer = setTimeout(() => {
+        if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+        if (nativeAttempt === attempt) nativeAttempt = null;
+        if (seq !== playSeq) return;
+        if (video.readyState >= 3) return; // buffered = it works
+        if (currentFail) currentFail(S('playFail'));
+      }, NATIVE_ATTEMPT_TIMEOUT_MS);
+      video.play().catch(() => {
+        if (seq !== playSeq) return;
+        clearNativeAttempt();
+        if (currentFail) currentFail(S('playFail'));
+      });
+    } else {
+      video.play().catch(failShort);
+    }
   } else if (isHls && window.Hls && window.Hls.isSupported()) {
     hls = new window.Hls({ maxBufferLength: 30 });
     const inst = hls;
@@ -1403,8 +1466,18 @@ function play(c, keepTried) {
   resetPlayer();
   const url = c.url;
   const isHls = url.toLowerCase().includes('.m3u8');
+  // Dormant iframe embed: the network's official player page owns
+  // playback; no stream is loaded into the video element.
+  if (channelEmbedUrl(c)) {
+    currentFail = null;
+    if (audioOverlay) audioOverlay.hidden = true;
+    showEmbedPlayer(c);
+    setPlayerStatus(S('nowPlaying') + c.name);
+    return;
+  }
   const fail = (msg) => {
     if (seq !== playSeq) return;
+    clearNativeAttempt();
     setPlayerStatus(msg, true);
     // On failure only: show «منبع دیگه» and focus it, so OK tries
     // another source for the same channel.
@@ -1415,8 +1488,9 @@ function play(c, keepTried) {
   loadStream(url, seq);
   // Learn the stream's quality variants in the background (the
   // button appears once the master playlist answers, if it has 2+
-  // variants). Non-HLS URLs have no master playlist to parse.
-  if (isHls) fetchQualityLevels(url, seq);
+  // variants). Non-HLS URLs have no master playlist to parse, and a
+  // no-CORS master playlist can never be fetched — skip both.
+  if (isHls && !isNoCorsUrl(url)) fetchQualityLevels(url, seq);
   video.onplaying = () => {
     if (seq !== playSeq) return;
     altBtn.hidden = true;

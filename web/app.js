@@ -26,9 +26,11 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 // calls and sends no auth headers anywhere.
 const IN_TELEGRAM = !!(tg && tg.initData);
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* plain browser */ } }
-// Device platform for the no-CORS filter ('android', 'ios', ...):
-// Android hides the no-CORS hosts (hls.js can't play them) while iOS
-// native HLS can. Outside Telegram, fall back to a UA test.
+// Device platform ('android', 'ios', ...), used for the VLC deep
+// link format. The no-CORS visibility filter no longer keys off the
+// platform — it keys off native-HLS capability (NATIVE_HLS_CAPABLE
+// below), like the TV app always did. Outside Telegram, fall back
+// to a UA test.
 const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
   ? tg.platform.toLowerCase()
   : (/android/i.test(navigator.userAgent || '') ? 'android' : '');
@@ -134,6 +136,9 @@ const I18N = {
     subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
     subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
     subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
+    vlcLabel: 'پخش در VLC',
+    nativeFail: 'پخش مستقیم این شبکه نشد — می‌تونی با VLC امتحان کنی یا منبع دیگه رو بزنی.',
+    reportShort: 'گزارش',
     radioLabel: '📻 رادیو',
     epgNow: 'الان',
     epgNext: 'بعدی',
@@ -198,6 +203,9 @@ const I18N = {
     subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
     subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
     subtitleFail: 'Live captions stopped — tap again to restart.',
+    vlcLabel: 'Play in VLC',
+    nativeFail: 'Direct playback failed — try VLC or another source.',
+    reportShort: 'Report',
     radioLabel: '📻 Radio',
     epgNow: 'Now',
     epgNext: 'Next',
@@ -262,6 +270,9 @@ const I18N = {
     subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
     subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
     subtitleFail: '实时字幕已停止——再次点击重新开始。',
+    vlcLabel: '用 VLC 播放',
+    nativeFail: '直接播放失败——可以试试 VLC 或其他来源。',
+    reportShort: '报告',
     radioLabel: '📻 广播',
     epgNow: '正在播出',
     epgNext: '接下来',
@@ -326,6 +337,9 @@ const I18N = {
     subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
     subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
     subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
+    vlcLabel: 'تشغيل في VLC',
+    nativeFail: 'فشل التشغيل المباشر — جرّب VLC أو مصدرًا آخر.',
+    reportShort: 'إبلاغ',
     radioLabel: '📻 راديو',
     epgNow: 'الآن',
     epgNext: 'التالي',
@@ -390,6 +404,9 @@ const I18N = {
     subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
     subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
     subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
+    vlcLabel: 'Открыть в VLC',
+    nativeFail: 'Прямое воспроизведение не удалось — попробуйте VLC или другой источник.',
+    reportShort: 'Сообщить',
     radioLabel: '📻 Радио',
     epgNow: 'Сейчас',
     epgNext: 'Далее',
@@ -463,6 +480,8 @@ const sleepBtn = document.getElementById('sleepBtn');
 const shareBtn = document.getElementById('shareBtn');
 const recBtn = document.getElementById('recBtn');
 const subtitleBtn = document.getElementById('subtitleBtn');
+const vlcBtn = document.getElementById('vlcBtn');
+const embedFrame = document.getElementById('embedFrame');
 const subtitleOverlay = document.getElementById('subtitleOverlay');
 const subtitleTextEl = document.getElementById('subtitleText');
 const subtitleProgressEl = document.getElementById('subtitleProgress');
@@ -537,6 +556,21 @@ syncFsBtn();
 const langSelect = document.getElementById('langSelect');
 const failActionsEl = document.getElementById('failActions');
 const altBtn = document.getElementById('altBtn');
+const vlcFailBtn = document.getElementById('vlcFailBtn');
+const reportFailBtn = document.getElementById('reportFailBtn');
+
+// Native-HLS capability decides the no-CORS filter (same rule as the
+// TV app): a browser whose own media stack plays HLS (iOS Safari,
+// Android Chrome/WebView, recent desktop Chrome, desktop Safari)
+// can attempt no-CORS streams directly — the native player is not
+// bound by CORS, only JavaScript reads are. A browser without it
+// (Firefox, older desktop Chrome) can only use hls.js, which can
+// never read a no-CORS stream, so those rows stay hidden there
+// instead of erroring on every tap. Capability, not UA sniffing:
+// canPlayType is the browser's own answer.
+const NATIVE_HLS_CAPABLE = (() => {
+  try { return !!video.canPlayType('application/vnd.apple.mpegurl'); } catch (e) { return false; }
+})();
 
 let hls = null;
 let currentFeed = 'fas';
@@ -588,15 +622,17 @@ async function loadHidden() {
 
 // Rows the user may actually see: https only (an http stream cannot
 // play inside the https page — mixed content), hidden rows removed,
-// and on Android the no-CORS hosts removed (hls.js can't play them;
-// iOS native HLS can). Favorites are NOT filtered here — the server
-// didn't filter them either, and the user chose them explicitly.
+// and — only where the browser has no native HLS — the no-CORS hosts
+// removed (hls.js can never read them; a native-HLS browser attempts
+// them directly and falls back to the VLC panel on failure, so
+// Android now shows them like iOS always did). Favorites are NOT
+// filtered here — the server didn't filter them either, and the user
+// chose them explicitly.
 function visibleRows(rows) {
-  const android = PLATFORM === 'android';
   return rows.filter((c) => {
     if (c.tier !== 'https') return false;
     if (hiddenSet.has(c.feed + '|' + c.url)) return false;
-    if (android && isNoCorsUrl(c.url)) return false;
+    if (!NATIVE_HLS_CAPABLE && isNoCorsUrl(c.url)) return false;
     return true;
   });
 }
@@ -786,6 +822,9 @@ function applyLang(l) {
   document.getElementById('idleText').textContent = S('idleText');
   reportBtn.textContent = S('reportBtn');
   altBtn.textContent = S('tryOther');
+  if (vlcBtn) { vlcBtn.textContent = '▶ ' + S('vlcLabel'); vlcBtn.setAttribute('aria-label', S('vlcLabel')); }
+  if (vlcFailBtn) { vlcFailBtn.textContent = '▶ ' + S('vlcLabel'); vlcFailBtn.setAttribute('aria-label', S('vlcLabel')); }
+  if (reportFailBtn) reportFailBtn.textContent = S('reportShort');
   if (audioBtn) { audioBtn.textContent = '🎧 ' + S('audioOnly'); audioBtn.setAttribute('aria-label', S('audioOnly')); }
   if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
   if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
@@ -979,6 +1018,18 @@ function loadMoreRows() {
 
 let playSeq = 0;
 
+// Native-playback attempt watchdog (no-CORS channels on Android /
+// desktop): success is the 'playing' event (or enough buffered data
+// by the deadline); failure is an error event, a play() rejection,
+// or NATIVE_ATTEMPT_TIMEOUT_MS with no progress — some native stacks
+// hang silently instead of erroring. `let`, not const, so tests can
+// shrink the window.
+let NATIVE_ATTEMPT_TIMEOUT_MS = 8000;
+let nativeAttempt = null; // { timer } of the in-flight attempt
+function clearNativeAttempt() {
+  if (nativeAttempt) { clearTimeout(nativeAttempt.timer); nativeAttempt = null; }
+}
+
 // Full player reset before every channel switch. Just assigning a new
 // video.src does NOT reliably recover a <video> element whose previous
 // load failed: on iOS (native HLS) the element stays in its error state
@@ -987,6 +1038,8 @@ let playSeq = 0;
 // Mini App was closed and reopened. pause + remove src + load() forces
 // the element back to NETWORK_EMPTY and clears the error.
 function resetPlayer() {
+  clearNativeAttempt();
+  hideEmbedPlayer();
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
   video.removeAttribute('src');
@@ -1010,7 +1063,7 @@ try {
 function pushHistory(c) {
   try {
     watchHistory = watchHistory.filter((x) => x.url !== c.url);
-    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, ts: Date.now() });
+    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, embed: c.embed || null, ts: Date.now() });
     if (watchHistory.length > HIST_CAP) watchHistory.length = HIST_CAP;
     try { localStorage.setItem(HIST_KEY, JSON.stringify(watchHistory)); } catch (e) { /* storage unavailable */ }
     renderContinue();
@@ -1161,7 +1214,7 @@ if (pipBtn) {
 // plays even before the feed list loads); the param is cleaned from
 // the address bar after handling, like the install param.
 function encodeChannelLink(c) {
-  const payload = JSON.stringify({ f: c.feed, n: c.name, u: c.url, l: c.logo || '', g: c.group || '', t: c.tvgId || null });
+  const payload = JSON.stringify({ f: c.feed, n: c.name, u: c.url, l: c.logo || '', g: c.group || '', t: c.tvgId || null, e: c.embed || null });
   const b64 = btoa(unescape(encodeURIComponent(payload)));
   return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -1173,7 +1226,7 @@ function decodeChannelLink(param) {
     const o = JSON.parse(decodeURIComponent(escape(atob(b64))));
     if (!o || !o.u || !o.n) return null;
     const feed = o.f || 'fas';
-    return { id: feed + '|' + o.u, feed, name: o.n, logo: o.l || '', group: o.g || '', url: o.u, tvgId: o.t || null };
+    return { id: feed + '|' + o.u, feed, name: o.n, logo: o.l || '', group: o.g || '', url: o.u, tvgId: o.t || null, embed: o.e || null };
   } catch (e) { return null; }
 }
 
@@ -1197,6 +1250,69 @@ async function shareCurrentChannel() {
   }
 }
 if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
+
+// --- External player (VLC) for no-CORS channels ---
+// A native app is not a browser: CORS does not exist there, so VLC
+// plays streams hls.js can never read. Offered as a player tool on
+// no-CORS channels and in their failure panel. Deep-link formats:
+// Android intent (package-pinned, Play Store fallback when VLC is
+// not installed), iOS vlc-x-callback, desktop vlc:// handler.
+function vlcUrlFor(url, platform) {
+  if (platform === 'android') {
+    const rest = String(url).replace(/^https?:\/\//i, '');
+    return 'intent://' + rest
+      + '#Intent;scheme=https;package=org.videolan.vlc;type=video/*'
+      + ';S.browser_fallback_url='
+      + encodeURIComponent('https://play.google.com/store/apps/details?id=org.videolan.vlc')
+      + ';end';
+  }
+  if (platform === 'ios') {
+    return 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(url);
+  }
+  return 'vlc://' + url;
+}
+function vlcPlatform() {
+  const ua = navigator.userAgent || '';
+  if (PLATFORM === 'android' || /android/i.test(ua)) return 'android';
+  if (PLATFORM === 'ios' || /iPad|iPhone|iPod/.test(ua)
+    || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  return 'other';
+}
+function openInVlc() {
+  if (!currentChannel) return;
+  // Stop in-app playback first so the two players never overlap.
+  try { video.pause(); } catch (e) { /* already paused */ }
+  window.location.href = vlcUrlFor(currentChannel.url, vlcPlatform());
+}
+if (vlcBtn) vlcBtn.addEventListener('click', openInVlc);
+if (vlcFailBtn) vlcFailBtn.addEventListener('click', openInVlc);
+
+// --- Dormant iframe-embed player ---
+// If a channel row ever carries an embed URL (the network's official
+// player page), play() renders it in an iframe instead of the video
+// element. No current channel has one — mechanism + data plumbing
+// only (parseM3u embed-url attribute -> row.embed -> favorites /
+// history / share snapshots). https only: an http embed would be
+// mixed content inside the https page.
+function channelEmbedUrl(c) {
+  return (c && typeof c.embed === 'string' && /^https:\/\//i.test(c.embed)) ? c.embed : null;
+}
+function showEmbedPlayer(c) {
+  if (!embedFrame) return;
+  video.hidden = true;
+  videoWrap.classList.add('embed-on');
+  embedFrame.src = channelEmbedUrl(c);
+  embedFrame.hidden = false;
+  idleOverlay.hidden = true;
+  fsBtn.hidden = true;
+}
+function hideEmbedPlayer() {
+  if (!embedFrame || embedFrame.hidden) return;
+  embedFrame.hidden = true;
+  embedFrame.removeAttribute('src');
+  videoWrap.classList.remove('embed-on');
+  video.hidden = false;
+}
 
 
 // --- Live subtitles (prototype, 2026-12-12) ---
@@ -3137,9 +3253,46 @@ function preferNativeHls() {
   } catch (e) { /* no navigator */ }
   return false;
 }
+// Native playback attempt with a watchdog: set video.src directly
+// (the browser's own HLS stack is not bound by CORS) and judge the
+// outcome — 'playing' (or buffered data by the deadline) is success;
+// an error event (play()'s onerror), a play() rejection, or
+// NATIVE_ATTEMPT_TIMEOUT_MS without progress is failure, routed to
+// the fail panel ([VLC] [منبع دیگه] [گزارش] for no-CORS channels).
+// Used for known no-CORS streams on Android/desktop and as the
+// one-shot fallback when hls.js dies on a network error.
+function startNativeAttempt(url, seq, failMsg) {
+  clearNativeAttempt();
+  const attempt = { timer: null };
+  nativeAttempt = attempt;
+  const onPlaying = () => {
+    if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+    if (nativeAttempt === attempt) clearNativeAttempt();
+  };
+  if (video.addEventListener) video.addEventListener('playing', onPlaying);
+  attempt.timer = setTimeout(() => {
+    if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+    if (nativeAttempt === attempt) nativeAttempt = null;
+    if (seq !== playSeq) return;
+    // Enough data buffered = the stream works, even if the user
+    // paused before 'playing' fired.
+    if (video.readyState >= 3) return;
+    if (currentFail) currentFail(failMsg);
+  }, NATIVE_ATTEMPT_TIMEOUT_MS);
+  video.src = url;
+  video.load();
+  video.play().catch(() => {
+    if (seq !== playSeq) return;
+    clearNativeAttempt();
+    if (currentFail) currentFail(failMsg);
+  });
+}
+
 function loadStream(url, seq) {
   currentStreamUrl = url;
+  clearNativeAttempt();
   const isHls = url.toLowerCase().includes('.m3u8');
+  const noCors = isNoCorsUrl(url);
   const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
   // Native HLS only where hls.js cannot run, or on Apple devices
   // (iOS Safari / WKWebView). Android Chrome and recent desktop Chrome
@@ -3147,11 +3300,19 @@ function loadStream(url, seq) {
   // there gives the recorder no hls.js fragments to anchor on and a
   // capture stream that is often blocked — the recording then came
   // from the live edge, ~15-30s away from the picture. hls.js first
-  // on those browsers; if hls.js cannot load the stream (no CORS)
-  // the ERROR handler below falls back to native playback.
+  // on those browsers for CORS streams; known no-CORS streams skip
+  // hls.js entirely (it can never read them) and go straight to the
+  // native attempt, and if hls.js cannot load an unknown stream the
+  // ERROR handler below falls back to native playback once.
   const nativeOk = isHls && !!video.canPlayType('application/vnd.apple.mpegurl');
   const hlsJsOk = isHls && window.Hls && window.Hls.isSupported();
-  if (nativeOk && (!hlsJsOk || preferNativeHls())) {
+  if (noCors && nativeOk && !preferNativeHls()) {
+    // Android / desktop native attempt for a no-CORS stream (e.g.
+    // GEM Series on cp12): the browser's own player may just play
+    // it, like iOS does. Quality/recording/subtitles stay hidden
+    // for this path (play() handles that) — no data access.
+    startNativeAttempt(url, seq, S('nativeFail'));
+  } else if (nativeOk && (!hlsJsOk || preferNativeHls())) {
     // iOS Safari / WKWebView: native HLS needs NO CORS header, so
     // streams without Access-Control-Allow-Origin (e.g. GEM on
     // abntv.live) play here while hls.js would refuse them. Native
@@ -3176,12 +3337,13 @@ function loadStream(url, seq) {
           inst._nativeTried = true;
           try { inst.destroy(); } catch (e) { /* already dead */ }
           if (hls === inst) hls = null;
-          video.src = url;
-          video.load();
-          video.play().catch(failShort);
+          startNativeAttempt(url, seq, S('playFail'));
           return;
         }
-        if (currentFail) currentFail(S('playFail'));
+        // Known no-CORS stream with no native HLS to attempt (e.g. a
+        // favorite opened on Firefox): the fail panel's VLC button
+        // is the way out, so say so.
+        if (currentFail) currentFail(noCors ? S('nativeFail') : S('playFail'));
         // Don't leave a dead instance attached to the video element.
         try { inst.destroy(); } catch (e) { /* already dead */ }
         if (hls === inst) hls = null;
@@ -3230,6 +3392,18 @@ function play(c, keepTried) {
   idleOverlay.hidden = true;
   fsBtn.hidden = false;
   setStatus(S('playing'));
+  // Tool visibility for this channel: no-CORS streams play through
+  // the native player (or VLC) with no JavaScript data access, so
+  // recording + live subtitles cannot work and hide, while the VLC
+  // button appears. Embed channels hide all three (the iframe owns
+  // playback). CORS channels are unchanged.
+  const noCors = isNoCorsUrl(c.url);
+  const isEmbed = !!channelEmbedUrl(c);
+  if (vlcBtn) vlcBtn.hidden = !noCors || isEmbed;
+  if (recBtn) recBtn.hidden = noCors || isEmbed;
+  if (subtitleBtn) subtitleBtn.hidden = noCors || isEmbed;
+  if (pipBtn) pipBtn.hidden = !PIP_SUPPORTED || isEmbed;
+  if (audioBtn) audioBtn.hidden = isEmbed;
   pushHistory(c);
   // Fresh channel: audio-only resets; radio stations show the
   // logo overlay by default (there is no picture to watch).
@@ -3244,10 +3418,21 @@ function play(c, keepTried) {
   resetPlayer();
   const url = c.url;
   const isHls = url.toLowerCase().includes('.m3u8');
+  // Dormant iframe embed: the network's official player page owns
+  // playback; no stream is loaded into the video element.
+  if (isEmbed) {
+    currentFail = null;
+    hideAudioOverlay();
+    showEmbedPlayer(c);
+    setStatus(S('nowPlaying') + c.name);
+    document.getElementById('playerBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   // Only the newest play may show a failure: a stale error from the
   // previous stream must not blank the current one.
   const fail = (msg) => {
     if (seq !== playSeq) return;
+    clearNativeAttempt();
     if (recIsActive()) stopRecording('error');
     if (subState === 'loading' || subState === 'on') stopSubtitles();
     if (pseudoFs) exitPseudoFullscreen();
@@ -3255,22 +3440,27 @@ function play(c, keepTried) {
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
     setStatus(msg, true);
-    // On failure only: show the «منبع دیگه» button — another source
-    // for the same channel, if the client-side search finds one.
+    // On failure only: show the failure panel — «منبع دیگه» (another
+    // source for the same channel, if the client-side search finds
+    // one), plus [VLC] and [گزارش] for no-CORS channels, whose last
+    // in-app chance (native playback) just failed.
+    if (vlcFailBtn) vlcFailBtn.hidden = !noCors;
+    if (reportFailBtn) reportFailBtn.hidden = !noCors;
     failActionsEl.hidden = false;
   };
   currentFail = fail;
   loadStream(url, seq);
   // Learn the stream's quality variants in the background (the
   // button appears once the master playlist answers, if it has 2+
-  // variants). Non-HLS URLs have no master playlist to parse.
-  if (isHls) fetchQualityLevels(url, seq);
+  // variants). Non-HLS URLs have no master playlist to parse, and a
+  // no-CORS master playlist can never be fetched — skip both.
+  if (isHls && !noCors) fetchQualityLevels(url, seq);
   video.onplaying = () => {
     if (seq !== playSeq) return;
     failActionsEl.hidden = true;
     setStatus(S('nowPlaying') + c.name);
   };
-  video.onerror = () => fail(S('playFail'));
+  video.onerror = () => fail(noCors && !preferNativeHls() ? S('nativeFail') : S('playFail'));
   document.getElementById('playerBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -3360,7 +3550,7 @@ async function tryAlternate() {
 
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
-  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null });
   if (currentChannel && currentChannel.id === c.id) {
     favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   }
@@ -3416,7 +3606,7 @@ altBtn.addEventListener('click', () => { tryAlternate(); });
 // No backend to receive reports: the button opens the bot's support
 // chat (still running on tgcloud, unaffected) so the user can send
 // the channel name there.
-reportBtn.addEventListener('click', () => {
+function openReport() {
   if (!currentChannel) return;
   const url = 'https://t.me/watch_satellite_tv_bot';
   try {
@@ -3424,7 +3614,9 @@ reportBtn.addEventListener('click', () => {
     else window.open(url, '_blank');
   } catch (e) { window.open(url, '_blank'); }
   setStatus(S('reportHint'));
-});
+}
+reportBtn.addEventListener('click', openReport);
+if (reportFailBtn) reportFailBtn.addEventListener('click', openReport);
 searchEl.addEventListener('input', () => {
   query = searchEl.value;
   // Search always runs across ALL feeds (debounced, client-side);

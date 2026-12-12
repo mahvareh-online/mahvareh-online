@@ -623,7 +623,8 @@ const DEAD_URLS = new Set([
   'https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-persia/818ee8e4b592dc497608f066d825bfb4/index.m3u8',
 ]);
 
-// Hosts whose streams send no CORS header (iPhone native HLS only).
+// Hosts whose streams send no CORS header (hls.js can never read
+// them; native HLS playback or an external player like VLC only).
 const NO_CORS_HOSTS = [
   'abntv.live',
   // DarkNama (FaTv) no-CORS hosts — probed 2026-12-02: these 30
@@ -704,8 +705,11 @@ function isNoCorsUrl(url) {
   });
 }
 
-// Parse an m3u playlist into { tvgId, name, logo, group, url } rows.
-// (Ported verbatim from tgcloud/lib/catalog.js.)
+// Parse an m3u playlist into { tvgId, name, logo, group, url, embed }
+// rows. (Ported from tgcloud/lib/catalog.js; the optional embed-url
+// attribute is the dormant iframe-embed mechanism — a channel whose
+// official player page can be iframed instead of playing the stream
+// directly. No current channel carries one.)
 function parseAttr(line, name) {
   const m = line.match(new RegExp(name + '="([^"]*)"'));
   return m ? m[1] : null;
@@ -731,7 +735,7 @@ function parseM3u(text) {
     }
     if (!url) continue;
     const cleanName = name
-      .replace(/\s+(tvg-id|tvg-name|tvg-logo|tvg-chno|group-title|catchup|catchup-source)="[^"]*"/g, '')
+      .replace(/\s+(tvg-id|tvg-name|tvg-logo|tvg-chno|group-title|catchup|catchup-source|embed-url)="[^"]*"/g, '')
       .trim();
     out.push({
       tvgId: parseAttr(line, 'tvg-id'),
@@ -739,6 +743,7 @@ function parseM3u(text) {
       logo: parseAttr(line, 'tvg-logo'),
       group: parseAttr(line, 'group-title'),
       url,
+      embed: parseAttr(line, 'embed-url'),
     });
   }
   return out;
@@ -819,7 +824,7 @@ function filterSourceRows(rows, sourceKey, feedKey) {
     const url = r.url;
     const tier = url.toLowerCase().startsWith('https://') ? 'https' : 'http';
     const q = parseNameQuality(r.name);
-    out.push({ id: feedKey + '|' + url, feed: feedKey, tvgId: r.tvgId || null, name: q.name, logo: r.logo || '', group: r.group || '', url, tier, qualityHeight: q.height });
+    out.push({ id: feedKey + '|' + url, feed: feedKey, tvgId: r.tvgId || null, name: q.name, logo: r.logo || '', group: r.group || '', url, tier, qualityHeight: q.height, embed: r.embed || null });
   }
   return out;
 }
@@ -847,7 +852,7 @@ function buildFeedRows(feedKey, sourceTexts) {
       if (seen.has(r.url)) continue;
       seen.add(r.url);
       const q = parseNameQuality(r.name);
-      rows.push({ id: 'fas|' + r.url, feed: 'fas', tvgId: null, name: q.name, logo: r.logo || '', group: r.group || '', url: r.url, tier: 'https', qualityHeight: q.height });
+      rows.push({ id: 'fas|' + r.url, feed: 'fas', tvgId: null, name: q.name, logo: r.logo || '', group: r.group || '', url: r.url, tier: 'https', qualityHeight: q.height, embed: r.embed || null });
     }
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, 'fa'));

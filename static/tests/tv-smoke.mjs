@@ -177,13 +177,13 @@ check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60,
 check('skeleton gone after load', !gridEl.children.some((c) => String(c.children[0].className).includes('skel-tile')));
 check('empty text stays hidden with tiles present', emptyEl.hidden === true);
 // The TV sandbox has no native HLS (canPlayType ''), so the no-CORS
-// filter applies — 67 no-CORS rows are hidden (17 ib.abntv.live incl.
-// GEM, 25 cp12.adabmedia.com, 7 piraxy.tamashaland.com, 4 Iran
-// International alternates, 14 assorted), exactly like Android on
-// the phone app: 470 - 141 = 329 (141 = previous 71 + 70 Telewebion
-// Aburayhan alternate rows added 2026-12-11; the VOA alternate has
-// CORS * so it stays visible). A TV browser WITH native HLS would
-// show all 470.
+// filter applies — 141 no-CORS rows are hidden (abntv GEM family,
+// cp12.adabmedia.com, piraxy.tamashaland.com, Iran International
+// alternates, Telewebion Aburayhan alternates added 2026-12-11; the
+// VOA alternate has CORS * so it stays visible): 470 - 141 = 329.
+// A TV browser WITH native HLS shows all 470 and attempts them
+// natively (watchdog below); Android phones do the same since
+// 2026-12-12.
 check('count text shows 329 (470 minus 141 no-CORS rows)', String(countEl.textContent).includes('۳۲۹'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
@@ -388,8 +388,9 @@ const waitQualityFetch = async (before, label) => {
 
 const qBtn = getEl('qualityBtn');
 const videoEl = getEl('video');
-const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8"))');
-check('seed: an HLS channel exists for the TV quality test', !!qch);
+// CORS channel only: a no-CORS row skips the quality fetch entirely.
+const qch = ev('feedCache.get("fas").rows.find(r => r.url.includes(".m3u8") && !isNoCorsUrl(r.url))');
+check('seed: a CORS HLS channel exists for the TV quality test', !!qch);
 sandbox.__qch = qch;
 const variantUrl = (rel) => new URL(rel, qch.url).href;
 const lastHls = () => FakeHls.instances[FakeHls.instances.length - 1];
@@ -483,6 +484,41 @@ check('TV quality badge: rendered in grid tiles', (() => {
   walk(gridEl);
   return found.length > 0;
 })());
+
+// --- 2026-12-12 CORS fallback chain on TV (native watchdog + embed;
+// no VLC on TV). Simulate a native-HLS TV browser, play a no-CORS
+// channel with a shrunk watchdog and no buffered data: the fail
+// state must show «منبع دیگه» focused, not hang on «در حال پخش…».
+{
+  const gemSeries = ev('feedCache.get("fas").rows.find(r => r.name.includes("جم سریس"))');
+  check('seed: جم سریس (cp12, no-CORS) in TV fas rows', !!gemSeries);
+  sandbox.__gem = gemSeries;
+  ev('NATIVE_HLS = true');
+  ev('NATIVE_ATTEMPT_TIMEOUT_MS = 30');
+  videoEl.readyState = 0;
+  FakeHls.instances = [];
+  ev('play(__gem)');
+  check('TV cors: native attempt sets video.src, no hls.js instance',
+    videoEl.src === gemSeries.url && FakeHls.instances.length === 0,
+    'src=' + videoEl.src + ' hls=' + FakeHls.instances.length);
+  await new Promise((r) => setTimeout(r, 250));
+  check('TV cors: watchdog failure shows منبع دیگه focused',
+    getEl('altBtn').hidden === false && ev('focusedElement()') === getEl('altBtn'),
+    'altBtn.hidden=' + getEl('altBtn').hidden);
+  ev('NATIVE_ATTEMPT_TIMEOUT_MS = 8000');
+  // Dormant iframe embed: renders iframe, hides video; exiting the
+  // player tears it down and restores the video element.
+  sandbox.__embedCh = { id: 'fas|https://example.com/x.m3u8', feed: 'fas', name: 'Embed TV', url: 'https://example.com/x.m3u8', logo: '', group: '', tvgId: null, embed: 'https://example.com/player' };
+  ev('play(__embedCh)');
+  check('TV embed: iframe shown with embed url, video hidden',
+    getEl('embedFrame').hidden === false && getEl('embedFrame').src === 'https://example.com/player'
+    && videoEl.hidden === true);
+  key('Escape');
+  check('TV embed: exit tears iframe down, video restored',
+    getEl('embedFrame').hidden === true && videoEl.hidden === false
+    && ev('playerOpen') === false);
+  ev('NATIVE_HLS = false');
+}
 
 server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

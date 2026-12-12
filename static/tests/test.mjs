@@ -139,7 +139,7 @@ if (!hasSamples) {
   check('fas: no onetv.app rows', !fas.some((r) => r.url.includes('onetv.app')));
   check('fas: no duplicate urls', fas.length === new Set(fas.map((r) => r.url)).size);
   check('fas: all https', fas.every((r) => r.tier === 'https'));
-  check('fas: 20 abntv rows (Android hides exactly these)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 20,
+  check('fas: 20 abntv rows (no-CORS subset; visibility is capability-based)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 20,
     String(fas.filter((r) => D.isNoCorsUrl(r.url)).length));
 
   const us = D.buildFeedRows('us', { us: usText });
@@ -526,7 +526,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v12-subtitles', swSrc.includes("CACHE = 'mahvareh-v12-subtitles'"));
+  check('PWA: sw cache bumped to mahvareh-v13-cors-fallback', swSrc.includes("CACHE = 'mahvareh-v13-cors-fallback'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -540,9 +540,9 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && tvStylesSrc.includes('.skel-tile') && tvStylesSrc.includes('prefers-reduced-motion'));
   // Player control bar: name row + justified two-row tools bar +
   // report link on its own line (2026-12-12 tidy-up).
-  check('tools bar: np-head + np-tools structure, all 8 buttons inside',
+  check('tools bar: np-head + np-tools structure, all 9 buttons inside',
     indexHtml.includes('class="np-head"') && indexHtml.includes('class="np-tools"')
-    && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn']
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'vlcBtn']
       .every((id) => indexHtml.indexOf('class="np-tools"') < indexHtml.indexOf('id="' + id + '"')
         && indexHtml.indexOf('id="' + id + '"') < indexHtml.indexOf('id="reportBtn"')));
   check('tools bar: justified rows in CSS (4+4, hidden buttons re-justify)',
@@ -638,6 +638,60 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     swSrcQ.includes("'./quality.json'")
     && readFileSync(join(STATIC, 'styles.css'), 'utf-8').includes('.quality-badge')
     && readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8').includes('.quality-badge'));
+}
+
+// --- 2026-12-12 CORS fallback chain (native attempt + VLC + embed) ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  const tvSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvHtml = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  // Capability-based visibility: no-CORS rows hide only where the
+  // browser has no native HLS (Android now shows them, like iOS/TV).
+  check('cors: phone visibility keyed off native-HLS capability',
+    appSrc.includes('NATIVE_HLS_CAPABLE')
+    && appSrc.includes("video.canPlayType('application/vnd.apple.mpegurl')")
+    && appSrc.includes('if (!NATIVE_HLS_CAPABLE && isNoCorsUrl(c.url)) return false;')
+    && !appSrc.includes("PLATFORM === 'android';\n  return rows.filter"));
+  check('cors: TV visibility still capability-based',
+    tvSrc.includes('if (!NATIVE_HLS && isNoCorsUrl(c.url)) return false;'));
+  // Native attempt + watchdog on phone and TV.
+  check('cors: native attempt watchdog (phone+tv)',
+    appSrc.includes('function startNativeAttempt(url, seq, failMsg)')
+    && appSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
+    && tvSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
+    && tvSrc.includes('clearNativeAttempt()'));
+  check('cors: no-CORS skips hls.js + quality fetch (phone)',
+    appSrc.includes('if (noCors && nativeOk && !preferNativeHls())')
+    && appSrc.includes('if (isHls && !noCors) fetchQualityLevels(url, seq);'));
+  // VLC deep links per platform + buttons (tool + failure panel).
+  check('vlc: intent / x-callback / vlc:// formats',
+    appSrc.includes("'intent://' + rest")
+    && appSrc.includes('package=org.videolan.vlc;type=video/*')
+    && appSrc.includes('vlc-x-callback://x-callback-url/stream?url=')
+    && appSrc.includes("'vlc://' + url"));
+  check('vlc: tool button + failure panel [VLC][alt][report] in shell',
+    indexHtml.includes('id="vlcBtn"') && indexHtml.includes('id="vlcFailBtn"')
+    && indexHtml.includes('id="altBtn"') && indexHtml.includes('id="reportFailBtn"')
+    && appSrc.includes('vlcFailBtn.hidden = !noCors'));
+  check('vlc: strings in all 5 languages',
+    ['vlcLabel', 'nativeFail', 'reportShort'].every(
+      (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  check('vlc: no VLC on TV', !tvSrc.includes('vlc') && !tvHtml.includes('vlc'));
+  // Dormant iframe embed: data plumbing + player mechanism, no
+  // current channel carries an embed URL.
+  const embedRows = D.parseM3u('#EXTM3U\n#EXTINF:-1 tvg-id="X" embed-url="https://example.com/player",Test TV\nhttps://example.com/x.m3u8\n');
+  check('embed: parseM3u reads embed-url, strips it from the name',
+    embedRows.length === 1 && embedRows[0].embed === 'https://example.com/player'
+    && embedRows[0].name === 'Test TV');
+  const embedFeed = D.buildFeedRows('us', { us: '#EXTM3U\n#EXTINF:-1 embed-url="https://example.com/player",Test TV\nhttps://example.com/x.m3u8\n' });
+  check('embed: buildFeedRows carries embed onto the row',
+    embedFeed.length === 1 && embedFeed[0].embed === 'https://example.com/player');
+  check('embed: no current fas/darknama row carries an embed URL',
+    !darknamaRows.some((r) => r.embed) && !darknamaAltRows.some((r) => r.embed));
+  check('embed: iframe mechanism in phone+tv shells and players',
+    indexHtml.includes('id="embedFrame"') && tvHtml.includes('id="embedFrame"')
+    && appSrc.includes('function showEmbedPlayer(c)') && tvSrc.includes('function showEmbedPlayer(c)')
+    && appSrc.includes('channelEmbedUrl(c)') && tvSrc.includes('channelEmbedUrl(c)'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
