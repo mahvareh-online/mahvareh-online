@@ -56,16 +56,31 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .big-play { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; }
 .big-play svg { width: 32px; height: 32px; fill: #fff; margin-inline-start: 5px; }
 .idle-text { font-size: 14px; color: var(--muted); }
-.now-playing { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.now-playing { margin-top: 8px; }
+.np-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .np-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 16px; }
 .np-group { font-size: 12px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
-.icon-btn { margin-inline-start: auto; background: var(--surface2); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; width: 36px; height: 36px; font-size: 20px; cursor: pointer; }
+/* Player control bar: the 7 tool buttons in two justified rows.
+   flex-grow makes every row stretch edge to edge with equal-width
+   pills, so the bar stays tidy whatever the label lengths are.
+   flex-basis 22% caps a row at 4 buttons (4 + 3); when quality
+   and/or PiP hide (single-rendition stream / unsupported), basis
+   30% rebalances to 3 per row (3 + 3 / 3 + 2) instead of leaving
+   a lone stretched button. :has() needs iOS 15.4+ / Chrome 105+;
+   older engines keep 22% and still get justified rows. */
+.np-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.np-tools > button { flex: 1 1 22%; min-width: 0; height: 36px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-tools:has(> button[hidden]) > button { flex-basis: 30%; }
+@media (min-width: 560px) {
+  /* Wider screens fit all 7 in a single justified row. */
+  .np-tools > button, .np-tools:has(> button[hidden]) > button { flex: 1 1 auto; }
+}
+.icon-btn { background: var(--surface2); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; font-size: 20px; cursor: pointer; }
 .icon-btn.fav { color: var(--accent); }
-/* Quality selector: a small pill next to the favorite star. It only
-   appears for multi-bitrate hls.js streams (see updateQualityBtn);
-   single-bitrate streams and native HLS hide it. */
+/* Quality selector pill. It only appears for multi-bitrate streams
+   (see updateQualityBtn); single-bitrate streams hide it. */
 .quality-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; min-width: 52px; height: 36px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.report-btn { background: none; border: none; color: var(--muted); font-family: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.report-btn { display: block; margin-top: 6px; padding: 2px 0; background: none; border: none; color: var(--muted); font-family: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
 .fail-actions { margin: 8px 2px 0; }
 .fail-btn { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .status { margin: 6px 2px 0; font-size: 13px; color: var(--muted); min-height: 18px; }
@@ -106,7 +121,10 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
    user can see at a glance that a recording is running. The button
    text itself shows the live timer and size (e.g. "● 04:32 · 12.4 MB"). */
 .rec-btn { direction: ltr; unicode-bidi: isolate; }
-.rec-btn.rec-on { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; animation: rec-pulse 1.2s ease-in-out infinite; }
+/* While recording the label grows ("● 04:32 · 12.4 MB"): claim a
+   bigger share of the justified row and drop a font size so the
+   timer stays readable inside its pill. */
+.rec-btn.rec-on { flex-grow: 1.5; font-size: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; animation: rec-pulse 1.2s ease-in-out infinite; }
 @keyframes rec-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, .55); } 50% { box-shadow: 0 0 0 6px rgba(255, 0, 0, 0); } }
 @media (prefers-reduced-motion: reduce) { .rec-btn.rec-on { animation: none; } }
 /* Audio-only / radio overlay: logo + name + equalizer bars over the

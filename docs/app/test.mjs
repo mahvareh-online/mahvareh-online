@@ -525,7 +525,18 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v7-rec', swSrc.includes("CACHE = 'mahvareh-v7-rec'"));
+  check('PWA: sw cache bumped to mahvareh-v8-tools', swSrc.includes("CACHE = 'mahvareh-v8-tools'"));
+  // Player control bar: name row + justified two-row tools bar +
+  // report link on its own line (2026-12-12 tidy-up).
+  const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  check('tools bar: np-head + np-tools structure, all 7 buttons inside',
+    indexHtml.includes('class="np-head"') && indexHtml.includes('class="np-tools"')
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn']
+      .every((id) => indexHtml.indexOf('class="np-tools"') < indexHtml.indexOf('id="' + id + '"')
+        && indexHtml.indexOf('id="' + id + '"') < indexHtml.indexOf('id="reportBtn"')));
+  check('tools bar: justified rows + hidden-button rebalance in CSS',
+    stylesSrc2.includes('.np-tools > button { flex: 1 1 22%')
+    && stylesSrc2.includes('.np-tools:has(> button[hidden]) > button { flex-basis: 30%'));
   check('PWA: rec scripts in sw shell precache',
     swSrc.includes("'./mp4-muxer.js'") && swSrc.includes("'./rec-mp4.js'"));
 }
