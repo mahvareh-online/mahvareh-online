@@ -40,7 +40,11 @@ function makeEl(tag = 'div') {
     _innerHTML: '',
     appendChild(c) { this.children.push(c); return c; },
     replaceWith(c) { /* logo fallback: no-op in stub */ },
-    addEventListener() {},
+    _listeners: {},
+    addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+    removeEventListener(type, fn) {
+      if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+    },
     setAttribute() {},
     getAttribute() { return null; },
     removeAttribute() {},
@@ -643,6 +647,120 @@ check('embed: stream channel tears iframe down, tools restored',
   getEl('embedFrame').hidden === true && videoEl.hidden === false
   && getEl('recBtn').hidden === false && getEl('subtitleBtn').hidden === false
   && getEl('vlcBtn').hidden === true);
+
+// --- 2026-12-12 sticky playback-error regression (Reza's iPhone) ---
+// One dead channel used to poison every later selection: the error
+// queued by the failed/reset load dispatched after the NEXT channel
+// installed its onerror handler, so even working channels showed
+// the same failure panel until the native big-play button was
+// tapped. Simulate that exact event order on the iOS native path.
+{
+  const fireVideo = (type) => {
+    [...(videoEl._listeners[type] || [])].forEach((fn) => fn({ type }));
+    const prop = videoEl['on' + type];
+    if (typeof prop === 'function') prop({ type });
+  };
+  const mkCh = (name, slug) => ({
+    id: 'fas|https://example.com/' + slug + '.m3u8', feed: 'fas', name,
+    url: 'https://example.com/' + slug + '.m3u8', logo: '', group: '', tvgId: null,
+  });
+  sandbox.fetch = async (url, opts) => {
+    if (String(url).toLowerCase().includes('.m3u8')) {
+      return { ok: true, text: async () => MASTER_1 };
+    }
+    return realFetch(url, opts);
+  };
+  sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+  videoEl.canPlayType = (t) => (String(t).includes('mpegurl') ? 'maybe' : '');
+  videoEl.play = () => Promise.resolve();
+
+  // Channel A genuinely fails after its own loadstart.
+  sandbox.__failA = mkCh('کانال خراب الف', 'fail-a');
+  ev('play(__failA)');
+  videoEl.currentSrc = sandbox.__failA.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('loadstart');
+  videoEl.error = { code: 4 };
+  videoEl.networkState = 3;
+  fireVideo('error');
+  check('sticky-error: channel A failure shows the panel',
+    getEl('failActions').hidden === false && String(statusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(statusEl.textContent));
+
+  // Working channel B: a stale error from A/reset dispatching
+  // before B's loadstart must be ignored — no big-play tap needed.
+  sandbox.__workB = mkCh('کانال سالم ب', 'work-b');
+  ev('play(__workB)');
+  check('sticky-error: selecting B clears the failure panel',
+    getEl('failActions').hidden === true && getEl('idleOverlay').hidden === true);
+  videoEl.currentSrc = sandbox.__workB.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('error'); // stale, queued by A's failed/reset load
+  check('sticky-error: stale error does not fail working channel B',
+    getEl('failActions').hidden === true && !String(statusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(statusEl.textContent));
+  fireVideo('loadstart');
+  videoEl.paused = false;
+  videoEl.readyState = 4;
+  fireVideo('playing');
+  check('sticky-error: B plays immediately after A failed',
+    getEl('failActions').hidden === true
+    && String(statusEl.textContent).includes('کانال سالم ب'),
+    JSON.stringify(statusEl.textContent));
+
+  // Failing channel C still fails on its own merits, once.
+  sandbox.__failC = mkCh('کانال خراب ج', 'fail-c');
+  ev('play(__failC)');
+  videoEl.currentSrc = sandbox.__failC.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('error'); // stale again: ignored
+  check('sticky-error: stale error ignored before C loadstart',
+    getEl('failActions').hidden === true);
+  fireVideo('loadstart');
+  videoEl.error = { code: 4 };
+  videoEl.networkState = 3;
+  fireVideo('error');
+  const failStatusC = String(statusEl.textContent);
+  fireVideo('error'); // duplicate from the same dead stream
+  check('sticky-error: C shows its own failure once',
+    getEl('failActions').hidden === false && failStatusC.includes('پخش نشد')
+    && String(statusEl.textContent) === failStatusC,
+    JSON.stringify(statusEl.textContent));
+
+  // A play() promise from the previous channel rejecting AFTER the
+  // next channel was selected (AbortError from the reset) must not
+  // fail the new channel either.
+  let rejectPrev = null;
+  videoEl.play = () => new Promise((_, rej) => { rejectPrev = rej; });
+  sandbox.__prevD = mkCh('کانال قبلی د', 'prev-d');
+  ev('play(__prevD)');
+  videoEl.play = () => Promise.resolve();
+  sandbox.__workE = mkCh('کانال سالم ه', 'work-e');
+  ev('play(__workE)');
+  videoEl.currentSrc = sandbox.__workE.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  rejectPrev(new Error('AbortError: interrupted by a new load request'));
+  await new Promise((r) => setTimeout(r, 50));
+  check('sticky-error: stale play() rejection does not fail new channel',
+    getEl('failActions').hidden === true && !String(statusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(statusEl.textContent));
+  fireVideo('loadstart');
+  videoEl.paused = false;
+  videoEl.readyState = 4;
+  fireVideo('playing');
+  check('sticky-error: new channel plays after stale rejection',
+    String(statusEl.textContent).includes('کانال سالم ه'),
+    JSON.stringify(statusEl.textContent));
+
+  sandbox.fetch = realFetch;
+  sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
+  videoEl.error = null;
+  videoEl.networkState = 0;
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

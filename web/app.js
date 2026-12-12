@@ -1035,6 +1035,27 @@ function loadMoreRows() {
 }
 
 let playSeq = 0;
+// Generation token for the stream currently being loaded into the
+// <video> element. playSeq alone is not enough to attribute media
+// events: an error queued by the PREVIOUS channel (or by resetPlayer
+// removing its src) can be dispatched after the next channel has
+// already installed its handlers, and the property handler has no
+// idea which load the event belongs to. That made one dead channel
+// poison every later selection with the same failure panel until
+// the user tapped the native big-play button (Reza, 2026-12-12).
+// Every loadStream() therefore gets its own token; handlers and
+// play() rejections only act while their token is still active.
+let loadSeq = 0;
+let activeLoad = null;
+function invalidateActiveLoad() {
+  if (activeLoad && activeLoad.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', activeLoad.onLoadStart);
+  }
+  loadSeq++;
+  activeLoad = null;
+  video.onerror = null;
+  video.onplaying = null;
+}
 
 // Native-playback attempt watchdog (no-CORS channels on Android /
 // desktop): success is the 'playing' event (or enough buffered data
@@ -1057,6 +1078,11 @@ function clearNativeAttempt() {
 // the element back to NETWORK_EMPTY and clears the error.
 function resetPlayer() {
   clearNativeAttempt();
+  // Detach the previous load's handlers BEFORE touching the element:
+  // pause/remove-src/load can queue an error event, and it must not
+  // be delivered to the next channel's handler as if that channel
+  // had failed. beginLoad() installs fresh, token-guarded handlers.
+  invalidateActiveLoad();
   hideEmbedPlayer();
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
@@ -1494,6 +1520,11 @@ function resetSubtitleBuffer() {
 // enabling subtitles must never take playback down with it.
 function reloadSubtitleStream(url) {
   if (!url) return;
+  // This reload replaces the element's resource, so the active
+  // load must re-arm on its next loadstart/playing: an error queued
+  // by the pre-reload resource must not fail the channel behind
+  // the subtitle fallback's back.
+  if (activeLoad) activeLoad.armed = false;
   const wasPlaying = !video.paused && !video.ended;
   const prevOnError = video.onerror;
   let settled = false;
@@ -3427,10 +3458,12 @@ async function fetchQualityLevels(masterUrl, seq) {
   if (seq === playSeq) updateQualityBtn();
 }
 
-// The fail handler of the current play() — loadStream routes its
-// errors through it, so a variant reload fails exactly like the
-// original play (same message, same «منبع دیگه» button).
+// The fail/playing handlers of the current play() — loadStream
+// routes its errors through them, so a variant reload fails (and
+// recovers) exactly like the original play (same message, same
+// «منبع دیگه» button).
 let currentFail = null;
+let currentPlaying = null;
 
 // Loads a stream URL into the <video> element — native HLS on iOS,
 // hls.js elsewhere, direct otherwise. Shared by play() (the master
@@ -3447,6 +3480,71 @@ function preferNativeHls() {
   } catch (e) { /* no navigator */ }
   return false;
 }
+// --- Per-load event attribution ---
+// beginLoad() installs the element's error/playing handlers BEFORE
+// the new resource is assigned, tagged with this load's token. An
+// error event is only accepted once THIS load has actually begun
+// (its loadstart fired — media events dispatch in queue order, so a
+// stale error queued by the previous channel/reset arrives first
+// and is ignored), or when the element is already in the terminal
+// no-source state for exactly this URL (a genuine failure that
+// somehow beat loadstart). Without this, one dead channel's queued
+// error landed on every channel selected afterwards.
+function normalizedMediaUrl(url) {
+  try { return new URL(url, location.href).href; } catch (e) { return String(url || ''); }
+}
+function isActiveLoad(load) {
+  return !!load && activeLoad === load && load.seq === playSeq;
+}
+function failLoad(load, msg) {
+  if (isActiveLoad(load) && currentFail) currentFail(msg);
+}
+function armLoadOnLoadStart(load) {
+  if (load.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', load.onLoadStart);
+  }
+  load.onLoadStart = () => {
+    if (video.removeEventListener) video.removeEventListener('loadstart', load.onLoadStart);
+    if (activeLoad === load) load.armed = true;
+  };
+  if (video.addEventListener) video.addEventListener('loadstart', load.onLoadStart);
+}
+function beginLoad(url, seq, nativeSrc, failMsg) {
+  if (activeLoad && activeLoad.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', activeLoad.onLoadStart);
+  }
+  const load = {
+    id: ++loadSeq,
+    seq,
+    url: normalizedMediaUrl(url),
+    nativeSrc: !!nativeSrc,
+    failMsg,
+    armed: false,
+    onLoadStart: null,
+  };
+  activeLoad = load;
+  armLoadOnLoadStart(load);
+  video.onplaying = () => {
+    if (!isActiveLoad(load)) return;
+    // A stale 'playing' from the previous channel must not clear
+    // this channel's state before it has even started loading.
+    if (!load.armed && video.readyState < 3) return;
+    load.armed = true;
+    if (currentPlaying) currentPlaying();
+  };
+  video.onerror = () => {
+    if (!isActiveLoad(load)) return;
+    if (!load.armed) {
+      const terminalForThisUrl = !!video.error && video.networkState === 3
+        && (!load.nativeSrc
+          || normalizedMediaUrl(video.currentSrc || video.src) === load.url);
+      if (!terminalForThisUrl) return; // stale error from the previous load
+    }
+    failLoad(load, load.failMsg);
+  };
+  return load;
+}
+
 // Native playback attempt with a watchdog: set video.src directly
 // (the browser's own HLS stack is not bound by CORS) and judge the
 // outcome — 'playing' (or buffered data by the deadline) is success;
@@ -3455,30 +3553,30 @@ function preferNativeHls() {
 // the fail panel ([VLC] [منبع دیگه] [گزارش] for no-CORS channels).
 // Used for known no-CORS streams on Android/desktop and as the
 // one-shot fallback when hls.js dies on a network error.
-function startNativeAttempt(url, seq, failMsg) {
+function startNativeAttempt(url, seq, failMsg, load) {
   clearNativeAttempt();
   const attempt = { timer: null };
   nativeAttempt = attempt;
   const onPlaying = () => {
     if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
-    if (nativeAttempt === attempt) clearNativeAttempt();
+    if (nativeAttempt === attempt && isActiveLoad(load)) clearNativeAttempt();
   };
   if (video.addEventListener) video.addEventListener('playing', onPlaying);
   attempt.timer = setTimeout(() => {
     if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
     if (nativeAttempt === attempt) nativeAttempt = null;
-    if (seq !== playSeq) return;
+    if (!isActiveLoad(load)) return;
     // Enough data buffered = the stream works, even if the user
     // paused before 'playing' fired.
     if (video.readyState >= 3) return;
-    if (currentFail) currentFail(failMsg);
+    failLoad(load, failMsg);
   }, NATIVE_ATTEMPT_TIMEOUT_MS);
   video.src = url;
   video.load();
   video.play().catch(() => {
-    if (seq !== playSeq) return;
+    if (!isActiveLoad(load)) return;
     clearNativeAttempt();
-    if (currentFail) currentFail(failMsg);
+    failLoad(load, failMsg);
   });
 }
 
@@ -3490,7 +3588,6 @@ function loadStream(url, seq) {
   // plays it with full data access.
   const isHls = url.toLowerCase().includes('.m3u8') || proxyMode;
   const noCors = isNoCorsUrl(url);
-  const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
   // Native HLS only where hls.js cannot run, or on Apple devices
   // (iOS Safari / WKWebView). Android Chrome and recent desktop Chrome
   // also answer canPlayType('…mpegurl') with "maybe", but native HLS
@@ -3503,13 +3600,22 @@ function loadStream(url, seq) {
   // ERROR handler below falls back to native playback once.
   const nativeOk = isHls && !!video.canPlayType('application/vnd.apple.mpegurl');
   const hlsJsOk = isHls && window.Hls && window.Hls.isSupported();
-  if (noCors && nativeOk && !preferNativeHls()) {
+  const useNativeAttempt = noCors && nativeOk && !preferNativeHls();
+  const useNative = !useNativeAttempt && nativeOk && (!hlsJsOk || preferNativeHls());
+  const useHls = !useNativeAttempt && !useNative && hlsJsOk;
+  // Token + handlers first, resource second: a stale error queued
+  // by the previous channel can then be told apart from this
+  // channel's own failure (see beginLoad).
+  const load = beginLoad(url, seq, !useHls,
+    noCors && !proxyMode && !preferNativeHls() ? S('nativeFail') : S('playFail'));
+  const failShort = () => failLoad(load, S('playFailShort'));
+  if (useNativeAttempt) {
     // Android / desktop native attempt for a no-CORS stream (e.g.
     // GEM Series on cp12): the browser's own player may just play
     // it, like iOS does. Quality/recording/subtitles stay hidden
     // for this path (play() handles that) — no data access.
-    startNativeAttempt(url, seq, S('nativeFail'));
-  } else if (nativeOk && (!hlsJsOk || preferNativeHls())) {
+    startNativeAttempt(url, seq, S('nativeFail'), load);
+  } else if (useNative) {
     // iOS Safari / WKWebView: native HLS needs NO CORS header, so
     // streams without Access-Control-Allow-Origin (e.g. GEM on
     // abntv.live) play here while hls.js would refuse them. Native
@@ -3517,30 +3623,36 @@ function loadStream(url, seq) {
     video.src = url;
     video.load();
     video.play().catch(failShort);
-  } else if (hlsJsOk) {
+  } else if (useHls) {
     hls = new window.Hls({ maxBufferLength: 30 });
     const inst = hls;
     hls.loadSource(url);
     hls.attachMedia(video);
     hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-      if (seq !== playSeq) return;
+      if (!isActiveLoad(load)) return;
       video.play().catch(() => {});
     });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
-      if (data.fatal && seq === playSeq) {
+      if (data.fatal && isActiveLoad(load)) {
         // hls.js could not load it (typically a stream without CORS)
         // but the browser can play HLS natively: try that once.
         if (nativeOk && !inst._nativeTried && (!data.type || data.type === window.Hls.ErrorTypes.NETWORK_ERROR)) {
           inst._nativeTried = true;
           try { inst.destroy(); } catch (e) { /* already dead */ }
           if (hls === inst) hls = null;
-          startNativeAttempt(url, seq, S('playFail'));
+          // Same load, new resource assignment: re-arm so an error
+          // queued by the hls.js attempt cannot fail the native one.
+          load.nativeSrc = true;
+          load.armed = false;
+          load.failMsg = S('playFail');
+          armLoadOnLoadStart(load);
+          startNativeAttempt(url, seq, S('playFail'), load);
           return;
         }
         // Known no-CORS stream with no native HLS to attempt (e.g. a
         // favorite opened on Firefox): the fail panel's VLC button
         // is the way out, so say so.
-        if (currentFail) currentFail(noCors ? S('nativeFail') : S('playFail'));
+        failLoad(load, noCors ? S('nativeFail') : S('playFail'));
         // Don't leave a dead instance attached to the video element.
         try { inst.destroy(); } catch (e) { /* already dead */ }
         if (hls === inst) hls = null;
@@ -3630,6 +3742,7 @@ function play(c, keepTried) {
   // playback; no stream is loaded into the video element.
   if (isEmbed) {
     currentFail = null;
+    currentPlaying = null;
     hideAudioOverlay();
     showEmbedPlayer(c);
     setStatus(S('nowPlaying') + c.name);
@@ -3637,9 +3750,15 @@ function play(c, keepTried) {
     return;
   }
   // Only the newest play may show a failure: a stale error from the
-  // previous stream must not blank the current one.
+  // previous stream must not blank the current one. The failure is
+  // also shown once per attempt — duplicate error events from the
+  // same dead stream must not re-run the teardown; a later
+  // successful 'playing' (e.g. the user taps the native play
+  // button) re-arms it for a genuine later failure.
+  let failed = false;
   const fail = (msg) => {
-    if (seq !== playSeq) return;
+    if (seq !== playSeq || failed) return;
+    failed = true;
     clearNativeAttempt();
     if (recIsActive()) stopRecording('error');
     // No restore reload: playback just failed; reloading here
@@ -3662,7 +3781,19 @@ function play(c, keepTried) {
     failActionsEl.hidden = false;
   };
   currentFail = fail;
+  currentPlaying = () => {
+    if (seq !== playSeq) return;
+    failed = false;
+    failActionsEl.hidden = true;
+    idleOverlay.hidden = true;
+    fsBtn.hidden = false;
+    setStatus(S('nowPlaying') + c.name);
+  };
   const streamUrl = proxyMode ? proxiedUrl(url) : url;
+  // Handlers are installed inside loadStream (beginLoad), before
+  // the resource is assigned — assigning video.onerror here, after
+  // the load had already started, is what let the previous
+  // channel's queued error land on this channel.
   loadStream(streamUrl, seq);
   // Learn the stream's quality variants in the background (the
   // button appears once the master playlist answers, if it has 2+
@@ -3670,12 +3801,6 @@ function play(c, keepTried) {
   // no-CORS master playlist can never be fetched directly — skip
   // both. A proxied master playlist fetches fine (CORS *).
   if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);
-  video.onplaying = () => {
-    if (seq !== playSeq) return;
-    failActionsEl.hidden = true;
-    setStatus(S('nowPlaying') + c.name);
-  };
-  video.onerror = () => fail(noCors && !proxyMode && !preferNativeHls() ? S('nativeFail') : S('playFail'));
   document.getElementById('playerBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

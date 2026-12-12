@@ -65,7 +65,11 @@ function makeEl(tag = 'div') {
     _innerHTML: '',
     appendChild(c) { this.children.push(c); return c; },
     replaceWith(c) { /* logo fallback: no-op in stub */ },
-    addEventListener() {},
+    _listeners: {},
+    addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+    removeEventListener(type, fn) {
+      if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+    },
     setAttribute() {},
     getAttribute() { return null; },
     removeAttribute() {},
@@ -518,6 +522,99 @@ check('TV quality badge: rendered in grid tiles', (() => {
     getEl('embedFrame').hidden === true && videoEl.hidden === false
     && ev('playerOpen') === false);
   ev('NATIVE_HLS = false');
+}
+
+// --- 2026-12-12 sticky playback-error regression (same as phone) ---
+// A stale error queued by a failed/reset load must not fail the
+// next channel selected on the TV either.
+{
+  const fireVideo = (type) => {
+    [...(videoEl._listeners[type] || [])].forEach((fn) => fn({ type }));
+    const prop = videoEl['on' + type];
+    if (typeof prop === 'function') prop({ type });
+  };
+  const mkCh = (name, slug) => ({
+    id: 'fas|https://example.com/' + slug + '.m3u8', feed: 'fas', name,
+    url: 'https://example.com/' + slug + '.m3u8', logo: '', group: '', tvgId: null,
+  });
+  sandbox.fetch = async (url, opts) => {
+    if (String(url).toLowerCase().includes('.m3u8')) {
+      return { ok: true, text: async () => MASTER_1 };
+    }
+    return realFetch(url, opts);
+  };
+  ev('NATIVE_HLS = true');
+  videoEl.play = () => Promise.resolve();
+  const playerStatusEl = getEl('playerStatus');
+
+  sandbox.__tvFailA = mkCh('کانال خراب الف', 'tv-fail-a');
+  ev('play(__tvFailA)');
+  videoEl.currentSrc = sandbox.__tvFailA.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('loadstart');
+  videoEl.error = { code: 4 };
+  videoEl.networkState = 3;
+  fireVideo('error');
+  check('TV sticky-error: channel A failure shows منبع دیگه',
+    getEl('altBtn').hidden === false && String(playerStatusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(playerStatusEl.textContent));
+
+  sandbox.__tvWorkB = mkCh('کانال سالم ب', 'tv-work-b');
+  ev('play(__tvWorkB)');
+  videoEl.currentSrc = sandbox.__tvWorkB.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('error'); // stale, queued by A's failed/reset load
+  check('TV sticky-error: stale error does not fail working channel B',
+    getEl('altBtn').hidden === true && !String(playerStatusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(playerStatusEl.textContent));
+  fireVideo('loadstart');
+  videoEl.paused = false;
+  videoEl.readyState = 4;
+  fireVideo('playing');
+  check('TV sticky-error: B plays immediately after A failed',
+    getEl('altBtn').hidden === true
+    && String(playerStatusEl.textContent).includes('کانال سالم ب'),
+    JSON.stringify(playerStatusEl.textContent));
+
+  sandbox.__tvFailC = mkCh('کانال خراب ج', 'tv-fail-c');
+  ev('play(__tvFailC)');
+  videoEl.currentSrc = sandbox.__tvFailC.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  fireVideo('error'); // stale again: ignored
+  check('TV sticky-error: stale error ignored before C loadstart',
+    getEl('altBtn').hidden === true);
+  fireVideo('loadstart');
+  videoEl.error = { code: 4 };
+  videoEl.networkState = 3;
+  fireVideo('error');
+  check('TV sticky-error: C shows its own failure',
+    getEl('altBtn').hidden === false && String(playerStatusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(playerStatusEl.textContent));
+
+  // Stale play() rejection from the previous channel.
+  let rejectPrev = null;
+  videoEl.play = () => new Promise((_, rej) => { rejectPrev = rej; });
+  sandbox.__tvPrevD = mkCh('کانال قبلی د', 'tv-prev-d');
+  ev('play(__tvPrevD)');
+  videoEl.play = () => Promise.resolve();
+  sandbox.__tvWorkE = mkCh('کانال سالم ه', 'tv-work-e');
+  ev('play(__tvWorkE)');
+  videoEl.currentSrc = sandbox.__tvWorkE.url;
+  videoEl.error = null;
+  videoEl.networkState = 2;
+  rejectPrev(new Error('AbortError: interrupted by a new load request'));
+  await new Promise((r) => setTimeout(r, 50));
+  check('TV sticky-error: stale play() rejection does not fail new channel',
+    getEl('altBtn').hidden === true && !String(playerStatusEl.textContent).includes('پخش نشد'),
+    JSON.stringify(playerStatusEl.textContent));
+
+  sandbox.fetch = realFetch;
+  ev('NATIVE_HLS = false');
+  videoEl.error = null;
+  videoEl.networkState = 0;
 }
 
 server.close();

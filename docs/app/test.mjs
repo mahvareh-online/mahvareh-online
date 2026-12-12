@@ -526,7 +526,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v15-subtitle-cors', swSrc.includes("CACHE = 'mahvareh-v15-subtitle-cors'"));
+  check('PWA: sw cache bumped to mahvareh-v16-sticky-error', swSrc.includes("CACHE = 'mahvareh-v16-sticky-error'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -667,14 +667,27 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     tvSrc.includes('if (!NATIVE_HLS && isNoCorsUrl(c.url)) return false;'));
   // Native attempt + watchdog on phone and TV.
   check('cors: native attempt watchdog (phone+tv)',
-    appSrc.includes('function startNativeAttempt(url, seq, failMsg)')
+    appSrc.includes('function startNativeAttempt(url, seq, failMsg, load)')
     && appSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
     && tvSrc.includes('NATIVE_ATTEMPT_TIMEOUT_MS = 8000')
     && tvSrc.includes('clearNativeAttempt()'));
   check('cors: no-CORS skips hls.js + quality fetch (phone)',
-    appSrc.includes('if (noCors && nativeOk && !preferNativeHls())')
+    appSrc.includes('const useNativeAttempt = noCors && nativeOk && !preferNativeHls();')
     && appSrc.includes('if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);')
     && appSrc.includes('const dataAccess = !noCors || proxyMode;'));
+  // Sticky playback error (Reza's iPhone, 2026-12-12): per-load
+  // token + loadstart arming on phone and TV, handlers installed
+  // inside loadStream before the resource is assigned.
+  check('sticky-error: per-load token + loadstart arming (phone+tv)',
+    appSrc.includes('function beginLoad(url, seq, nativeSrc, failMsg)')
+    && appSrc.includes('function invalidateActiveLoad()')
+    && appSrc.includes("addEventListener('loadstart'")
+    && tvSrc.includes('function beginLoad(url, seq, nativeSrc)')
+    && tvSrc.includes('function invalidateActiveLoad()')
+    && tvSrc.includes("addEventListener('loadstart'"));
+  check('sticky-error: no post-load handler assignment in play() (phone+tv)',
+    !appSrc.includes('video.onerror = () => fail(')
+    && !tvSrc.includes("video.onerror = () => fail(S('playFail'));"));
   // VLC deep links per platform + buttons (tool + failure panel).
   check('vlc: intent / x-callback / vlc:// formats',
     appSrc.includes("'intent://' + rest")

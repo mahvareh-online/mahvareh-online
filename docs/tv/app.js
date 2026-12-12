@@ -282,6 +282,21 @@ try { NATIVE_HLS = !!video.canPlayType && video.canPlayType('application/vnd.app
 // --- State ---
 let hls = null;
 let playSeq = 0;
+// Per-load generation token (same sticky-error fix as the phone
+// app): an error queued by the previous channel/reset can dispatch
+// after the next channel installed its handlers; handlers and
+// play() rejections only act while their load token is active.
+let loadSeq = 0;
+let activeLoad = null;
+function invalidateActiveLoad() {
+  if (activeLoad && activeLoad.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', activeLoad.onLoadStart);
+  }
+  loadSeq++;
+  activeLoad = null;
+  video.onerror = null;
+  video.onplaying = null;
+}
 let currentFeed = 'fas';
 let channels = [];
 const PAGE_SIZE = 60;
@@ -1235,6 +1250,10 @@ function hideEmbedPlayer() {
 // and every later play() rejects until the element is reset).
 function resetPlayer() {
   clearNativeAttempt();
+  // Detach the previous load's handlers before touching the
+  // element, so an error queued by the reset cannot be delivered
+  // to the next channel as its own failure.
+  invalidateActiveLoad();
   hideEmbedPlayer();
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
@@ -1362,10 +1381,63 @@ async function fetchQualityLevels(masterUrl, seq) {
   if (seq === playSeq) updateQualityBtn();
 }
 
-// The fail handler of the current play() — loadStream routes its
-// errors through it, so a variant reload fails exactly like the
-// original play (same message, same «منبع دیگه» button).
+// The fail/playing handlers of the current play() — loadStream
+// routes its errors through them, so a variant reload fails (and
+// recovers) exactly like the original play (same message, same
+// «منبع دیگه» button).
 let currentFail = null;
+let currentPlaying = null;
+
+// Per-load event attribution (same as the phone app): handlers are
+// installed before the resource is assigned and only accept an
+// error once THIS load's loadstart has fired (a stale error queued
+// by the previous channel/reset dispatches first and is ignored),
+// or when the element is terminally no-source for exactly this URL.
+function normalizedMediaUrl(url) {
+  try { return new URL(url, location.href).href; } catch (e) { return String(url || ''); }
+}
+function isActiveLoad(load) {
+  return !!load && activeLoad === load && load.seq === playSeq;
+}
+function failLoad(load, msg) {
+  if (isActiveLoad(load) && currentFail) currentFail(msg);
+}
+function beginLoad(url, seq, nativeSrc) {
+  if (activeLoad && activeLoad.onLoadStart && video.removeEventListener) {
+    video.removeEventListener('loadstart', activeLoad.onLoadStart);
+  }
+  const load = {
+    id: ++loadSeq,
+    seq,
+    url: normalizedMediaUrl(url),
+    nativeSrc: !!nativeSrc,
+    armed: false,
+    onLoadStart: null,
+  };
+  activeLoad = load;
+  load.onLoadStart = () => {
+    if (video.removeEventListener) video.removeEventListener('loadstart', load.onLoadStart);
+    if (activeLoad === load) load.armed = true;
+  };
+  if (video.addEventListener) video.addEventListener('loadstart', load.onLoadStart);
+  video.onplaying = () => {
+    if (!isActiveLoad(load)) return;
+    if (!load.armed && video.readyState < 3) return;
+    load.armed = true;
+    if (currentPlaying) currentPlaying();
+  };
+  video.onerror = () => {
+    if (!isActiveLoad(load)) return;
+    if (!load.armed) {
+      const terminalForThisUrl = !!video.error && video.networkState === 3
+        && (!load.nativeSrc
+          || normalizedMediaUrl(video.currentSrc || video.src) === load.url);
+      if (!terminalForThisUrl) return;
+    }
+    failLoad(load, S('playFail'));
+  };
+  return load;
+}
 
 // Loads a stream URL into the <video> element — native HLS where
 // the TV browser supports it, hls.js elsewhere, direct otherwise.
@@ -1374,7 +1446,10 @@ let currentFail = null;
 function loadStream(url, seq) {
   clearNativeAttempt();
   const isHls = url.toLowerCase().includes('.m3u8');
-  const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
+  const useHls = isHls && !NATIVE_HLS && window.Hls && window.Hls.isSupported();
+  // Token + handlers first, resource second (see beginLoad).
+  const load = beginLoad(url, seq, !useHls);
+  const failShort = () => failLoad(load, S('playFailShort'));
   if (isHls && NATIVE_HLS) {
     video.src = url;
     video.load();
@@ -1387,36 +1462,36 @@ function loadStream(url, seq) {
       nativeAttempt = attempt;
       const onPlaying = () => {
         if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
-        if (nativeAttempt === attempt) clearNativeAttempt();
+        if (nativeAttempt === attempt && isActiveLoad(load)) clearNativeAttempt();
       };
       if (video.addEventListener) video.addEventListener('playing', onPlaying);
       attempt.timer = setTimeout(() => {
         if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
         if (nativeAttempt === attempt) nativeAttempt = null;
-        if (seq !== playSeq) return;
+        if (!isActiveLoad(load)) return;
         if (video.readyState >= 3) return; // buffered = it works
-        if (currentFail) currentFail(S('playFail'));
+        failLoad(load, S('playFail'));
       }, NATIVE_ATTEMPT_TIMEOUT_MS);
       video.play().catch(() => {
-        if (seq !== playSeq) return;
+        if (!isActiveLoad(load)) return;
         clearNativeAttempt();
-        if (currentFail) currentFail(S('playFail'));
+        failLoad(load, S('playFail'));
       });
     } else {
       video.play().catch(failShort);
     }
-  } else if (isHls && window.Hls && window.Hls.isSupported()) {
+  } else if (useHls) {
     hls = new window.Hls({ maxBufferLength: 30 });
     const inst = hls;
     hls.loadSource(url);
     hls.attachMedia(video);
     hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-      if (seq !== playSeq) return;
+      if (!isActiveLoad(load)) return;
       video.play().catch(() => {});
     });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
-      if (data.fatal && seq === playSeq) {
-        if (currentFail) currentFail(S('playFail'));
+      if (data.fatal && isActiveLoad(load)) {
+        failLoad(load, S('playFail'));
         try { inst.destroy(); } catch (e) { /* already dead */ }
         if (hls === inst) hls = null;
       }
@@ -1470,13 +1545,16 @@ function play(c, keepTried) {
   // playback; no stream is loaded into the video element.
   if (channelEmbedUrl(c)) {
     currentFail = null;
+    currentPlaying = null;
     if (audioOverlay) audioOverlay.hidden = true;
     showEmbedPlayer(c);
     setPlayerStatus(S('nowPlaying') + c.name);
     return;
   }
+  let failed = false;
   const fail = (msg) => {
-    if (seq !== playSeq) return;
+    if (seq !== playSeq || failed) return;
+    failed = true;
     clearNativeAttempt();
     setPlayerStatus(msg, true);
     // On failure only: show «منبع دیگه» and focus it, so OK tries
@@ -1485,19 +1563,21 @@ function play(c, keepTried) {
     setFocus('player', 0);
   };
   currentFail = fail;
+  currentPlaying = () => {
+    if (seq !== playSeq) return;
+    failed = false;
+    altBtn.hidden = true;
+    setPlayerStatus(S('nowPlaying') + c.name);
+    setFocus('player', playerBtns().indexOf(backBtn));
+  };
+  // Handlers are installed inside loadStream (beginLoad), before
+  // the resource is assigned.
   loadStream(url, seq);
   // Learn the stream's quality variants in the background (the
   // button appears once the master playlist answers, if it has 2+
   // variants). Non-HLS URLs have no master playlist to parse, and a
   // no-CORS master playlist can never be fetched — skip both.
   if (isHls && !isNoCorsUrl(url)) fetchQualityLevels(url, seq);
-  video.onplaying = () => {
-    if (seq !== playSeq) return;
-    altBtn.hidden = true;
-    setPlayerStatus(S('nowPlaying') + c.name);
-    setFocus('player', playerBtns().indexOf(backBtn));
-  };
-  video.onerror = () => fail(S('playFail'));
 }
 
 // Client-side search across ALL feeds (same as the phone app).
