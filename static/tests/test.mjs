@@ -526,7 +526,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v13-cors-fallback', swSrc.includes("CACHE = 'mahvareh-v13-cors-fallback'"));
+  check('PWA: sw cache bumped to mahvareh-v15-subtitle-cors', swSrc.includes("CACHE = 'mahvareh-v15-subtitle-cors'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -607,6 +607,17 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('subtitles: 8s windows, 16kHz downsample, silence verdict',
     appSrc.includes('SUB_WINDOW_S = 8') && appSrc.includes('SUB_TARGET_RATE = 16000')
     && appSrc.includes('subtitleDownsample') && appSrc.includes('SUB_SILENCE_S = 4'));
+  // iOS native-HLS tap fix: CORS-mode reload only for CORS-known
+  // channels on the native path; restored on toggle off / failure.
+  check('subtitles: crossOrigin anonymous only via applySubtitleCrossOrigin',
+    appSrc.includes("video.crossOrigin = 'anonymous'")
+    && appSrc.includes('function applySubtitleCrossOrigin()')
+    && appSrc.includes('!subtitleCorsKnown() || !subtitleNativePath()')
+    && appSrc.includes('return !hls && !!(currentStreamUrl || video.src)'));
+  check('subtitles: crossOrigin restored on stop/fail, no-CORS never sets it',
+    appSrc.includes('restoreSubtitleCrossOrigin(restoreReload)')
+    && appSrc.includes('video.crossOrigin = null')
+    && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)"));
 }
 
 // --- 2026-12-12 quality badges (name-parsed + probed fas map) ---
@@ -662,7 +673,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && tvSrc.includes('clearNativeAttempt()'));
   check('cors: no-CORS skips hls.js + quality fetch (phone)',
     appSrc.includes('if (noCors && nativeOk && !preferNativeHls())')
-    && appSrc.includes('if (isHls && !noCors) fetchQualityLevels(url, seq);'));
+    && appSrc.includes('if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);')
+    && appSrc.includes('const dataAccess = !noCors || proxyMode;'));
   // VLC deep links per platform + buttons (tool + failure panel).
   check('vlc: intent / x-callback / vlc:// formats',
     appSrc.includes("'intent://' + rest")
@@ -692,6 +704,34 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     indexHtml.includes('id="embedFrame"') && tvHtml.includes('id="embedFrame"')
     && appSrc.includes('function showEmbedPlayer(c)') && tvSrc.includes('function showEmbedPlayer(c)')
     && appSrc.includes('channelEmbedUrl(c)') && tvSrc.includes('channelEmbedUrl(c)'));
+}
+
+// --- 2026-12-12 CORS proxy Worker + app wiring (disabled) ---
+// proxy-worker/ is a separate Worker (quota isolation); the app
+// button stays hidden until PROXY_BASE is set after deploy.
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  const proxySrc = readFileSync(join(ROOT, 'proxy-worker', 'worker.js'), 'utf-8');
+  const proxyToml = readFileSync(join(ROOT, 'proxy-worker', 'wrangler.toml'), 'utf-8');
+  check('proxy: ships disabled (PROXY_BASE empty)',
+    appSrc.includes("const PROXY_BASE = '';"));
+  check('proxy: fail-panel button in shell, gated on PROXY_BASE',
+    indexHtml.includes('id="proxyFailBtn"')
+    && appSrc.includes('proxyFailBtn.hidden = !(PROXY_BASE && noCors && !proxyMode)'));
+  check('proxy: manual only — fresh tap clears proxy choice',
+    appSrc.includes("else { triedUrls = new Set([c.url]); proxyForUrl = ''; }")
+    && appSrc.includes('function playViaProxy()'));
+  check('proxy: label in all 5 languages',
+    (appSrc.match(/proxyLabel:/g) || []).length === 5);
+  check('proxy: worker is mahvareh-proxy, separate from stats worker',
+    proxyToml.includes('name = "mahvareh-proxy"')
+    && !proxySrc.includes('analytics') && !proxySrc.includes('/event'));
+  check('proxy: allowlist mirrors NO_CORS_HOSTS (35 entries)',
+    D.NO_CORS_HOSTS.length === 35
+    && D.NO_CORS_HOSTS.every((h) => proxySrc.includes("'" + h + "'")));
+  check('proxy: signed rewritten URLs + https/private rejection',
+    proxySrc.includes('HMAC') && proxySrc.includes('isPrivateHost')
+    && proxySrc.includes("u.protocol !== 'https:'"));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -101,9 +101,12 @@
       <p class="np-epg" id="npEpg" hidden></p>
       <p class="status" id="status">یه شبکه رو از لیست پایین انتخاب کن 👇</p>
       <!-- Failure panel: «منبع دیگه» always; for no-CORS channels also
-           [VLC] and [گزارش], since native playback was the last
-           in-app chance for those streams. -->
+           [پخش با پروکسی] (only once the proxy Worker is deployed
+           and PROXY_BASE is set in app.js), [VLC] and [گزارش], since
+           native playback was the last in-app chance for those
+           streams. -->
       <div class="fail-actions" id="failActions" hidden>
+        <button type="button" class="fail-btn" id="proxyFailBtn" hidden></button>
         <button type="button" class="fail-btn" id="vlcFailBtn" hidden></button>
         <button type="button" class="fail-btn" id="altBtn"></button>
         <button type="button" class="fail-btn" id="reportFailBtn" hidden></button>

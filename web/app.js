@@ -35,6 +35,17 @@ const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
   ? tg.platform.toLowerCase()
   : (/android/i.test(navigator.userAgent || '') ? 'android' : '');
 
+// CORS proxy Worker (proxy-worker/, separate from the stats/fonts
+// Worker) — last-resort playback for no-CORS channels, offered ONLY
+// as a manual «پخش با پروکسی» button in the failure panel, never
+// automatically: the free tier holds ~55 viewing-hours/day across
+// all users (~1,800 requests/viewer-hour, 100k/day). Empty string =
+// disabled (zero UI/behavior change). After deploying the Worker,
+// set this to its origin, e.g.
+// 'https://mahvareh-proxy.reza-shakeri.workers.dev', sync
+// static/ -> web/, rebuild, and GitHub-sync.
+const PROXY_BASE = '';
+
 // --- Anonymous usage analytics (Cloudflare only) ---
 // The app reports exactly ONE event: 'app_open', once per tab. That
 // is the only stat the app collects — how many users it has. No
@@ -137,6 +148,7 @@ const I18N = {
     subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
     subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
     vlcLabel: 'پخش در VLC',
+    proxyLabel: 'پخش با پروکسی',
     nativeFail: 'پخش مستقیم این شبکه نشد — می‌تونی با VLC امتحان کنی یا منبع دیگه رو بزنی.',
     reportShort: 'گزارش',
     radioLabel: '📻 رادیو',
@@ -204,6 +216,7 @@ const I18N = {
     subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
     subtitleFail: 'Live captions stopped — tap again to restart.',
     vlcLabel: 'Play in VLC',
+    proxyLabel: 'Play via proxy',
     nativeFail: 'Direct playback failed — try VLC or another source.',
     reportShort: 'Report',
     radioLabel: '📻 Radio',
@@ -271,6 +284,7 @@ const I18N = {
     subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
     subtitleFail: '实时字幕已停止——再次点击重新开始。',
     vlcLabel: '用 VLC 播放',
+    proxyLabel: '通过代理播放',
     nativeFail: '直接播放失败——可以试试 VLC 或其他来源。',
     reportShort: '报告',
     radioLabel: '📻 广播',
@@ -338,6 +352,7 @@ const I18N = {
     subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
     subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
     vlcLabel: 'تشغيل في VLC',
+    proxyLabel: 'التشغيل عبر البروكسي',
     nativeFail: 'فشل التشغيل المباشر — جرّب VLC أو مصدرًا آخر.',
     reportShort: 'إبلاغ',
     radioLabel: '📻 راديو',
@@ -405,6 +420,7 @@ const I18N = {
     subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
     subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
     vlcLabel: 'Открыть в VLC',
+    proxyLabel: 'Воспроизвести через прокси',
     nativeFail: 'Прямое воспроизведение не удалось — попробуйте VLC или другой источник.',
     reportShort: 'Сообщить',
     radioLabel: '📻 Радио',
@@ -557,6 +573,7 @@ const langSelect = document.getElementById('langSelect');
 const failActionsEl = document.getElementById('failActions');
 const altBtn = document.getElementById('altBtn');
 const vlcFailBtn = document.getElementById('vlcFailBtn');
+const proxyFailBtn = document.getElementById('proxyFailBtn');
 const reportFailBtn = document.getElementById('reportFailBtn');
 
 // Native-HLS capability decides the no-CORS filter (same rule as the
@@ -824,6 +841,7 @@ function applyLang(l) {
   altBtn.textContent = S('tryOther');
   if (vlcBtn) { vlcBtn.textContent = '▶ ' + S('vlcLabel'); vlcBtn.setAttribute('aria-label', S('vlcLabel')); }
   if (vlcFailBtn) { vlcFailBtn.textContent = '▶ ' + S('vlcLabel'); vlcFailBtn.setAttribute('aria-label', S('vlcLabel')); }
+  if (proxyFailBtn) { proxyFailBtn.textContent = '▶ ' + S('proxyLabel'); proxyFailBtn.setAttribute('aria-label', S('proxyLabel')); }
   if (reportFailBtn) reportFailBtn.textContent = S('reportShort');
   if (audioBtn) { audioBtn.textContent = '🎧 ' + S('audioOnly'); audioBtn.setAttribute('aria-label', S('audioOnly')); }
   if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
@@ -1175,7 +1193,8 @@ function cycleSleep() {
   sleepTimer = setTimeout(() => {
     clearSleep();
     if (recIsActive()) stopRecording('change');
-    if (subState === 'loading' || subState === 'on') stopSubtitles();
+    // No restore reload: resetPlayer() stops the element next.
+    if (subState === 'loading' || subState === 'on') stopSubtitles(false);
     resetPlayer();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
@@ -1287,6 +1306,28 @@ function openInVlc() {
 if (vlcBtn) vlcBtn.addEventListener('click', openInVlc);
 if (vlcFailBtn) vlcFailBtn.addEventListener('click', openInVlc);
 
+// --- CORS proxy (last resort, manual only) ---
+// When PROXY_BASE is set (proxy Worker deployed), the failure panel
+// of a no-CORS channel gains «پخش با پروکسی»: the stream is loaded
+// through the Worker, which re-serves it with CORS *, so hls.js
+// plays it in-app with full features (quality / recording / live
+// subtitles). Never automatic — the Worker's free tier holds only
+// ~55 viewing-hours/day across all users. While PROXY_BASE is ''
+// this whole section is inert: no button, no behavior change.
+let proxyMode = false; // current play() goes through the proxy
+let proxyForUrl = ''; // channel URL the user chose proxy for
+function proxiedUrl(url) {
+  return PROXY_BASE + '/p?u=' + encodeURIComponent(url);
+}
+function playViaProxy() {
+  if (!PROXY_BASE || !currentChannel) return;
+  proxyForUrl = currentChannel.url;
+  // keepTried: this is the same channel, second attempt — «منبع
+  // دیگه» must still not replay streams already tried.
+  play(currentChannel, true);
+}
+if (proxyFailBtn) proxyFailBtn.addEventListener('click', playViaProxy);
+
 // --- Dormant iframe-embed player ---
 // If a channel row ever carries an embed URL (the network's official
 // player page), play() renders it in an iframe instead of the video
@@ -1344,6 +1385,25 @@ function hideEmbedPlayer() {
 // stream (native HLS / direct file) or a channel with no audio
 // track — and the user gets an honest message instead of a
 // hanging "listening" state.
+//
+// iOS native HLS + Web Audio (fix attempt 2026-12-12): Reza's
+// iPhone test on a CORS-* US channel hit the silence verdict —
+// the element loads cross-origin WITHOUT CORS mode, so the
+// media-element source outputs exact zeros even though the
+// stream itself sends CORS *. When subtitles are enabled on a
+// CORS-known channel playing through the native path (no hls.js
+// instance), we set video.crossOrigin = 'anonymous' and reload
+// the current stream so it loads in CORS mode; Safari may then
+// feed real audio to the tap. Known no-CORS channels never get
+// crossOrigin (it would break their native playback) — they get
+// the honest message immediately. Toggling subtitles off, any
+// subtitle failure, and the silence verdict all restore
+// crossOrigin = null and reload, so the element returns to its
+// original state; a reload that errors falls back to a plain
+// reload, so enabling subtitles can never kill playback. The
+// hls.js path (Android/desktop) is untouched — it already has
+// data access. Whether iOS actually feeds the tap in CORS mode
+// is unproven until Reza's phone test.
 const SUB_WINDOW_S = 8;
 const SUB_OVERLAP_S = 1;
 const SUB_TARGET_RATE = 16000;
@@ -1372,6 +1432,7 @@ let subCaptionTimer = null;
 let subLoadTimer = null;
 let subProgressFiles = new Map();
 let subProgressPct = 0;
+let subCrossOrigin = false; // we set video.crossOrigin for subtitles
 
 function subtitleSupported() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -1424,6 +1485,95 @@ function resetSubtitleBuffer() {
   subPendingAudio = null;
 }
 
+// Reload the current stream after flipping video.crossOrigin
+// (the attribute only takes effect on load), preserving the
+// playing state. The play() error handler is intercepted for
+// this one load: if the CORS-mode load fails (the stream turns
+// out to lack CORS despite not being a known no-CORS host), fall
+// back to a plain reload and report subtitles unavailable —
+// enabling subtitles must never take playback down with it.
+function reloadSubtitleStream(url) {
+  if (!url) return;
+  const wasPlaying = !video.paused && !video.ended;
+  const prevOnError = video.onerror;
+  let settled = false;
+  const cleanup = () => {
+    if (video.onerror === onError) video.onerror = prevOnError;
+    if (video.removeEventListener) video.removeEventListener('playing', onPlaying);
+  };
+  const onPlaying = () => { if (!settled) { settled = true; cleanup(); } };
+  const onError = () => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    // Plain reload, no CORS mode: the original playback path.
+    subCrossOrigin = false;
+    try { video.crossOrigin = null; } catch (e) { /* stub */ }
+    try { video.removeAttribute('crossorigin'); } catch (e) { /* stub */ }
+    try {
+      video.src = url;
+      video.load();
+      if (wasPlaying) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
+    } catch (e) { /* element gone */ }
+    if (subState === 'loading' || subState === 'on') {
+      failSubtitles('subtitleNoAudio', false, false);
+    }
+  };
+  video.onerror = onError;
+  if (video.addEventListener) video.addEventListener('playing', onPlaying);
+  // Never leave the intercept installed: if neither 'playing'
+  // nor an error arrives (paused stream, slow load), hand the
+  // error handler back to play() after a grace period.
+  setTimeout(() => { if (!settled) { settled = true; cleanup(); } }, 12000);
+  try {
+    video.src = url;
+    video.load();
+    if (wasPlaying) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) { onError(); }
+}
+
+// CORS-known = not a known no-CORS host (or proxied, which
+// re-serves with CORS *). Only those channels may load in CORS
+// mode; a known no-CORS stream would refuse to play at all.
+function subtitleCorsKnown() {
+  return !!currentChannel && (!isNoCorsUrl(currentChannel.url) || proxyMode);
+}
+
+// Native path = the element itself holds the stream (iOS native
+// HLS, Android native attempt, direct file). With an hls.js
+// instance attached (Android/desktop CORS playback) the tap
+// already gets audio and crossOrigin must not be touched.
+function subtitleNativePath() {
+  return !hls && !!(currentStreamUrl || video.src);
+}
+
+function applySubtitleCrossOrigin() {
+  if (subCrossOrigin || !subtitleCorsKnown() || !subtitleNativePath()) return;
+  const url = currentStreamUrl || currentChannel.url;
+  video.crossOrigin = 'anonymous';
+  subCrossOrigin = true;
+  reloadSubtitleStream(url);
+}
+
+function clearSubtitleCrossOrigin() {
+  if (!subCrossOrigin) return false;
+  subCrossOrigin = false;
+  try { video.crossOrigin = null; } catch (e) { /* stub */ }
+  try { video.removeAttribute('crossorigin'); } catch (e) { /* stub */ }
+  return true;
+}
+
+// Return the element to its original (non-CORS-mode) state.
+// reload=false when the caller is about to load/reset the
+// element itself (channel switch, sleep timer, playback
+// failure) — just clearing the attribute is enough there, and
+// reloading would resurrect a stream that should stay stopped.
+function restoreSubtitleCrossOrigin(reload) {
+  if (!clearSubtitleCrossOrigin() || !reload) return;
+  if (channelEmbedUrl(currentChannel)) return;
+  reloadSubtitleStream(currentStreamUrl || (currentChannel && currentChannel.url));
+}
+
 function stopSubtitleCapture() {
   if (subCaptureConnected && subSourceNode && subCaptureNode) {
     try { subSourceNode.disconnect(subCaptureNode); } catch (e) { /* already disconnected */ }
@@ -1435,12 +1585,15 @@ function stopSubtitleCapture() {
   // connected; it carries the audible channel audio.
 }
 
-function failSubtitles(messageKey, terminateWorker) {
+function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
   subSession++;
   subState = 'error';
   subBusy = false;
   clearSubtitleTimers();
   stopSubtitleCapture();
+  // Subtitles are not running: the element goes back to plain
+  // (non-CORS-mode) loading, exactly as before the tap.
+  restoreSubtitleCrossOrigin(restoreReload);
   if (terminateWorker && subWorker) {
     try { subWorker.terminate(); } catch (e) { /* already gone */ }
     subWorker = null;
@@ -1451,13 +1604,14 @@ function failSubtitles(messageKey, terminateWorker) {
   updateSubtitleBtn();
 }
 
-function stopSubtitles() {
+function stopSubtitles(restoreReload = true) {
   const wasLoading = subState === 'loading';
   subSession++;
   subState = 'off';
   subBusy = false;
   clearSubtitleTimers();
   stopSubtitleCapture();
+  restoreSubtitleCrossOrigin(restoreReload);
   if (wasLoading && subWorker) {
     // Tapping again during the model download cancels it; a
     // later tap starts a fresh worker (browser cache keeps any
@@ -1471,16 +1625,37 @@ function stopSubtitles() {
   updateSubtitleBtn();
 }
 
-// Called from play(): captions keep running across channel
-// changes (the audio graph is per-element, not per-channel), but
-// buffered audio and the silence verdict belong to the old
-// channel and must not leak into the new one.
+// Called from play() / cycleQuality() BEFORE the new stream
+// loads: captions keep running across channel changes (the
+// audio graph is per-element, not per-channel), but buffered
+// audio and the silence verdict belong to the old channel and
+// must not leak into the new one. The crossOrigin attribute is
+// decided here too, while it can still take effect on the
+// upcoming load with no extra reload: kept/set for a CORS-known
+// channel on the native-first path (Apple/Safari), cleared
+// otherwise — a known no-CORS channel must never load in CORS
+// mode, and it gets the honest message immediately instead of
+// after a silence verdict. (currentChannel is already the new
+// channel when play() calls this.)
 function onSubtitleChannelChange() {
   resetSubtitleBuffer();
   subSilenceSamples = 0;
   subHeardAudio = false;
   subLastVideoTime = null;
   subLastAdvanceAt = Date.now();
+  if (subState === 'loading' || subState === 'on') {
+    if (!subtitleCorsKnown() || channelEmbedUrl(currentChannel)) {
+      clearSubtitleCrossOrigin();
+      failSubtitles('subtitleNoAudio', false, false);
+      return;
+    }
+    if (preferNativeHls()) {
+      video.crossOrigin = 'anonymous';
+      subCrossOrigin = true;
+    } else {
+      clearSubtitleCrossOrigin();
+    }
+  }
   if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
   else if (subState === 'error') {
     subState = 'off';
@@ -1784,6 +1959,15 @@ async function toggleSubtitles() {
     failSubtitles('subtitleUnsupported', false);
     return;
   }
+  // Known no-CORS channel: the tap can never get audio, and
+  // crossOrigin would break native playback — honest message
+  // immediately, no model download, no silence wait. (The
+  // button is hidden for these channels; this is the guard for
+  // every other path that lands here.)
+  if (!subtitleCorsKnown()) {
+    failSubtitles('subtitleNoAudio', false, false);
+    return;
+  }
   const session = ++subSession;
   subState = 'loading';
   subProgressPct = subWorkerReady ? 100 : 0;
@@ -1791,6 +1975,13 @@ async function toggleSubtitles() {
   setSubtitleOverlay(subWorkerReady ? S('subtitleListening') : subtitleLoadingText(),
     subWorkerReady ? null : 0);
   updateSubtitleBtn();
+  // iOS native HLS: reload the stream in CORS mode so the Web
+  // Audio tap may receive real audio instead of exact zeros.
+  // No-op on the hls.js path. The reload blip overlaps the
+  // model download; a failed CORS load falls back to plain
+  // playback inside reloadSubtitleStream().
+  applySubtitleCrossOrigin();
+  if (session !== subSession || subState !== 'loading') return;
   try {
     // Create/resume the audio graph inside the tap gesture so the
     // context is allowed to run; the capture tap itself connects
@@ -2915,7 +3106,10 @@ function setAudioOnly(on) {
       updateQualityBtn();
       setStatus(S('playing'));
       resetPlayer();
-      loadStream(currentChannel.url, playSeq);
+      // Restore the master — through the proxy if this play is proxied
+      // (rendition/variant URLs parsed from the proxied playlist are
+      // already proxied; the master URL is not).
+      loadStream(proxyMode ? proxiedUrl(currentChannel.url) : currentChannel.url, playSeq);
     }
   }
 }
@@ -3291,7 +3485,10 @@ function startNativeAttempt(url, seq, failMsg) {
 function loadStream(url, seq) {
   currentStreamUrl = url;
   clearNativeAttempt();
-  const isHls = url.toLowerCase().includes('.m3u8');
+  // proxyMode: the URL is a /p?u=… wrapper — still HLS underneath,
+  // and isNoCorsUrl() is false for it (Worker host), so hls.js
+  // plays it with full data access.
+  const isHls = url.toLowerCase().includes('.m3u8') || proxyMode;
   const noCors = isNoCorsUrl(url);
   const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
   // Native HLS only where hls.js cannot run, or on Apple devices
@@ -3367,7 +3564,11 @@ function cycleQuality() {
   // Reload the player with the chosen variant (or the master URL
   // for Auto). A variant playlist is single-bitrate, so it plays
   // fine on any player — native HLS included.
-  const url = qualitySel === 0 ? currentChannel.url : qualityLevels[qualitySel - 1].url;
+  // Variant URLs come from the (possibly proxied) master playlist,
+  // so they are already proxied; Auto reloads the master itself.
+  const url = qualitySel === 0
+    ? (proxyMode ? proxiedUrl(currentChannel.url) : currentChannel.url)
+    : qualityLevels[qualitySel - 1].url;
   setStatus(S('playing'));
   resetPlayer();
   loadStream(url, playSeq);
@@ -3380,9 +3581,13 @@ function play(c, keepTried) {
   currentChannel = c;
   onSubtitleChannelChange();
   // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
-  // keeps the tried list so it never replays a dead stream.
+  // keeps the tried list so it never replays a dead stream. A fresh
+  // tap also clears any proxy choice — direct playback first,
+  // always (quota protection); playViaProxy() re-enters with
+  // keepTried and proxyForUrl set to this channel.
   if (keepTried) triedUrls.add(c.url);
-  else triedUrls = new Set([c.url]);
+  else { triedUrls = new Set([c.url]); proxyForUrl = ''; }
+  proxyMode = !!PROXY_BASE && proxyForUrl === c.url;
   failActionsEl.hidden = true;
   nowPlayingEl.hidden = false;
   npNameEl.textContent = displayChannelName(c);
@@ -3396,12 +3601,15 @@ function play(c, keepTried) {
   // the native player (or VLC) with no JavaScript data access, so
   // recording + live subtitles cannot work and hide, while the VLC
   // button appears. Embed channels hide all three (the iframe owns
-  // playback). CORS channels are unchanged.
+  // playback). CORS channels are unchanged. A proxied no-CORS
+  // stream HAS data access (Worker re-serves with CORS *), so it
+  // behaves exactly like a CORS channel.
   const noCors = isNoCorsUrl(c.url);
+  const dataAccess = !noCors || proxyMode;
   const isEmbed = !!channelEmbedUrl(c);
-  if (vlcBtn) vlcBtn.hidden = !noCors || isEmbed;
-  if (recBtn) recBtn.hidden = noCors || isEmbed;
-  if (subtitleBtn) subtitleBtn.hidden = noCors || isEmbed;
+  if (vlcBtn) vlcBtn.hidden = !noCors || proxyMode || isEmbed;
+  if (recBtn) recBtn.hidden = !dataAccess || isEmbed;
+  if (subtitleBtn) subtitleBtn.hidden = !dataAccess || isEmbed;
   if (pipBtn) pipBtn.hidden = !PIP_SUPPORTED || isEmbed;
   if (audioBtn) audioBtn.hidden = isEmbed;
   pushHistory(c);
@@ -3434,7 +3642,9 @@ function play(c, keepTried) {
     if (seq !== playSeq) return;
     clearNativeAttempt();
     if (recIsActive()) stopRecording('error');
-    if (subState === 'loading' || subState === 'on') stopSubtitles();
+    // No restore reload: playback just failed; reloading here
+    // would resurrect the stream behind the failure panel.
+    if (subState === 'loading' || subState === 'on') stopSubtitles(false);
     if (pseudoFs) exitPseudoFullscreen();
     hideAudioOverlay();
     idleOverlay.hidden = false;
@@ -3442,25 +3652,30 @@ function play(c, keepTried) {
     setStatus(msg, true);
     // On failure only: show the failure panel — «منبع دیگه» (another
     // source for the same channel, if the client-side search finds
-    // one), plus [VLC] and [گزارش] for no-CORS channels, whose last
-    // in-app chance (native playback) just failed.
+    // one), plus [پخش با پروکسی] (only when the proxy Worker is
+    // deployed and this attempt was not already proxied), [VLC] and
+    // [گزارش] for no-CORS channels, whose last in-app chance
+    // (native playback) just failed.
+    if (proxyFailBtn) proxyFailBtn.hidden = !(PROXY_BASE && noCors && !proxyMode);
     if (vlcFailBtn) vlcFailBtn.hidden = !noCors;
     if (reportFailBtn) reportFailBtn.hidden = !noCors;
     failActionsEl.hidden = false;
   };
   currentFail = fail;
-  loadStream(url, seq);
+  const streamUrl = proxyMode ? proxiedUrl(url) : url;
+  loadStream(streamUrl, seq);
   // Learn the stream's quality variants in the background (the
   // button appears once the master playlist answers, if it has 2+
   // variants). Non-HLS URLs have no master playlist to parse, and a
-  // no-CORS master playlist can never be fetched — skip both.
-  if (isHls && !noCors) fetchQualityLevels(url, seq);
+  // no-CORS master playlist can never be fetched directly — skip
+  // both. A proxied master playlist fetches fine (CORS *).
+  if (isHls && dataAccess) fetchQualityLevels(streamUrl, seq);
   video.onplaying = () => {
     if (seq !== playSeq) return;
     failActionsEl.hidden = true;
     setStatus(S('nowPlaying') + c.name);
   };
-  video.onerror = () => fail(noCors && !preferNativeHls() ? S('nativeFail') : S('playFail'));
+  video.onerror = () => fail(noCors && !proxyMode && !preferNativeHls() ? S('nativeFail') : S('playFail'));
   document.getElementById('playerBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

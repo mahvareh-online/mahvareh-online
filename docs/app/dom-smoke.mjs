@@ -466,6 +466,11 @@ check('subtitles: button label rendered', getEl('subtitleBtn').textContent.inclu
   getEl('subtitleBtn').textContent);
 sandbox.__subch = { id: 'fas|https://example.com/live.m3u8', feed: 'fas', name: 'شبکه تست', url: 'https://example.com/live.m3u8', logo: '', group: '', tvgId: null };
 ev('currentChannel = __subch');
+// Simulate the iOS native-HLS path: no hls.js instance, the
+// element itself holds the (CORS-known) stream, no crossOrigin.
+ev('hls = null; currentStreamUrl = __subch.url');
+videoEl.src = sandbox.__subch.url;
+videoEl.crossOrigin = null;
 videoEl.paused = false;
 videoEl.ended = false;
 videoEl.readyState = 4;
@@ -479,6 +484,10 @@ check('subtitles: tap creates module worker + load message',
 check('subtitles: audible path connected, capture not yet',
   !!subCtx && subCtx.source.connections.includes(subCtx.destination)
   && subCtx.source.connections.length === 1 && ev('subCaptureConnected') === false);
+check('subtitles: CORS-known native path reloads in CORS mode',
+  videoEl.crossOrigin === 'anonymous' && ev('subCrossOrigin') === true
+  && videoEl.src === sandbox.__subch.url,
+  'crossOrigin=' + videoEl.crossOrigin + ' src=' + videoEl.src);
 subWorker.onmessage({ data: { type: 'progress', file: 'onnx/encoder_model_quantized.onnx', loaded: 50, total: 100 } });
 check('subtitles: download progress shown (overlay + bar + button)',
   ev('subProgressPct') === 50 && getEl('subtitleText').textContent.includes('۵۰')
@@ -512,11 +521,16 @@ check('subtitles: toggle off disconnects capture, keeps audible path + worker',
   && subCtx.source.connections.length === 1
   && subCtx.source.connections[0] === subCtx.destination
   && subWorker.terminated === false && getEl('subtitleOverlay').hidden === true);
+check('subtitles: toggle off restores crossOrigin=null',
+  videoEl.crossOrigin === null && ev('subCrossOrigin') === false
+  && videoEl.src === sandbox.__subch.url);
 await ev('toggleSubtitles()');
 check('subtitles: re-enable reuses same source/context, capture reconnected',
   ev('subState') === 'on' && FakeAudioContext.instances.length === 1
   && subCtx.sourceCount === 1 && ev('subCaptureConnected') === true
   && subCtx.source.connections.includes(captureNode));
+check('subtitles: re-enable reapplies crossOrigin anonymous',
+  videoEl.crossOrigin === 'anonymous' && ev('subCrossOrigin') === true);
 // Exact silence while playing = no-CORS tap: honest message, no hang.
 sandbox.__silence = new Float32Array(4 * 48000);
 videoEl.currentTime = 20;
@@ -527,11 +541,40 @@ check('subtitles: silent tap verdict (no-CORS message, capture stopped)',
   && subCtx.source.connections.length === 1
   && subCtx.source.connections[0] === subCtx.destination,
   getEl('subtitleText').textContent);
+check('subtitles: silence verdict restores crossOrigin=null',
+  videoEl.crossOrigin === null && ev('subCrossOrigin') === false);
 await ev('toggleSubtitles()');
 check('subtitles: retry after silence error restarts capture',
-  ev('subState') === 'on' && ev('subCaptureConnected') === true);
+  ev('subState') === 'on' && ev('subCaptureConnected') === true
+  && videoEl.crossOrigin === 'anonymous');
 await ev('toggleSubtitles()');
-check('subtitles: final toggle off', ev('subState') === 'off');
+check('subtitles: final toggle off', ev('subState') === 'off'
+  && videoEl.crossOrigin === null && ev('subCrossOrigin') === false);
+// Known no-CORS channel: immediate honest message, crossOrigin
+// never set (it would break native playback), no capture.
+sandbox.__nocorsCh = { id: 'fas|https://cp12.adabmedia.com/hls/live1/stream.m3u8', feed: 'fas', name: 'جم سریس (سرور ایران)', url: 'https://cp12.adabmedia.com/hls/live1/stream.m3u8', logo: '', group: '', tvgId: null };
+ev('currentChannel = __nocorsCh; currentStreamUrl = __nocorsCh.url');
+videoEl.src = sandbox.__nocorsCh.url;
+videoEl.crossOrigin = null;
+videoEl.paused = false;
+await ev('toggleSubtitles()');
+check('subtitles: no-CORS channel fails immediately, crossOrigin untouched',
+  ev('subState') === 'error' && ev('subCaptureConnected') === false
+  && videoEl.crossOrigin === null && ev('subCrossOrigin') === false
+  && getEl('subtitleText').textContent.includes('در دسترس نیست'));
+// hls.js path (Android/desktop): crossOrigin must not be touched.
+ev('currentChannel = __subch; currentStreamUrl = __subch.url; hls = {};');
+videoEl.src = sandbox.__subch.url;
+videoEl.crossOrigin = null;
+videoEl.paused = false;
+await ev('toggleSubtitles()');
+check('subtitles: hls.js path leaves crossOrigin alone',
+  ev('subState') === 'on' && videoEl.crossOrigin === null
+  && ev('subCrossOrigin') === false);
+await ev('toggleSubtitles()');
+ev('hls = null');
+check('subtitles: hls.js path toggle off clean', ev('subState') === 'off'
+  && videoEl.crossOrigin === null);
 
 // --- 2026-12-12 CORS fallback chain (behavior) ---
 // No-CORS channels are visible where native HLS is capable (this
@@ -568,6 +611,12 @@ check('cors: watchdog failure shows [VLC][alt][report] panel',
   'failActions.hidden=' + getEl('failActions').hidden);
 check('cors: failure status mentions VLC', String(statusEl.textContent).includes('VLC'),
   JSON.stringify(statusEl.textContent));
+// Proxy wiring ships disabled: no button in the panel, playViaProxy
+// is a no-op, zero behavior change until PROXY_BASE is set.
+check('proxy: disabled by default (PROXY_BASE empty, button hidden)',
+  ev('PROXY_BASE') === '' && getEl('proxyFailBtn').hidden === true);
+ev('playViaProxy()');
+check('proxy: playViaProxy inert while disabled', ev('proxyMode') === false);
 ev('NATIVE_ATTEMPT_TIMEOUT_MS = 8000');
 // VLC deep-link formats per platform (pure function).
 check('vlc: android intent url',
