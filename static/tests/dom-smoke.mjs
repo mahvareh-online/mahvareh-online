@@ -303,8 +303,13 @@ check('quality button hidden for a single-variant stream', qualityBtn.hidden ===
 // but the button MUST still appear, because quality now comes from
 // the master playlist, not from an hls.js level API (this is the
 // 2026-12-04 fix for Reza's report: no button on his iPhone).
+// Since the 2026-12-12 recording merge, native-first also requires
+// an Apple UA (preferNativeHls) — desktop/Android Chrome answer
+// canPlayType 'maybe' too but must get hls.js so recording can anchor
+// on fragments. Simulate the iPhone UA for this section.
 masterText = MASTER_3;
 getEl('video').canPlayType = () => 'maybe';
+sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 FakeHls.instances = [];
 calls = qualityFetchCalls;
 ev('play(__qch)');
@@ -321,6 +326,7 @@ check('native HLS cycle 3 → 480p reloads video.src', qualityBtn.textContent ==
 ev('cycleQuality()');
 check('native HLS cycle 4 → Auto reloads master URL', qualityBtn.textContent === 'خودکار' && videoEl.src === qch.url, 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
 getEl('video').canPlayType = () => '';
+sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
 // Fetch failure (CORS blocked): the button stays hidden and
 // playback is unaffected — play() still loads the master URL.
 fetchShouldFail = true;
@@ -356,6 +362,14 @@ check('radio: feed rows load locally', await (async () => {
   const rows = await ev('getFeedRows("radio")');
   return rows.length === 60 && rows.some((r) => r.name === 'رادیو ایران');
 })());
+
+// --- 2026-12-12 recording (morteza08 PR #1) ---
+check('recording: button present with idle label', (() => {
+  ev('updateRecBtn()');
+  return getEl('recBtn').textContent.includes('ضبط');
+})(), getEl('recBtn').textContent);
+check('recording: inactive before start', ev('recIsActive()') === false);
+check('recording: time/size formatters', ev('recFmtTime(65000)') === '1:05' && ev('recFmtSize(1500000)') === '1.4 MB');
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -11,6 +11,8 @@ const SHELL = [
   './data.js',
   './styles.css',
   './hls.min.js',
+  './mp4-muxer.js',
+  './rec-mp4.js',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',

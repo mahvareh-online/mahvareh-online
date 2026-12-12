@@ -126,7 +126,10 @@ if (!hasSamples) {
   check('parseM3u us: >1000 entries', usParsed.length > 1000, String(usParsed.length));
 
   const fas = D.buildFeedRows('fas', { persiana: finalText, fas: fasText });
-  check('fas feed: 283 rows (matches server)', fas.length === 283, String(fas.length));
+  // Upstream drift 2026-12-12: iptv-org fas.m3u grew (283 -> 296
+  // two-source rows, abntv 17 -> 20, us 1387 -> 1405); the full
+  // merged fas feed still totals 470 (new rows dedupe/filter out).
+  check('fas feed: 296 rows (matches server)', fas.length === 296, String(fas.length));
   check('fas: has شبکه 3 (جایگزین)', fas.some((r) => r.name.includes('شبکه 3 (جایگزین)')));
   check('fas: has جم اسپورت', fas.some((r) => r.name === 'جم اسپورت'));
   check('fas: has بی‌بی‌سی فارسی (HD)', fas.some((r) => r.name.includes('بی‌بی‌سی فارسی (HD)')));
@@ -135,12 +138,12 @@ if (!hasSamples) {
   check('fas: no onetv.app rows', !fas.some((r) => r.url.includes('onetv.app')));
   check('fas: no duplicate urls', fas.length === new Set(fas.map((r) => r.url)).size);
   check('fas: all https', fas.every((r) => r.tier === 'https'));
-  check('fas: 17 abntv rows (Android hides exactly these)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 17,
+  check('fas: 20 abntv rows (Android hides exactly these)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 20,
     String(fas.filter((r) => D.isNoCorsUrl(r.url)).length));
 
   const us = D.buildFeedRows('us', { us: usText });
   const usHttps = us.filter((r) => r.tier === 'https');
-  check('us feed: 1387 https rows (server: ~1380)', usHttps.length === 1387, String(usHttps.length));
+  check('us feed: 1405 https rows (server: ~1400)', usHttps.length === 1405, String(usHttps.length));
   check('us: no .mpd rows', !us.some((r) => r.url.includes('.mpd')));
   check('us: no duplicate urls', us.length === new Set(us.map((r) => r.url)).size);
 }
@@ -522,7 +525,29 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v6', swSrc.includes("CACHE = 'mahvareh-v6'"));
+  check('PWA: sw cache bumped to mahvareh-v7-rec', swSrc.includes("CACHE = 'mahvareh-v7-rec'"));
+  check('PWA: rec scripts in sw shell precache',
+    swSrc.includes("'./mp4-muxer.js'") && swSrc.includes("'./rec-mp4.js'"));
+}
+
+// --- 2026-12-12 recording (morteza08 PR #1, merged into code repo;
+// ported from web/ into static/ so builds keep it) ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  check('recording: button + scripts in shell',
+    indexHtml.includes('id="recBtn"')
+    && indexHtml.includes('<script src="mp4-muxer.js"></script>')
+    && indexHtml.includes('<script src="rec-mp4.js"></script>'));
+  check('recording: capture paths present (FRAG_LOADED + MediaRecorder fallback)',
+    appSrc.includes('FRAG_LOADED') && appSrc.includes('MediaRecorder')
+    && appSrc.includes('startRecording') && appSrc.includes('stopRecording'));
+  check('recording: strings in all 5 languages',
+    ['recLabel', 'recStop', 'recSaved', 'recFail'].every(
+      (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  check('recording: mp4 remuxer files present in static/',
+    existsSync(join(STATIC, 'mp4-muxer.js')) && existsSync(join(STATIC, 'rec-mp4.js')));
+  check('recording: native HLS kept for Apple, hls.js first elsewhere',
+    appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || preferNativeHls())'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

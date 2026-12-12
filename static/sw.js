@@ -3,7 +3,7 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v6';
+const CACHE = 'mahvareh-v7-rec';
 const SHELL = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const SHELL = [
   './data.js',
   './styles.css',
   './hls.min.js',
+  './mp4-muxer.js',
+  './rec-mp4.js',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',
