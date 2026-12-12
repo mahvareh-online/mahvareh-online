@@ -39,13 +39,15 @@ const pagesTv = join(root, 'docs', 'tv');
 rmSync(pagesTv, { recursive: true, force: true });
 mkdirSync(pagesTv, { recursive: true });
 cpSync(join(root, 'static', 'tv'), pagesTv, { recursive: true });
-for (const f of ['data.js', 'hls.min.js', 'hidden.json', 'quality.json', 'icon-192.png', 'icon-512.png']) {
-  copyFileSync(join(root, 'static', f), join(pagesTv, f));
+for (const f of ['data.js', 'native-bridge.js', 'hls.min.js', 'hidden.json', 'quality.json', 'icon-192.png', 'icon-512.png']) {
+  const src = existsSync(join(root, 'static', f)) ? join(root, 'static', f) : join(root, 'web', f);
+  if (existsSync(src)) copyFileSync(src, join(pagesTv, f));
 }
 for (const f of ['index.html', 'manifest.webmanifest', 'app.js']) {
   const p = join(pagesTv, f);
   const text = readFileSync(p, 'utf-8')
     .replaceAll('../data.js', 'data.js')
+    .replaceAll('../native-bridge.js', 'native-bridge.js')
     .replaceAll('../hls.min.js', 'hls.min.js')
     .replaceAll('../hidden.json', 'hidden.json')
     .replaceAll('../quality.json', 'quality.json')
@@ -64,3 +66,16 @@ if (existsSync(logo)) {
   console.warn('logo: current file not found, logo.webp not written');
 }
 console.log('build: web/ -> dist/ + docs/app/ done');
+
+// Capacitor Android + Android TV bundle (dist-android/):
+//   dist-android/index.html       -> Phone / Tablet app (from docs/app/)
+//   dist-android/tv/index.html    -> Android TV Leanback app (from docs/tv/)
+// MainActivity.kt detects FEATURE_LEANBACK / UI_MODE_TYPE_TELEVISION and
+// opens /tv/index.html on TVs or /index.html on phones automatically.
+const distAndroid = join(root, 'dist-android');
+rmSync(distAndroid, { recursive: true, force: true });
+mkdirSync(distAndroid, { recursive: true });
+cpSync(pagesApp, distAndroid, { recursive: true });
+cpSync(pagesTv, join(distAndroid, 'tv'), { recursive: true });
+console.log('build: docs/app/ + docs/tv/ -> dist-android/ done');
+

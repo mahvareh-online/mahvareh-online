@@ -278,6 +278,11 @@ const audioName = document.getElementById('audioName');
 let NATIVE_HLS = false;
 try { NATIVE_HLS = !!video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) { NATIVE_HLS = false; }
 
+function hasNativePlayer() {
+  return !!(typeof window !== 'undefined' && window.NativeTv && typeof window.NativeTv.isNative === 'function' && window.NativeTv.isNative());
+}
+let nativePlaying = false;
+
 // --- State ---
 let hls = null;
 let playSeq = 0;
@@ -551,10 +556,13 @@ async function loadHidden() {
 // and (unless the TV browser plays HLS natively) the no-CORS hosts
 // removed — hls.js cannot play them. Favorites are NOT filtered.
 function visibleRows(rows) {
+  const native = hasNativePlayer();
+  const allowHttp = native && window.NativeTv.supportsHttp();
+  const allowNoCors = native && window.NativeTv.supportsNoCors();
   return rows.filter((c) => {
-    if (c.tier !== 'https') return false;
+    if (!allowHttp && c.tier !== 'https') return false;
     if (hiddenSet.has(c.feed + '|' + c.url)) return false;
-    if (!NATIVE_HLS && isNoCorsUrl(c.url)) return false;
+    if (!allowNoCors && !NATIVE_HLS && isNoCorsUrl(c.url)) return false;
     return true;
   });
 }
@@ -1200,6 +1208,11 @@ function fillEpgLines() {
 // app: a failed load leaves the <video> element in an error state
 // and every later play() rejects until the element is reset).
 function resetPlayer() {
+  nativePlaying = false;
+  try { document.documentElement.classList.remove('native-playing'); } catch (e) { /* ignore */ }
+  if (hasNativePlayer()) {
+    window.NativeTv.stop();
+  }
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
   video.removeAttribute('src');
@@ -1336,6 +1349,23 @@ let currentFail = null;
 // Shared by play() (the master URL) and cycleQuality() (a variant
 // URL, or the master URL for Auto).
 function loadStream(url, seq) {
+  if (hasNativePlayer()) {
+    nativePlaying = true;
+    try { document.documentElement.classList.add('native-playing'); } catch (e) { /* ignore */ }
+    const isRadio = !!(currentChannel && currentChannel.feed === 'radio');
+    window.NativeTv.play({
+      url,
+      title: currentChannel ? displayChannelName(currentChannel) : '',
+      subtitle: (currentChannel && currentChannel.group) || '',
+      logo: (currentChannel && currentChannel.logo) || '',
+      audioOnly: isRadio,
+      isTv: true,
+      bounds: { x: 0, y: 0, width: 0, height: 0, visible: !isRadio, fullscreen: true, behindWebView: true },
+    }).catch(() => {
+      if (seq === playSeq && currentFail) currentFail(S('playFail'));
+    });
+    return;
+  }
   const isHls = url.toLowerCase().includes('.m3u8');
   const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
   if (isHls && NATIVE_HLS) {
@@ -1369,6 +1399,11 @@ function cycleQuality() {
   if (qualityLevels.length <= 1 || !currentChannel) return;
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
+  if (hasNativePlayer() && nativePlaying) {
+    const targetHeight = qualitySel === 0 ? 0 : qualityLevels[qualitySel - 1].height;
+    window.NativeTv.setQuality(targetHeight);
+    return;
+  }
   // Reload the player with the chosen variant (or the master URL
   // for Auto). A variant playlist is single-bitrate, so it plays
   // fine on any player — native HLS included.
@@ -1579,7 +1614,76 @@ function detectLang() {
   return 'fa';
 }
 
+function zapChannel(delta) {
+  if (!channels.length) return;
+  const nextIdx = (lastGridIndex + delta + channels.length) % channels.length;
+  const next = channels[nextIdx];
+  if (next) play(next);
+}
+
+function bindNativeTvEvents() {
+  if (!hasNativePlayer()) return;
+  window.NativeTv.on('stateChange', (ev) => {
+    if (!currentChannel || !nativePlaying) return;
+    if (ev && ev.state === 'playing') {
+      altBtn.hidden = true;
+      setPlayerStatus(S('nowPlaying') + currentChannel.name);
+      setFocus('player', playerBtns().indexOf(backBtn));
+    } else if (ev && ev.state === 'buffering') {
+      setPlayerStatus(S('playing'));
+    }
+  });
+  window.NativeTv.on('tracks', (ev) => {
+    if (!currentChannel || !nativePlaying) return;
+    const levels = (ev && Array.isArray(ev.levels)) ? ev.levels : [];
+    if (levels.length > 1) {
+      qualityLevels = levels
+        .filter((l) => l && Number(l.height) > 0)
+        .map((l) => ({ height: Number(l.height), url: currentChannel.url }))
+        .sort((a, b) => b.height - a.height);
+      qualitySel = 0;
+      updateQualityBtn();
+    }
+  });
+  window.NativeTv.on('error', () => {
+    if (currentFail) currentFail(S('playFail'));
+  });
+  window.NativeTv.on('remoteKey', (ev) => {
+    const domKey = window.NativeTv.mapRemoteKeyToDomKey(ev && ev.key);
+    if (!domKey) return;
+    if (domKey === 'ChannelUp') {
+      if (playerOpen) zapChannel(1);
+      return;
+    }
+    if (domKey === 'ChannelDown') {
+      if (playerOpen) zapChannel(-1);
+      return;
+    }
+    if (domKey === 'MediaPlayPause') {
+      if (playerOpen) window.NativeTv.togglePlayPause();
+      return;
+    }
+    if (domKey === 'MediaPlay') {
+      if (playerOpen) window.NativeTv.resume();
+      return;
+    }
+    if (domKey === 'MediaPause') {
+      if (playerOpen) window.NativeTv.pause();
+      return;
+    }
+    if (domKey === 'MediaStop') {
+      if (playerOpen) exitPlayer();
+      return;
+    }
+    onKey({ key: domKey, type: 'native', preventDefault() {} });
+  });
+}
+
 (async function init() {
+  if (typeof window !== 'undefined' && window.NativeTv && typeof window.NativeTv.init === 'function') {
+    await window.NativeTv.init();
+    bindNativeTvEvents();
+  }
   applyLang(detectLang());
   sendEvent('app_open');
   if (searchClearBtn) searchClearBtn.hidden = true;

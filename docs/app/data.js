@@ -689,7 +689,10 @@ const REFRESH_AFTER_S = 12 * 3600;
 
 function isUnplayableUrl(url) {
   const u = String(url || '').toLowerCase().split(/[?#]/)[0];
-  return u.endsWith('.mpd') || u.includes('onetv.app') || DEAD_URLS.has(u);
+  const dashOk = typeof window !== 'undefined' && window.NativeTv
+    && typeof window.NativeTv.supportsDash === 'function'
+    && window.NativeTv.supportsDash();
+  return (!dashOk && u.endsWith('.mpd')) || u.includes('onetv.app') || DEAD_URLS.has(u);
 }
 
 // Same host rule as the server's noCorsConditions(): '://host/' and

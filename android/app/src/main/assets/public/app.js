@@ -1,0 +1,3167 @@
+// Watch Satellite TV — FULLY STATIC front-end (2026-12-01).
+// No backend, no /api/*, no Telegram Serverless, no initData, no auth.
+// The app fetches the public playlists DIRECTLY in the browser and
+// parses them client-side (data.js: FEEDS + parseM3u + filters). Both
+// playlist hosts (iptv-org.github.io, raw.githubusercontent.com) send
+// Access-Control-Allow-Origin: *, so no proxy is needed. Playback is
+// direct from the phone to the origin CDN via hls.js (or native HLS
+// on iOS Safari) — exactly as before.
+// Favorites live in localStorage (web) or Telegram CloudStorage
+// (Mini App, syncs across the user's devices). Language lives in
+// localStorage. Works identically inside Telegram and in a plain
+// browser — open the URL and it just works.
+// The ONE exception to "no backend calls": a fire-and-forget
+// anonymous analytics beacon (sendEvent, below) POSTs to the
+// same-origin /event endpoint. It carries no identity, no query
+// text and no auth — and if /event is missing (e.g. the app opened
+// directly from GitHub Pages, where it 404s) the app works
+// identically, just without analytics. See static/README.md.
+
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+// Inside Telegram only when initData is present: in a plain browser
+// the SDK object exists but initData is '' (and CloudStorage is dead).
+// NOTE: initData is used here ONLY as a boolean "are we inside
+// Telegram" flag, to decide whether to try CloudStorage for favorites.
+// It is never read, sent, or used for auth — the app makes no backend
+// calls and sends no auth headers anywhere.
+const IN_TELEGRAM = !!(tg && tg.initData);
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* plain browser */ } }
+// Device platform for the no-CORS filter ('android', 'ios', ...):
+// Android hides the no-CORS hosts (hls.js can't play them) while iOS
+// native HLS can. Outside Telegram, fall back to a UA test.
+const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
+  ? tg.platform.toLowerCase()
+  : (/android/i.test(navigator.userAgent || '') ? 'android' : '');
+
+function hasNativePlayer() {
+  return !!(typeof window !== 'undefined' && window.NativeTv && typeof window.NativeTv.isNative === 'function' && window.NativeTv.isNative());
+}
+let nativeFs = false;
+let nativePlaying = false;
+let nativeRecActive = false;
+let nativeRecTimer = null;
+
+// --- Anonymous usage analytics (Cloudflare only) ---
+// The app reports exactly ONE event: 'app_open', once per tab. That
+// is the only stat the app collects — how many users it has. No
+// play, search, favorite, report, or feed events are sent, and the
+// Worker only counts distinct users (total users) from app_open.
+// sendEvent(name) reports one aggregate event to the Worker
+// /event endpoint (ABSOLUTE URL, not same-origin) so stats are
+// recorded no matter where the app is opened from — the Worker URL,
+// GitHub Pages, or a local file. The Worker allows cross-origin
+// posts to /event (CORS *). ANONYMOUS by design: no IP, no Telegram
+// id, no persistent user id, no search query text, no free text of
+// any kind. The only identity is a random per-BROWSER id
+// (generated once, stored in localStorage — the same browser keeps
+// the same id across tabs and days, so the Worker counts real users,
+// not sessions; a new tab does NOT create a new user). Clearing
+// browser data resets it. Fire-and-forget: fetch({keepalive: true}),
+// no await, no retry, never throws. The payload is exactly
+// {event, session}.
+const EVENT_ALLOWLIST = new Set(['app_open']);
+const SESSION_KEY = 'msat_user';
+let sessionId = '';
+try { sessionId = localStorage.getItem(SESSION_KEY) || ''; } catch (e) { sessionId = ''; }
+if (!sessionId) {
+  try {
+    sessionId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : ('s' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+  } catch (e) {
+    sessionId = 's' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+  try { localStorage.setItem(SESSION_KEY, sessionId); } catch (e) { /* in-memory only */ }
+}
+
+function sendEvent(name) {
+  try {
+    if (!EVENT_ALLOWLIST.has(name)) return;
+    const body = { event: name, session: sessionId };
+    fetch('https://mahvareh-online.reza-shakeri.workers.dev/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) { /* analytics must never break the app */ }
+}
+
+const I18N = {
+  fa: {
+    brandTitle: 'ماهواره آنلاین',
+    brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
+    idleText: 'برای تماشا، یه شبکه رو انتخاب کن',
+    reportBtn: 'پخش نمی‌شه؟ گزارش بده',
+    statusPick: 'یه شبکه رو از لیست پایین انتخاب کن 👇',
+    searchPh: 'جستجوی شبکه…',
+    favChip: '⭐ علاقه‌مندی‌ها',
+    searching: 'در حال جستجو…',
+    fasLabel: '🇮🇷 ایران',
+    loading: 'در حال بارگذاری شبکه‌ها…',
+    noChannels: 'شبکه‌ای پیدا نشد.',
+    noFav: 'هنوز شبکه‌ای رو به علاقه‌مندی‌ها اضافه نکردی — روی ستاره‌ی کنار هر شبکه بزن.',
+    favSaveFail: 'نتونستم علاقه‌مندی رو ذخیره کنم.',
+    reportHint: 'چت پشتیبانی باز شد — نام شبکه رو بفرست تا بررسی کنیم.',
+    loadFail: 'خطا در بارگذاری شبکه‌ها — دوباره امتحان کن.',
+    playing: 'در حال پخش…',
+    nowPlaying: 'در حال پخش: ',
+    playFail: 'پخش نشد — بعضی شبکه‌ها با فیلترشکن پخش می‌شن، بعضی‌ها بدون اون. یه بار با فیلترشکن روشن امتحان کن، اگه نشد یه شبکه‌ی دیگه رو امتحان کن.',
+    playFailShort: 'پخش نشد — یه بار با فیلترشکن روشن امتحان کن.',
+    empty: 'چیزی پیدا نشد.',
+    note: 'فقط شبکه‌هایی نشون داده می‌شن که مستقیم توی گوشی پخش می‌شن. اگه شبکه‌ای پخش نشد، دکمه‌ی «گزارش بده» رو بزن تا چت پشتیبانی باز بشه.',
+    favLabel: 'علاقه‌مندی',
+    tryOther: 'منبع دیگه رو امتحان کن',
+    altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
+    fsEnter: 'تمام صفحه',
+    fsExit: 'خروج از تمام صفحه',
+    qualityAuto: 'خودکار',
+    continueTitle: 'ادامه‌ی تماشا',
+    audioOnly: 'فقط صدا',
+    pipLabel: 'تصویر در تصویر',
+    sleepLabel: 'تایمر خواب',
+    sleepOff: 'خاموش',
+    sleepDone: 'تایمر خواب تموم شد — پخش متوقف شد.',
+    shareLabel: 'اشتراک‌گذاری',
+    linkCopied: 'لینک کانال کپی شد.',
+    recLabel: 'ضبط',
+    recStop: 'توقف ضبط',
+    recRecording: 'در حال ضبط',
+    recSaved: 'ضبط ذخیره شد.',
+    recFail: 'ضبط ممکن نشد — این مرورگر یا این شبکه ضبط رو پشتیبانی نمی‌کنه.',
+    recNotSupported: 'ضبط تو این مرورگر پشتیبانی نمی‌شه.',
+    recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
+    recStoppedNewChannel: 'ضبط متوقف شد چون کانال عوض شد — بخش ضبط‌شده دانلود شد.',
+    recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
+    recSegOffset: 'ضبط تکه‌ای ممکنه چند ثانیه با چیزی که می‌بینی اختلاف داشته باشه',
+    radioLabel: '📻 رادیو',
+    epgNow: 'الان',
+    epgNext: 'بعدی',
+    installIosTitle: 'نصب روی آیفون',
+    installIosStep1: 'دکمه‌ی Share (مربع با فلش به بالا) رو بزن',
+    installIosStep2: 'گزینه‌ی «Add to Home Screen» رو انتخاب کن',
+    installIosStep3: 'دکمه‌ی Add رو بزن — آیکون ماهواره آنلاین میاد روی هوم‌اسکرین',
+    installAndroidHint: 'برای نصب، از منوی مرورگر گزینه‌ی «Install app» رو بزن',
+    installClose: 'باشه',
+  },
+  en: {
+    brandTitle: 'Watch Satellite TV',
+    brandSub: 'Live satellite TV channels, no dish',
+    idleText: 'Pick a channel to watch',
+    reportBtn: 'Not playing? Report it',
+    statusPick: 'Pick a channel from the list below 👇',
+    searchPh: 'Search channels…',
+    favChip: '⭐ Favorites',
+    searching: 'Searching…',
+    fasLabel: '🇮🇷 Iran',
+    loading: 'Loading channels…',
+    noChannels: 'No channels found.',
+    noFav: 'You haven’t added any favorites yet — tap the star next to a channel.',
+    favSaveFail: 'Couldn’t save the favorite.',
+    reportHint: 'Support chat opened — send the channel name so we can check it.',
+    loadFail: 'Failed to load channels — try again.',
+    playing: 'Playing…',
+    nowPlaying: 'Now playing: ',
+    playFail: 'Couldn’t play — some channels need a VPN, others don’t. Try once with your VPN on; if it still doesn’t play, try another channel.',
+    playFailShort: 'Couldn’t play — try once with your VPN on.',
+    empty: 'Nothing found.',
+    note: 'Only channels that play directly on your phone are shown. If a channel doesn’t play, tap “Report it” to open the support chat.',
+    favLabel: 'Favorite',
+    tryOther: 'Try another source',
+    altNone: 'No other source found for this channel.',
+    fsEnter: 'Fullscreen',
+    fsExit: 'Exit fullscreen',
+    qualityAuto: 'Auto',
+    continueTitle: 'Continue watching',
+    audioOnly: 'Audio only',
+    pipLabel: 'Picture in picture',
+    sleepLabel: 'Sleep timer',
+    sleepOff: 'Off',
+    sleepDone: 'Sleep timer finished — playback stopped.',
+    shareLabel: 'Share',
+    linkCopied: 'Channel link copied.',
+    recLabel: 'Record',
+    recStop: 'Stop recording',
+    recRecording: 'Recording',
+    recSaved: 'Recording saved.',
+    recFail: 'Recording failed — this browser or channel does not support recording.',
+    recNotSupported: 'Recording is not supported in this browser.',
+    recNoChannel: 'Play a channel first, then tap Record.',
+    recStoppedNewChannel: 'Recording stopped because the channel changed — the recorded part was downloaded.',
+    recSegmentMode: 'Recording segments (TS)…',
+    recSegOffset: 'Segment recording may be a few seconds ahead of what you see',
+    radioLabel: '📻 Radio',
+    epgNow: 'Now',
+    epgNext: 'Next',
+    installIosTitle: 'Install on iPhone',
+    installIosStep1: 'Tap the Share button (square with an arrow pointing up)',
+    installIosStep2: 'Choose “Add to Home Screen”',
+    installIosStep3: 'Tap Add — the Satellite Online icon appears on your home screen',
+    installAndroidHint: 'To install, open the browser menu and choose “Install app”',
+    installClose: 'Got it',
+  },
+  zh: {
+    brandTitle: '卫星直播',
+    brandSub: '卫星电视频道直播，无需卫星锅',
+    idleText: '选择一个频道开始观看',
+    reportBtn: '无法播放？请报告',
+    statusPick: '从下方列表中选择一个频道 👇',
+    searchPh: '搜索频道…',
+    favChip: '⭐ 收藏',
+    searching: '正在搜索…',
+    fasLabel: '🇮🇷 伊朗',
+    loading: '正在加载频道…',
+    noChannels: '未找到频道。',
+    noFav: '你还没有收藏任何频道——点击频道旁的星标即可收藏。',
+    favSaveFail: '无法保存收藏。',
+    reportHint: '客服聊天已打开——请发送频道名称以便我们核查。',
+    loadFail: '加载频道失败——请重试。',
+    playing: '正在播放…',
+    nowPlaying: '正在播放：',
+    playFail: '无法播放——有些频道需要 VPN，有些不需要。请开启 VPN 再试一次，如果还是不行，请试试其他频道。',
+    playFailShort: '无法播放——请开启 VPN 再试一次。',
+    empty: '未找到内容。',
+    note: '仅显示可在手机上直接播放的频道。如果某个频道无法播放，请点击“报告”打开客服聊天。',
+    favLabel: '收藏',
+    tryOther: '试试其他来源',
+    altNone: '没有找到该频道的其他来源。',
+    fsEnter: '全屏',
+    fsExit: '退出全屏',
+    qualityAuto: '自动',
+    continueTitle: '继续观看',
+    audioOnly: '仅音频',
+    pipLabel: '画中画',
+    sleepLabel: '睡眠定时',
+    sleepOff: '关闭',
+    sleepDone: '睡眠定时结束——已停止播放。',
+    shareLabel: '分享',
+    linkCopied: '频道链接已复制。',
+    recLabel: '录制',
+    recStop: '停止录制',
+    recRecording: '正在录制',
+    recSaved: '录制已保存。',
+    recFail: '无法录制——此浏览器或频道不支持录制。',
+    recNotSupported: '此浏览器不支持录制。',
+    recNoChannel: '请先播放一个频道，再点击录制。',
+    recStoppedNewChannel: '频道已切换，录制停止——已录制的部分已下载。',
+    recSegmentMode: '正在分段录制 (TS)…',
+    recSegOffset: '分段录制可能比您看到的画面快几秒',
+    radioLabel: '📻 广播',
+    epgNow: '正在播出',
+    epgNext: '接下来',
+    installIosTitle: '在 iPhone 上安装',
+    installIosStep1: '点击分享按钮（带向上箭头的方框）',
+    installIosStep2: '选择“添加到主屏幕”',
+    installIosStep3: '点击“添加”——“卫星在线”图标会出现在主屏幕上',
+    installAndroidHint: '要安装，请打开浏览器菜单并选择“安装应用”',
+    installClose: '知道了',
+  },
+  ar: {
+    brandTitle: 'البث الفضائي المباشر',
+    brandSub: 'قنوات فضائية مباشرة، بدون طبق',
+    idleText: 'اختر قناة للمشاهدة',
+    reportBtn: 'لا يعمل؟ أبلغ عنه',
+    statusPick: 'اختر قناة من القائمة أدناه 👇',
+    searchPh: 'ابحث عن قناة…',
+    favChip: '⭐ المفضلة',
+    searching: 'جارٍ البحث…',
+    fasLabel: '🇮🇷 إيران',
+    loading: 'جارٍ تحميل القنوات…',
+    noChannels: 'لم يتم العثور على قنوات.',
+    noFav: 'لم تضف أي قناة إلى المفضلة بعد — اضغط على النجمة بجانب أي قناة.',
+    favSaveFail: 'تعذّر حفظ القناة في المفضلة.',
+    reportHint: 'تم فتح محادثة الدعم — أرسل اسم القناة لنراجعها.',
+    loadFail: 'تعذّر تحميل القنوات — حاول مجدداً.',
+    playing: 'جارٍ التشغيل…',
+    nowPlaying: 'يُعرض الآن: ',
+    playFail: 'تعذّر التشغيل — بعض القنوات تحتاج VPN وبعضها لا. جرّب مرة مع تشغيل VPN، وإن لم يعمل جرّب قناة أخرى.',
+    playFailShort: 'تعذّر التشغيل — جرّب مرة مع تشغيل VPN.',
+    empty: 'لم يتم العثور على شيء.',
+    note: 'تُعرض فقط القنوات التي تعمل مباشرة على هاتفك. إذا لم تعمل قناة، اضغط «أبلغ عنه» لفتح محادثة الدعم.',
+    favLabel: 'مفضلة',
+    tryOther: 'جرّب مصدرًا آخر',
+    altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
+    fsEnter: 'ملء الشاشة',
+    fsExit: 'الخروج من ملء الشاشة',
+    qualityAuto: 'تلقائي',
+    continueTitle: 'متابعة المشاهدة',
+    audioOnly: 'الصوت فقط',
+    pipLabel: 'صورة داخل صورة',
+    sleepLabel: 'مؤقت النوم',
+    sleepOff: 'إيقاف',
+    sleepDone: 'انتهى مؤقت النوم — توقف التشغيل.',
+    shareLabel: 'مشاركة',
+    linkCopied: 'تم نسخ رابط القناة.',
+    recLabel: 'تسجيل',
+    recStop: 'إيقاف التسجيل',
+    recRecording: 'جارٍ التسجيل',
+    recSaved: 'تم حفظ التسجيل.',
+    recFail: 'تعذّر التسجيل — هذا المتصفح أو هذه القناة لا يدعم التسجيل.',
+    recNotSupported: 'التسجيل غير مدعوم في هذا المتصفح.',
+    recNoChannel: 'شغّل قناة أولاً، ثم اضغط «تسجيل».',
+    recStoppedNewChannel: 'توقف التسجيل لأن القناة تغيّرت — تم تنزيل الجزء المسجّل.',
+    recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
+    recSegOffset: 'قد يكون تسجيل المقاطع متقدماً بضع ثوانٍ عما تشاهده',
+    radioLabel: '📻 راديو',
+    epgNow: 'الآن',
+    epgNext: 'التالي',
+    installIosTitle: 'التثبيت على آيفون',
+    installIosStep1: 'اضغط على زر المشاركة (مربع بسهم لأعلى)',
+    installIosStep2: 'اختر «إضافة إلى الشاشة الرئيسية»',
+    installIosStep3: 'اضغط «إضافة» — ستظهر أيقونة «الأقمار الصناعية أونلاين» على شاشتك الرئيسية',
+    installAndroidHint: 'للتثبيت، افتح قائمة المتصفح واختر «تثبيت التطبيق»',
+    installClose: 'حسنًا',
+  },
+  ru: {
+    brandTitle: 'Спутниковое ТВ',
+    brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
+    idleText: 'Выберите канал для просмотра',
+    reportBtn: 'Не работает? Сообщить',
+    statusPick: 'Выберите канал из списка ниже 👇',
+    searchPh: 'Поиск каналов…',
+    favChip: '⭐ Избранное',
+    searching: 'Поиск…',
+    fasLabel: '🇮🇷 Иран',
+    loading: 'Загрузка каналов…',
+    noChannels: 'Каналы не найдены.',
+    noFav: 'У вас пока нет избранного — нажмите на звезду рядом с каналом.',
+    favSaveFail: 'Не удалось сохранить в избранное.',
+    reportHint: 'Чат поддержки открыт — пришлите название канала, мы проверим.',
+    loadFail: 'Не удалось загрузить каналы — попробуйте ещё раз.',
+    playing: 'Воспроизведение…',
+    nowPlaying: 'Сейчас играет: ',
+    playFail: 'Не удалось воспроизвести — некоторым каналам нужен VPN, а некоторым нет. Попробуйте один раз с включённым VPN, а если не получится — другой канал.',
+    playFailShort: 'Не удалось воспроизвести — попробуйте один раз с включённым VPN.',
+    empty: 'Ничего не найдено.',
+    note: 'Показаны только каналы, которые играют прямо на телефоне. Если канал не работает, нажмите «Сообщить», чтобы открыть чат поддержки.',
+    favLabel: 'В избранное',
+    tryOther: 'Другой источник',
+    altNone: 'Других источников для этого канала нет.',
+    fsEnter: 'На весь экран',
+    fsExit: 'Выйти из полноэкранного режима',
+    qualityAuto: 'Авто',
+    continueTitle: 'Продолжить просмотр',
+    audioOnly: 'Только звук',
+    pipLabel: 'Картинка в картинке',
+    sleepLabel: 'Таймер сна',
+    sleepOff: 'Выкл',
+    sleepDone: 'Таймер сна завершён — воспроизведение остановлено.',
+    shareLabel: 'Поделиться',
+    linkCopied: 'Ссылка на канал скопирована.',
+    recLabel: 'Запись',
+    recStop: 'Остановить запись',
+    recRecording: 'Идёт запись',
+    recSaved: 'Запись сохранена.',
+    recFail: 'Запись не удалась — этот браузер или канал не поддерживает запись.',
+    recNotSupported: 'Запись не поддерживается в этом браузере.',
+    recNoChannel: 'Сначала запустите канал, затем нажмите «Запись».',
+    recStoppedNewChannel: 'Запись остановлена: канал сменился — записанная часть скачана.',
+    recSegmentMode: 'Запись сегментов (TS)…',
+    recSegOffset: 'Запись сегментов может на несколько секунд опережать то, что вы видите',
+    radioLabel: '📻 Радио',
+    epgNow: 'Сейчас',
+    epgNext: 'Далее',
+    installIosTitle: 'Установка на iPhone',
+    installIosStep1: 'Нажмите кнопку «Поделиться» (квадрат со стрелкой вверх)',
+    installIosStep2: 'Выберите «На экран „Домой“»',
+    installIosStep3: 'Нажмите «Добавить» — значок «Спутник онлайн» появится на главном экране',
+    installAndroidHint: 'Чтобы установить, откройте меню браузера и выберите «Установить приложение»',
+    installClose: 'Понятно',
+  },
+};
+
+const RTL_LANGS = new Set(['fa', 'ar']);
+const NUM_LOCALES = { fa: 'fa-IR', en: 'en-US', zh: 'zh-CN', ar: 'ar', ru: 'ru-RU' };
+const LANG_KEY = 'msat_lang';
+const FAV_LS_KEY = 'msat_favs_v1';
+// CloudStorage keys (Mini App only): the favorites JSON is chunked
+// because a CloudStorage value holds ~4 KB; 3,000 chars per chunk.
+const FAV_CS_KEY = 'msat_favs_v1';
+const CS_CHUNK = 3000;
+const CS_TIMEOUT_MS = 3000;
+
+let lang = 'fa';
+
+function S(key) {
+  return (I18N[lang] && I18N[lang][key]) || I18N.fa[key] || '';
+}
+
+function num(n) {
+  return Number(n || 0).toLocaleString(NUM_LOCALES[lang] || 'fa-IR');
+}
+
+function countText(n) {
+  const s = num(n);
+  if (lang === 'en') return n === 1 ? '1 channel' : s + ' channels';
+  if (lang === 'zh') return s + ' 个频道';
+  if (lang === 'ar') {
+    if (n === 1) return 'قناة واحدة';
+    if (n === 2) return 'قناتان';
+    if (n >= 3 && n <= 10) return s + ' قنوات';
+    return s + ' قناة';
+  }
+  if (lang === 'ru') {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return s + ' канал';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return s + ' канала';
+    return s + ' каналов';
+  }
+  return s + ' شبکه';
+}
+
+const video = document.getElementById('video');
+const listEl = document.getElementById('list');
+const chipsEl = document.getElementById('chips');
+const searchEl = document.getElementById('search');
+const statusEl = document.getElementById('status');
+const countEl = document.getElementById('count');
+const emptyEl = document.getElementById('empty');
+const nowPlayingEl = document.getElementById('nowPlaying');
+const npNameEl = document.getElementById('npName');
+const npGroupEl = document.getElementById('npGroup');
+const favBtn = document.getElementById('favBtn');
+const qualityBtn = document.getElementById('qualityBtn');
+const reportBtn = document.getElementById('reportBtn');
+const idleOverlay = document.getElementById('idleOverlay');
+const videoWrap = document.querySelector('.video-wrap');
+const fsBtn = document.getElementById('fsBtn');
+const audioBtn = document.getElementById('audioBtn');
+const pipBtn = document.getElementById('pipBtn');
+const sleepBtn = document.getElementById('sleepBtn');
+const shareBtn = document.getElementById('shareBtn');
+const recBtn = document.getElementById('recBtn');
+const audioOverlay = document.getElementById('audioOverlay');
+const audioLogo = document.getElementById('audioLogo');
+const audioName = document.getElementById('audioName');
+const continueSection = document.getElementById('continueSection');
+const continueTitleEl = document.getElementById('continueTitle');
+const continueRow = document.getElementById('continueRow');
+const npEpgEl = document.getElementById('npEpg');
+
+// Fullscreen: the native fullscreen button is dead inside Telegram's
+// Android WebView (the WebView never implements the fullscreen API, so
+// Chromium greys the button out). This custom button tries real
+// fullscreen first (desktop Chrome, iOS webkitEnterFullscreen) and
+// falls back to a CSS "pseudo-fullscreen" that fills the viewport,
+// plus WebApp.requestFullscreen() to hide Telegram's own chrome, and
+// the Telegram Back button to exit (Android system back fires it).
+let pseudoFs = false;
+
+function syncFsBtn() {
+  const active = nativeFs || pseudoFs || !!document.fullscreenElement;
+  fsBtn.textContent = active ? '✕' : '⛶';
+  fsBtn.setAttribute('aria-label', active ? S('fsExit') : S('fsEnter'));
+}
+
+async function enterRealFullscreen() {
+  try {
+    if (video.requestFullscreen) {
+      const p = video.requestFullscreen();
+      if (p && p.catch) await p;
+      return !!document.fullscreenElement;
+    }
+  } catch (e) { /* no fullscreen support in this WebView */ }
+  try {
+    if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return true; }
+  } catch (e) { /* iOS only */ }
+  return false;
+}
+
+function enterPseudoFullscreen() {
+  pseudoFs = true;
+  videoWrap.classList.add('fs-fallback');
+  try { if (tg && tg.requestFullscreen) tg.requestFullscreen(); } catch (e) { /* optional */ }
+  try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) { /* optional */ }
+  syncFsBtn();
+}
+
+function exitPseudoFullscreen() {
+  pseudoFs = false;
+  videoWrap.classList.remove('fs-fallback');
+  try { if (tg && tg.exitFullscreen) tg.exitFullscreen(); } catch (e) { /* optional */ }
+  try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) { /* optional */ }
+  syncFsBtn();
+}
+
+function syncNativeSurfaceBounds() {
+  if (!hasNativePlayer() || !nativePlaying) return;
+  window.NativeTv.syncVideoBounds(videoWrap, {
+    visible: !audioOnly,
+    fullscreen: nativeFs,
+    behindWebView: true,
+  });
+}
+
+async function toggleFullscreen() {
+  if (hasNativePlayer()) {
+    nativeFs = !nativeFs;
+    try { document.documentElement.classList.toggle('native-fullscreen', nativeFs); } catch (e) { /* ignore */ }
+    await window.NativeTv.setFullscreen(nativeFs);
+    syncNativeSurfaceBounds();
+    syncFsBtn();
+    return;
+  }
+  if (pseudoFs) { exitPseudoFullscreen(); return; }
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch (e) { /* already out */ }
+    return;
+  }
+  if (!(await enterRealFullscreen())) enterPseudoFullscreen();
+  syncFsBtn();
+}
+
+fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
+document.addEventListener('fullscreenchange', syncFsBtn);
+try { if (tg && tg.onEvent) tg.onEvent('backButtonClicked', () => { if (pseudoFs) exitPseudoFullscreen(); }); } catch (e) { /* optional */ }
+syncFsBtn();
+const langSelect = document.getElementById('langSelect');
+const failActionsEl = document.getElementById('failActions');
+const altBtn = document.getElementById('altBtn');
+
+let hls = null;
+let currentFeed = 'fas';
+let channels = [];
+// Pagination (client-side now): the feed's full row list lives in
+// memory; the list renders PAGE_SIZE at a time, more on scroll.
+const PAGE_SIZE = 100;
+let renderedCount = 0;
+let feedTotal = 0;
+let hasMore = false;
+// URLs already tried (and failed) for the current channel, so «منبع
+// دیگه» never replays the same dead stream twice.
+let triedUrls = new Set();
+// Favorites: Map id -> channel snapshot (name/logo/group/url), so the
+// favorites chip renders even when its feed was never loaded.
+let favorites = new Map();
+let currentChannel = null;
+let query = '';
+let allResults = [];
+let searchTimer = null;
+let searchSeq = 0;
+// List phases ('loading' | 'ready' | 'error'), tracked separately
+// for the feed and for search so renderList can tell "still
+// fetching" (skeleton loader) apart from "loaded but empty"
+// («چیزی پیدا نشد») and from a load error (status line only).
+// feedPhase starts 'loading': the first render happens before
+// loadFeed() runs, and it must show the loader, not the empty
+// text (Reza's screenshot, 2026-12-12).
+let feedPhase = 'loading';
+let searchPhase = 'ready';
+
+// --- Feed cache: feedKey -> { rows, fetchedAt } (in-memory, 12h TTL) ---
+const feedCache = new Map();
+// Hidden list: Set of 'feed|url' from hidden.json (currently empty —
+// the 151 old hidden flags live only in the tgcloud DB; see README).
+let hiddenSet = new Set();
+let hiddenLoaded = false;
+
+async function loadHidden() {
+  try {
+    const res = await fetch('hidden.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.hidden || []);
+    hiddenSet = new Set(list.map((h) => (h.feed || '') + '|' + (h.url || '')));
+  } catch (e) { hiddenSet = new Set(); }
+  hiddenLoaded = true;
+}
+
+// Rows the user may actually see: https only (an http stream cannot
+// play inside the https page — mixed content), hidden rows removed,
+// and on Android the no-CORS hosts removed (hls.js can't play them;
+// iOS native HLS can). Favorites are NOT filtered here — the server
+// didn't filter them either, and the user chose them explicitly.
+function visibleRows(rows) {
+  const native = hasNativePlayer();
+  const allowHttp = native && window.NativeTv.supportsHttp();
+  const allowNoCors = native && window.NativeTv.supportsNoCors();
+  const android = PLATFORM === 'android';
+  return rows.filter((c) => {
+    if (!allowHttp && c.tier !== 'https') return false;
+    if (hiddenSet.has(c.feed + '|' + c.url)) return false;
+    if (!allowNoCors && android && isNoCorsUrl(c.url)) return false;
+    return true;
+  });
+}
+
+async function fetchFeedRows(feedKey) {
+  const def = FEEDS[feedKey];
+  if (!def) return [];
+  const sources = def.sources || [{ key: feedKey, url: def.url }];
+  const texts = {};
+  // Sources are fetched in parallel; one failing source must not kill
+  // the feed (fas has two sources — persiana alone still yields rows).
+  // Each fetch has a 12s timeout: a plain fetch() never times out, and
+  // on a stalled VPN connection it can hang forever, which used to
+  // leave «منبع دیگه» stuck on «در حال جستجو» (the full search awaits
+  // every feed). A timed-out source just contributes nothing.
+  await Promise.all(sources.map(async (src) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await fetch(src.url, { signal: ctrl.signal });
+      if (!res.ok) throw new Error('playlist fetch failed: ' + res.status);
+      texts[src.key] = await res.text();
+    } catch (e) {
+      console.warn('feed source failed', feedKey, src.key, e);
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
+  if (Object.keys(texts).length === 0) throw new Error('playlist fetch failed');
+  return buildFeedRows(feedKey, texts);
+}
+
+// True when getFeedRows would answer from cache without a network
+// fetch — loadFeed uses it to skip the skeleton on cached feeds.
+function isFeedFresh(feedKey) {
+  const cached = feedCache.get(feedKey);
+  return !!cached && Date.now() - cached.fetchedAt < REFRESH_AFTER_S * 1000;
+}
+
+async function getFeedRows(feedKey, { force = false } = {}) {
+  const now = Date.now();
+  const cached = feedCache.get(feedKey);
+  if (cached && !force && now - cached.fetchedAt < REFRESH_AFTER_S * 1000) return cached.rows;
+  try {
+    const rows = await fetchFeedRows(feedKey);
+    feedCache.set(feedKey, { rows, fetchedAt: now });
+    return rows;
+  } catch (e) {
+    // A failed refresh still serves the stale cache, if any.
+    if (cached) return cached.rows;
+    throw e;
+  }
+}
+
+// --- Favorites store: localStorage (web) or Telegram CloudStorage ---
+// CloudStorage is the Telegram WebView's per-user key-value store —
+// client-side SDK only, no bot token, syncs across the user's
+// devices. Values hold ~4 KB, so the favorites JSON is chunked.
+// Any CloudStorage error/timeout falls back to localStorage for the
+// rest of the session (flag below). NOTE: the CloudStorage path could
+// not be verified from this VM (no Telegram WebView here) — the
+// fallback is automatic, but Reza's phone test is the real proof.
+const hasCloudStorage = IN_TELEGRAM && tg && tg.CloudStorage
+  && typeof tg.CloudStorage.getItem === 'function'
+  && typeof tg.CloudStorage.setItem === 'function';
+let favBackend = hasCloudStorage ? 'cloud' : 'local';
+
+function csCall(method, key, value) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; reject(new Error('cloudstorage timeout')); } }, CS_TIMEOUT_MS);
+    try {
+      const cb = (err, res) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (err) reject(new Error(String(err)));
+        else resolve(res);
+      };
+      if (method === 'get') tg.CloudStorage.getItem(key, cb);
+      else if (method === 'set') tg.CloudStorage.setItem(key, value, cb);
+      else if (method === 'remove') tg.CloudStorage.removeItem(key, cb);
+    } catch (e) {
+      if (!done) { done = true; clearTimeout(timer); reject(e); }
+    }
+  });
+}
+
+function favsToJson() {
+  return JSON.stringify([...favorites.values()]);
+}
+
+function favsFromJson(text) {
+  try {
+    const arr = JSON.parse(text || '[]');
+    if (!Array.isArray(arr)) return new Map();
+    return new Map(arr.filter((c) => c && c.id && c.url).map((c) => [c.id, c]));
+  } catch (e) { return new Map(); }
+}
+
+async function loadFavsCloud() {
+  const countRaw = await csCall('get', FAV_CS_KEY);
+  const count = parseInt(countRaw || '0', 10);
+  if (!count || count < 0) return new Map();
+  const parts = [];
+  for (let i = 0; i < count; i++) {
+    parts.push(await csCall('get', FAV_CS_KEY + ':' + i));
+  }
+  return favsFromJson(parts.join(''));
+}
+
+async function saveFavsCloud() {
+  const json = favsToJson();
+  const chunks = [];
+  for (let i = 0; i < json.length; i += CS_CHUNK) chunks.push(json.slice(i, i + CS_CHUNK));
+  const prevRaw = await csCall('get', FAV_CS_KEY).catch(() => '0');
+  const prev = parseInt(prevRaw || '0', 10) || 0;
+  await csCall('set', FAV_CS_KEY, String(chunks.length));
+  for (let i = 0; i < chunks.length; i++) {
+    await csCall('set', FAV_CS_KEY + ':' + i, chunks[i]);
+  }
+  for (let i = chunks.length; i < prev; i++) {
+    await csCall('remove', FAV_CS_KEY + ':' + i).catch(() => {});
+  }
+}
+
+function loadFavsLocal() {
+  try {
+    return favsFromJson(localStorage.getItem(FAV_LS_KEY) || '[]');
+  } catch (e) { return new Map(); }
+}
+
+function saveFavsLocal() {
+  try { localStorage.setItem(FAV_LS_KEY, favsToJson()); } catch (e) { /* storage unavailable */ }
+}
+
+async function loadFavorites() {
+  if (favBackend === 'cloud') {
+    try {
+      favorites = await loadFavsCloud();
+      // One-time adoption: favorites made in the web version move
+      // into CloudStorage the first time the Mini App opens.
+      if (favorites.size === 0) {
+        const local = loadFavsLocal();
+        if (local.size > 0) {
+          favorites = local;
+          await saveFavsCloud().catch(() => {});
+        }
+      }
+      return;
+    } catch (e) {
+      console.warn('CloudStorage failed, falling back to localStorage', e);
+      favBackend = 'local';
+    }
+  }
+  favorites = loadFavsLocal();
+}
+
+async function saveFavorites() {
+  try {
+    if (favBackend === 'cloud') await saveFavsCloud();
+    else saveFavsLocal();
+  } catch (e) {
+    if (favBackend === 'cloud') {
+      console.warn('CloudStorage save failed, falling back to localStorage', e);
+      favBackend = 'local';
+      saveFavsLocal();
+    } else {
+      setStatus(S('favSaveFail'), true);
+    }
+  }
+}
+
+function setStatus(text, isError) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle('error', !!isError);
+}
+
+function applyLang(l) {
+  if (!I18N[l]) l = 'fa';
+  lang = l;
+  document.documentElement.lang = l;
+  document.documentElement.dir = RTL_LANGS.has(l) ? 'rtl' : 'ltr';
+  document.title = S('brandTitle');
+  document.getElementById('brandTitle').textContent = S('brandTitle');
+  document.getElementById('brandSub').textContent = S('brandSub');
+  document.getElementById('idleText').textContent = S('idleText');
+  reportBtn.textContent = S('reportBtn');
+  altBtn.textContent = S('tryOther');
+  if (audioBtn) { audioBtn.textContent = '🎧 ' + S('audioOnly'); audioBtn.setAttribute('aria-label', S('audioOnly')); }
+  if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
+  if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
+  if (recBtn) updateRecBtn();
+  if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
+  updateSleepBtn();
+  searchEl.placeholder = S('searchPh');
+  searchEl.setAttribute('aria-label', S('searchPh'));
+  emptyEl.textContent = S('empty');
+  document.getElementById('noteText').textContent = S('note');
+  if (langSelect) langSelect.value = l;
+  if (!currentChannel) setStatus(S('statusPick'));
+  try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* storage unavailable */ }
+  renderChips();
+  renderList();
+}
+
+function feedList() {
+  return fetchableFeeds().map((key) => ({
+    key,
+    label: key === 'fas' ? S('fasLabel') : (key === 'radio' ? S('radioLabel') : FEEDS[key].label),
+  }));
+}
+
+function renderChips() {
+  chipsEl.innerHTML = '';
+  const all = [{ key: 'fav', label: S('favChip') }].concat(feedList());
+  all.forEach((f) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (currentFeed === f.key ? ' active' : '');
+    b.textContent = f.label;
+    b.addEventListener('click', () => {
+      currentFeed = f.key;
+      searchEl.value = '';
+      query = '';
+      clearTimeout(searchTimer);
+      searchSeq++;
+      allResults = [];
+      renderChips();
+      loadFeed();
+    });
+    chipsEl.appendChild(b);
+  });
+}
+
+function filtered() {
+  // Any search query (2+ chars) searches ALL feeds (client-side);
+  // with no query, the current feed's own list is shown.
+  if (query.trim().length >= 2) return allResults;
+  return channels;
+}
+
+function playIcon() {
+  const s = document.createElement('span');
+  s.className = 'item-play';
+  s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  return s;
+}
+
+// Quality badge (1080p / 720p / SD …) beside the channel name.
+// Probed fas heights come from quality.json (merged in data.js via
+// setQualityMap); other feeds use the quality marker in the name.
+// Unknown quality -> null (no badge, never a guess).
+function qualityBadge(c) {
+  const q = channelQuality(c);
+  if (!q) return null;
+  const b = document.createElement('span');
+  b.className = 'quality-badge' + (q.height >= 720 ? ' hd' : '');
+  b.textContent = q.label;
+  b.setAttribute('aria-label', q.label);
+  return b;
+}
+
+async function loadQualityMap() {
+  try {
+    const res = await fetch('quality.json');
+    if (!res.ok) return;
+    setQualityMap(await res.json());
+  } catch (e) { /* badges fall back to name markers only */ }
+}
+
+function appendRows(rows) {
+  rows.forEach((c) => {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'item' + (currentChannel && currentChannel.id === c.id ? ' playing' : '');
+    // Logo missing or broken -> red play tile (no app-logo fallback).
+    const logoEl = c.logo ? document.createElement('img') : playIcon();
+    if (c.logo) {
+      logoEl.className = 'item-logo';
+      logoEl.alt = '';
+      logoEl.loading = 'lazy';
+      logoEl.src = c.logo;
+      logoEl.onerror = () => { logoEl.replaceWith(playIcon()); };
+    }
+    const body = document.createElement('div');
+    body.className = 'item-body';
+    const nameRow = document.createElement('div');
+    nameRow.className = 'item-name-row';
+    const name = document.createElement('div');
+    name.className = 'item-name';
+    name.textContent = displayChannelName(c);
+    nameRow.appendChild(name);
+    const badge = qualityBadge(c);
+    if (badge) nameRow.appendChild(badge);
+    const group = document.createElement('div');
+    group.className = 'item-group';
+    group.textContent = c.group || '';
+    body.appendChild(nameRow);
+    body.appendChild(group);
+    const epg = document.createElement('div');
+    epg.className = 'item-epg';
+    epg.hidden = true;
+    if (c.tvgId) epg.dataset.tvgid = c.tvgId;
+    epg.dataset.name = c.name;
+    body.appendChild(epg);
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'item-star' + (favorites.has(c.id) ? '' : ' off');
+    star.textContent = favorites.has(c.id) ? '★' : '☆';
+    star.setAttribute('aria-label', S('favLabel'));
+    star.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFav(c);
+    });
+    btn.appendChild(logoEl);
+    btn.appendChild(body);
+    btn.appendChild(star);
+    btn.addEventListener('click', () => play(c));
+    li.appendChild(btn);
+    listEl.appendChild(li);
+  });
+}
+
+// Skeleton placeholder rows shown while a feed/search is loading:
+// same height and logo shape as a real .item row, so the list does
+// not jump when the channels arrive. Purely decorative
+// (aria-hidden); the status line carries the loading text.
+function appendSkeletonRows() {
+  for (let i = 0; i < 6; i++) {
+    const li = document.createElement('li');
+    li.className = 'skel-row';
+    li.setAttribute('aria-hidden', 'true');
+    const logo = document.createElement('div');
+    logo.className = 'skel skel-logo';
+    const body = document.createElement('div');
+    body.className = 'skel-body';
+    const line1 = document.createElement('div');
+    line1.className = 'skel skel-line skel-w60';
+    const line2 = document.createElement('div');
+    line2.className = 'skel skel-line skel-w35';
+    body.appendChild(line1);
+    body.appendChild(line2);
+    li.appendChild(logo);
+    li.appendChild(body);
+    listEl.appendChild(li);
+  }
+}
+
+function renderList() {
+  renderContinue();
+  const rows = filtered();
+  const phase = query.trim().length >= 2 ? searchPhase : feedPhase;
+  listEl.innerHTML = '';
+  // «چیزی پیدا نشد» is only for a finished, genuinely empty list —
+  // never while loading (skeleton instead) or after a load error
+  // (the status line already explains).
+  emptyEl.hidden = rows.length !== 0 || phase !== 'ready';
+  listEl.setAttribute('aria-busy', phase === 'loading' ? 'true' : 'false');
+  const n = rows.length;
+  countEl.textContent = rows.length ? countText(n) : '';
+  renderedCount = Math.min(PAGE_SIZE, rows.length);
+  hasMore = renderedCount < rows.length;
+  if (phase === 'loading' && rows.length === 0) appendSkeletonRows();
+  else appendRows(rows.slice(0, renderedCount));
+  fillEpgLines();
+}
+
+function loadMoreRows() {
+  const rows = filtered();
+  if (renderedCount >= rows.length) { hasMore = false; return; }
+  const next = rows.slice(renderedCount, renderedCount + PAGE_SIZE);
+  renderedCount += next.length;
+  hasMore = renderedCount < rows.length;
+  appendRows(next);
+  fillEpgLines();
+}
+
+let playSeq = 0;
+
+// Full player reset before every channel switch. Just assigning a new
+// video.src does NOT reliably recover a <video> element whose previous
+// load failed: on iOS (native HLS) the element stays in its error state
+// (video.error set, NETWORK_NO_SOURCE) and every later play() rejects
+// immediately — so after ONE dead channel, NO channel played until the
+// Mini App was closed and reopened. pause + remove src + load() forces
+// the element back to NETWORK_EMPTY and clears the error.
+function resetPlayer() {
+  nativePlaying = false;
+  try {
+    document.documentElement.classList.remove('native-playing');
+    if (nativeFs) {
+      nativeFs = false;
+      document.documentElement.classList.remove('native-fullscreen');
+      syncFsBtn();
+    }
+  } catch (e) { /* ignore */ }
+  if (hasNativePlayer()) {
+    window.NativeTv.stop();
+  }
+  try { video.pause(); } catch (e) { /* already paused */ }
+  if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
+  video.removeAttribute('src');
+  video.load();
+}
+
+
+// --- Continue watching (history) ---
+// Recently played channels in localStorage (same key family as
+// favorites; the TV app shares the key). Cap 20, deduped by URL,
+// newest first. Rendered as a horizontal row above the controls
+// whenever it is non-empty and no search is active.
+const HIST_KEY = 'msat_history_v1';
+const HIST_CAP = 20;
+let watchHistory = [];
+try {
+  const raw = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  if (Array.isArray(raw)) watchHistory = raw.filter((c) => c && c.url && c.name);
+} catch (e) { watchHistory = []; }
+
+function pushHistory(c) {
+  try {
+    watchHistory = watchHistory.filter((x) => x.url !== c.url);
+    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, ts: Date.now() });
+    if (watchHistory.length > HIST_CAP) watchHistory.length = HIST_CAP;
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(watchHistory)); } catch (e) { /* storage unavailable */ }
+    renderContinue();
+  } catch (e) { /* history must never break playback */ }
+}
+
+function renderContinue() {
+  if (!continueSection || !continueRow) return;
+  const searching = query.trim().length >= 2;
+  if (!watchHistory.length || searching) { continueSection.hidden = true; return; }
+  continueSection.hidden = false;
+  continueRow.innerHTML = '';
+  watchHistory.forEach((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'continue-card';
+    if (c.logo) {
+      const img = document.createElement('img');
+      img.className = 'continue-logo';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = c.logo;
+      img.onerror = () => { img.replaceWith(playIcon()); };
+      b.appendChild(img);
+    } else {
+      b.appendChild(playIcon());
+    }
+    const n = document.createElement('span');
+    n.className = 'continue-name';
+    n.textContent = displayChannelName(c);
+    b.appendChild(n);
+    const badge = qualityBadge(c);
+    if (badge) b.appendChild(badge);
+    b.addEventListener('click', () => play(c));
+    continueRow.appendChild(b);
+  });
+}
+
+// --- Wake lock: keep the screen on while playing ---
+// Silent no-op where unsupported (older WebViews). Released on
+// pause/end; re-acquired when the tab becomes visible again while
+// still playing (the browser drops the lock when hidden).
+let wakeLock = null;
+async function acquireWakeLock() {
+  try {
+    if (!navigator.wakeLock || wakeLock) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    if (wakeLock && wakeLock.addEventListener) {
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch (e) { wakeLock = null; }
+}
+function releaseWakeLock() {
+  try { if (wakeLock) wakeLock.release(); } catch (e) { /* already gone */ }
+  wakeLock = null;
+}
+video.addEventListener('playing', () => { acquireWakeLock(); });
+video.addEventListener('pause', () => { releaseWakeLock(); });
+video.addEventListener('ended', () => { releaseWakeLock(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !video.paused && currentChannel) acquireWakeLock();
+});
+
+// --- Sleep timer ---
+// Cycles off -> 15 -> 30 -> 60 -> 90 -> off. The button shows the
+// remaining time (mm:ss) while armed; when it fires, playback stops
+// and the idle overlay returns.
+const SLEEP_STEPS = [0, 15, 30, 60, 90];
+let sleepIdx = 0;
+let sleepEndsAt = 0;
+let sleepTimer = null;
+let sleepTicker = null;
+
+function fmtRemaining(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return m + ':' + String(sec).padStart(2, '0');
+}
+
+function updateSleepBtn() {
+  if (!sleepBtn) return;
+  sleepBtn.setAttribute('aria-label', S('sleepLabel'));
+  if (!sleepEndsAt) {
+    sleepBtn.textContent = '⏰ ' + S('sleepOff');
+    sleepBtn.classList.remove('on');
+  } else {
+    sleepBtn.textContent = '⏰ ' + fmtRemaining(sleepEndsAt - Date.now());
+    sleepBtn.classList.add('on');
+  }
+}
+
+function clearSleep() {
+  sleepIdx = 0;
+  sleepEndsAt = 0;
+  if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
+  if (sleepTicker) { clearInterval(sleepTicker); sleepTicker = null; }
+  updateSleepBtn();
+}
+
+function cycleSleep() {
+  sleepIdx = (sleepIdx + 1) % SLEEP_STEPS.length;
+  const mins = SLEEP_STEPS[sleepIdx];
+  if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
+  if (sleepTicker) { clearInterval(sleepTicker); sleepTicker = null; }
+  if (!mins) { sleepEndsAt = 0; updateSleepBtn(); return; }
+  sleepEndsAt = Date.now() + mins * 60 * 1000;
+  sleepTicker = setInterval(updateSleepBtn, 1000);
+  sleepTimer = setTimeout(() => {
+    clearSleep();
+    if (recIsActive()) stopRecording('change');
+    resetPlayer();
+    idleOverlay.hidden = false;
+    fsBtn.hidden = true;
+    setStatus(S('sleepDone'));
+  }, mins * 60 * 1000);
+  updateSleepBtn();
+}
+if (sleepBtn) sleepBtn.addEventListener('click', cycleSleep);
+
+// --- Picture in picture ---
+// Standard API (Android Chrome/desktop) or iOS Safari's
+// webkitSetPresentationMode. The button stays hidden where neither
+// exists (e.g. Telegram's Android WebView).
+const PIP_SUPPORTED = !!((document.pictureInPictureEnabled && video.requestPictureInPicture)
+  || (video.webkitSupportsPresentationMode && typeof video.webkitSetPresentationMode === 'function')
+  || (hasNativePlayer() && window.NativeTv.supportsPip()));
+if (pipBtn) {
+  pipBtn.hidden = !PIP_SUPPORTED;
+  pipBtn.textContent = '⧉';
+  pipBtn.addEventListener('click', async () => {
+    try {
+      if (hasNativePlayer() && window.NativeTv.supportsPip()) {
+        await window.NativeTv.enterPip();
+        return;
+      }
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (video.requestPictureInPicture) {
+        await video.requestPictureInPicture();
+      } else if (video.webkitSetPresentationMode) {
+        const mode = video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture';
+        video.webkitSetPresentationMode(mode);
+      }
+    } catch (e) { /* PiP refused (no video track yet, etc.) */ }
+  });
+}
+
+// --- Share channel link (deep link) ---
+// ?ch=<base64url(JSON {f,n,u,l,g,t})> — feed, name, stream URL,
+// logo, group, tvg-id. The URL makes the link self-contained (it
+// plays even before the feed list loads); the param is cleaned from
+// the address bar after handling, like the install param.
+function encodeChannelLink(c) {
+  const payload = JSON.stringify({ f: c.feed, n: c.name, u: c.url, l: c.logo || '', g: c.group || '', t: c.tvgId || null });
+  const b64 = btoa(unescape(encodeURIComponent(payload)));
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeChannelLink(param) {
+  try {
+    let b64 = String(param || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const o = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    if (!o || !o.u || !o.n) return null;
+    const feed = o.f || 'fas';
+    return { id: feed + '|' + o.u, feed, name: o.n, logo: o.l || '', group: o.g || '', url: o.u, tvgId: o.t || null };
+  } catch (e) { return null; }
+}
+
+async function shareCurrentChannel() {
+  if (!currentChannel) return;
+  const url = location.origin + location.pathname + '?ch=' + encodeChannelLink(currentChannel);
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: S('brandTitle'), text: currentChannel.name, url });
+      return;
+    }
+    throw new Error('no web share');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; // user dismissed the sheet
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus(S('linkCopied'));
+    } catch (e2) {
+      setStatus(url);
+    }
+  }
+}
+if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
+
+// --- Recording the playing channel ---
+// Records whatever is playing in <video> via video.captureStream()
+// + MediaRecorder — so it works for HLS (hls.js) and direct streams
+// alike, with no server and no new dependency. The file is .webm
+// (or .mp4 where the browser only offers that) and is downloaded
+// when recording stops. Long recordings are split into parts
+// (~250 MB or 15 min per part) so a long session does not grow one
+// huge in-memory blob. Recording stops automatically when the
+// channel changes, the quality changes, the sleep timer fires, the
+// video errors, or a capture track ends. The tab must stay open and
+// the channel must keep playing — closing the tab ends the recording.
+// Known limits: iOS Safari / native-HLS streams and some no-CORS
+// channels may record silence/black or refuse to start; in that case
+// the user gets a clear status message and playback is untouched.
+// v2 fallback: when v1 fails to start (no tracks, MediaRecorder
+// constructor/start throws, or it errors immediately with no data),
+// HLS channels fall back to segment recording — the .m3u8 playlist
+// is polled and each new .ts segment is fetched (CORS * required)
+// and concatenated into a .ts file (plays in VLC). Encrypted
+// (EXT-X-KEY) or non-.ts streams cannot use the fallback.
+// v3: the fallback first captures the fragments hls.js actually
+// loads (FRAG_LOADED, in playback order, from the fragment playing
+// at record start) so the .ts matches what the user sees. Only if
+// no fragment arrives in 10s, or there is no hls.js instance, does
+// it poll the live-edge playlist — with an explicit offset warning
+// (recSegOffset), because that file can run ahead of the picture.
+// v4: v3 still shifted, because hls.js downloads fragments up to
+// ~30s (maxBufferLength) BEFORE they are shown, and the fragment
+// playing at record start was already buffered, so FRAG_LOADED never
+// fires for it at all. So v4 (a) backfills the already-buffered
+// fragments from hls.levels[].details.fragments at record start
+// (fetched by URL, same CORS requirement as polling), and (b) holds
+// every fragment in a pending queue and commits it to the file ONLY
+// when video.currentTime reaches its start — i.e. when the user
+// actually starts seeing it. On stop, only released fragments are
+// kept (plus the fragment playing at stop, so a very short recording
+// is not empty); buffered-ahead fragments the user never saw are
+// discarded. If timeline mapping is unavailable for a fragment, it
+// is released after the live delay measured at record start
+// (liveSyncPosition / seekable end minus currentTime).
+const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+const REC_PART_MAX_BYTES = 250 * 1024 * 1024;
+const REC_PART_MAX_MS = 15 * 60 * 1000;
+const REC_TIMESLICE_MS = 5000;
+let recRecorder = null;
+let recStream = null;
+let recChunks = [];
+let recBytes = 0;
+let recPart = 0;
+let recStartedAt = 0;
+let recPartStartedAt = 0;
+let recTimer = null;
+let recChannel = null;
+let recMime = '';
+let recExt = 'webm';
+let recStopReason = '';
+// v2 segment-recording state. recSegActive is true while the
+// fallback is running (or starting); recSegSeq invalidates in-flight
+// fetches when recording stops or a new attempt starts.
+let recSegActive = false;
+let recSegSeq = 0;
+let recSegTimer = null;
+let recSegSeen = null; // Set of absolute segment URLs already fetched
+let recSegFailCount = 0;
+let recV1GotData = false;
+let recSegTried = false;
+let recSuppressFinish = false;
+// v3: FRAG_LOADED capture state. When hls.js is the player, the
+// fallback first tries to collect exactly the fragments hls.js
+// loads for playback (in playback order, from the fragment playing
+// at record start onward) instead of polling the live-edge playlist,
+// which lags/leads what the user sees by ~30-60s. recFragMode is
+// true only while that capture is the active source; recSegPolling
+// is true once the polling path has started, so the two never run
+// together and no segment is counted twice.
+let recFragHls = null;
+let recFragHandler = null;
+let recFragTimer = null;
+let recFragMode = false;
+let recFragGotData = false;
+let recFragLastSn = -1;
+let recSegPolling = false;
+let recSegUrl = '';
+// v4: time-gated release. recFragPending holds fragments that have
+// been loaded (via FRAG_LOADED or the start-of-recording backfill)
+// but not yet shown to the user, in playback order. A fragment is
+// committed to recChunks only when the player starts playing it
+// (video.currentTime >= frag.start). recFragReleaseTimer ticks every
+// 500ms to release due fragments. recLiveDelayMs is the live delay
+// (live edge minus currentTime) measured at record start, used as
+// the fallback release delay when a fragment has no usable start.
+let recFragPending = [];
+let recFragReleaseTimer = null;
+let recLiveDelayMs = null;
+// v7: precise window. recFragT0 is the picture position when Record
+// was pressed. A boundary fragment is kept only if at least half of
+// it lies inside [Record, Stop], so the file starts/ends within half
+// a segment (~2s on 4s segments) of what the user actually watched,
+// instead of up to a whole extra segment on each side.
+let recFragT0 = null;
+let recFragLastCommit = null; // { chunk, start, duration } of the newest committed fragment
+function recFragCommit(p) {
+  try {
+    if (recFragT0 !== null && typeof p.start === 'number' && typeof p.duration === 'number' && p.duration > 0) {
+      const inside = (p.start + p.duration) - recFragT0;
+      if (inside < p.duration / 2) return; // mostly before Record was pressed
+    }
+  } catch (e) { /* timing unknown: keep it */ }
+  recSegAddChunk(p.chunk);
+  recFragLastCommit = { chunk: p.chunk, start: p.start, duration: p.duration };
+}
+// v4: v1 retry state. recV1Retried is set once a recording attempt
+// has used its single captureStream retry (see startRecording).
+let recV1RetryTimer = null;
+let recV1Retried = false;
+// The URL most recently handed to loadStream (master URL, or the
+// chosen quality variant) — the fallback records this exact stream.
+let currentStreamUrl = '';
+
+function recSupported() {
+  return typeof MediaRecorder !== 'undefined'
+    && (typeof video.captureStream === 'function' || typeof video.mozCaptureStream === 'function');
+}
+function recFmtSize(bytes) { return (bytes / 1048576).toFixed(1) + ' MB'; }
+function recFmtTime(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function recFileBase() {
+  const raw = (recChannel && recChannel.name ? recChannel.name : 'channel');
+  const name = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'channel';
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return name + '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
+}
+function recIsActive() { return !!recRecorder || recSegActive || nativeRecActive; }
+function updateRecBtn() {
+  if (!recBtn) return;
+  if (recIsActive()) {
+    recBtn.textContent = '● ' + recFmtTime(Date.now() - recStartedAt) + ' · ' + recFmtSize(recBytes);
+    recBtn.setAttribute('aria-label', S('recStop'));
+    recBtn.classList.add('on');
+    recBtn.classList.add('rec-on');
+  } else {
+    recBtn.textContent = '● ' + S('recLabel');
+    recBtn.setAttribute('aria-label', S('recLabel'));
+    recBtn.classList.remove('on');
+    recBtn.classList.remove('rec-on');
+  }
+}
+// v8: MediaRecorder writes WebM with no Duration in its header
+// (it streams, so it can't know the length up front). Phone galleries
+// read that as 00:00 and close the video at once. Before saving, add
+// the real duration to the WebM Info element. Any parse problem
+// returns null and the original file is saved unchanged.
+function recWebmReadVint(u8, pos, keepMarker) {
+  const b = u8[pos];
+  if (b === undefined) return null;
+  let len = 1, mask = 0x80;
+  while (len <= 8 && !(b & mask)) { len++; mask >>= 1; }
+  if (len > 8 || pos + len > u8.length) return null;
+  let val = keepMarker ? b : (b & (mask - 1));
+  let allOnes = (b & (mask - 1)) === (mask - 1);
+  for (let i = 1; i < len; i++) {
+    val = val * 256 + u8[pos + i];
+    if (u8[pos + i] !== 0xff) allOnes = false;
+  }
+  return { len, val, unknown: !keepMarker && allOnes };
+}
+function recWebmFixDuration(buf, durationMs) {
+  try {
+    const u8 = new Uint8Array(buf);
+    let p = 0;
+    const ebml = recWebmReadVint(u8, p, true);
+    if (!ebml || ebml.val !== 0x1A45DFA3) return null;
+    p += ebml.len;
+    const ebmlSize = recWebmReadVint(u8, p, false);
+    if (!ebmlSize) return null;
+    p += ebmlSize.len + ebmlSize.val;
+    const seg = recWebmReadVint(u8, p, true);
+    if (!seg || seg.val !== 0x18538067) return null;
+    p += seg.len;
+    const segSize = recWebmReadVint(u8, p, false);
+    if (!segSize) return null;
+    p += segSize.len;
+    // Walk the Segment's children until Info.
+    for (let guard = 0; guard < 16 && p < u8.length; guard++) {
+      const idStart = p;
+      const id = recWebmReadVint(u8, p, true);
+      if (!id) return null;
+      p += id.len;
+      const sz = recWebmReadVint(u8, p, false);
+      if (!sz || sz.unknown) return null;
+      p += sz.len;
+      const bodyStart = p, bodyEnd = p + sz.val;
+      if (bodyEnd > u8.length) return null;
+      if (id.val === 0x1F43B675) return null; // reached a Cluster: no Info
+      if (id.val !== 0x1549A966) { p = bodyEnd; continue; }
+      // Inside Info: find TimecodeScale and Duration.
+      let scale = 1000000, q = bodyStart, durPos = -1, durLen = 0;
+      while (q < bodyEnd) {
+        const cid = recWebmReadVint(u8, q, true); if (!cid) return null;
+        const csz = recWebmReadVint(u8, q + cid.len, false); if (!csz) return null;
+        const cb = q + cid.len + csz.len;
+        if (cid.val === 0x2AD7B1) { let v = 0; for (let i = 0; i < csz.val; i++) v = v * 256 + u8[cb + i]; if (v > 0) scale = v; }
+        if (cid.val === 0x4489) { durPos = cb; durLen = csz.val; }
+        q = cb + csz.val;
+      }
+      const dur = durationMs * 1e6 / scale;
+      if (durPos >= 0 && (durLen === 8 || durLen === 4)) {
+        const out = u8.slice(0);
+        const dv = new DataView(out.buffer);
+        if (durLen === 8) dv.setFloat64(durPos, dur); else dv.setFloat32(durPos, dur);
+        return out;
+      }
+      // No Duration: rebuild Info with an 8-byte float Duration added.
+      const newBodyLen = sz.val + 11;
+      const head = new Uint8Array(4 + 8);
+      head.set([0x15, 0x49, 0xA9, 0x66], 0);
+      head[4] = 0x01; // 8-byte size vint
+      let n = newBodyLen;
+      for (let i = 11; i >= 5; i--) { head[i] = n % 256; n = Math.floor(n / 256); }
+      const durEl = new Uint8Array(11);
+      durEl.set([0x44, 0x89, 0x88], 0);
+      new DataView(durEl.buffer).setFloat64(3, dur);
+      const out = new Uint8Array(idStart + head.length + sz.val + durEl.length + (u8.length - bodyEnd));
+      out.set(u8.subarray(0, idStart), 0);
+      let o = idStart;
+      out.set(head, o); o += head.length;
+      out.set(u8.subarray(bodyStart, bodyEnd), o); o += sz.val;
+      out.set(durEl, o); o += durEl.length;
+      out.set(u8.subarray(bodyEnd), o);
+      return out;
+    }
+    return null;
+  } catch (e) { return null; }
+}
+function recSaveBlob(blob, name) {
+  try {
+    if (hasNativePlayer() && window.NativeTv.supportsMediaStore()) {
+      window.NativeTv.saveBlobToMediaStore(blob, name, blob && blob.type).then((res) => {
+        if (res && res.ok) setStatus(S('recSaved'));
+        else setStatus(S('recFail'), true);
+      }).catch(() => { setStatus(S('recFail'), true); });
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* already revoked */ } }, 60000);
+  } catch (e) { /* download failed — recording itself already ended */ }
+}
+function recDownloadPart() {
+  if (!recChunks.length) return;
+  const part = recPart;
+  const name = recFileBase() + '-part' + part + '.' + recExt;
+  const mime = recMime || 'video/webm';
+  const durationMs = Math.max(0, Date.now() - (recPartStartedAt || Date.now()));
+  try {
+    if (recExt === 'ts' && typeof window.recTsToMp4 === 'function') {
+      const parts = recChunks;
+      const tsName = name;
+      const mp4Name = name.replace(/\.ts$/, '.mp4');
+      setTimeout(() => {
+        let mp4 = null;
+        try { mp4 = window.recTsToMp4(parts); } catch (e) { mp4 = null; }
+        if (mp4 && mp4.length) recSaveBlob(new Blob([mp4], { type: 'video/mp4' }), mp4Name);
+        else recSaveBlob(new Blob(parts, { type: mime }), tsName);
+      }, 30);
+      recChunks = [];
+      recBytes = 0;
+      return;
+    }
+    const blob = new Blob(recChunks, { type: mime });
+    if (recExt === 'webm' && durationMs > 0 && typeof blob.arrayBuffer === 'function') {
+      blob.arrayBuffer().then((buf) => {
+        const fixed = recWebmFixDuration(buf, durationMs);
+        recSaveBlob(fixed ? new Blob([fixed], { type: mime }) : blob, name);
+      }).catch(() => recSaveBlob(blob, name));
+    } else {
+      recSaveBlob(blob, name);
+    }
+  } catch (e) { /* download failed — recording itself already ended */ }
+  recChunks = [];
+  recBytes = 0;
+}
+function recFinishStop() {
+  // Runs from MediaRecorder.onstop (after the final chunk arrives).
+  recDownloadPart();
+  recStream = null;
+  recChannel = null;
+  const reason = recStopReason;
+  recStopReason = '';
+  updateRecBtn();
+  if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'error') setStatus(S('recFail'), true);
+}
+function recSegAddChunk(chunk) {
+  // Shared by the v3 FRAG_LOADED path and the polling path: append
+  // one segment, update size, and split into a new part at the
+  // same ~250 MB / 15 min limits as v1.
+  try {
+    const size = (chunk && typeof chunk.byteLength === 'number') ? chunk.byteLength
+      : (chunk && typeof chunk.size === 'number') ? chunk.size : 0;
+    recChunks.push(chunk);
+    recBytes += size;
+    if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+      recDownloadPart();
+      recPart += 1;
+      recPartStartedAt = Date.now();
+    }
+    updateRecBtn();
+  } catch (e) { /* a bad chunk must never break playback */ }
+}
+function recDetachFrag() {
+  // Detach the FRAG_LOADED listener (if any) so later playback is
+  // unaffected. Also stops the v4 release ticker and discards the
+  // pending queue: unreleased fragments were never shown to the user,
+  // so they must not leak into a later recording. Never throws into
+  // playback or recording teardown.
+  if (recFragReleaseTimer) { try { clearInterval(recFragReleaseTimer); } catch (e) { /* already cleared */ } recFragReleaseTimer = null; }
+  recFragPending = [];
+  if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
+  if (recFragHls && recFragHandler) {
+    try {
+      if (typeof recFragHls.off === 'function') {
+        const ev = (window.Hls && window.Hls.Events && window.Hls.Events.FRAG_LOADED) || 'hlsFragLoaded';
+        recFragHls.off(ev, recFragHandler);
+      }
+    } catch (e) { /* instance already destroyed */ }
+  }
+  recFragHls = null;
+  recFragHandler = null;
+  recFragMode = false;
+}
+function recStopSegment(reason) {
+  // Synchronous stop for v2/v3/v4 segment recording: cancel the poll
+  // loop, detach the FRAG_LOADED listener, download whatever was
+  // collected, and report like v1.
+  if (!recSegActive) return;
+  // v4: flush first, while the listener/queue still exist — only
+  // fragments already released (i.e. actually seen) are kept, plus
+  // the fragment playing at stop time so a very short recording is
+  // not empty. Buffered-ahead fragments are discarded by detach.
+  if (recFragMode) recFragFlushOnStop();
+  recDetachFrag();
+  recSegActive = false;
+  recSegPolling = false;
+  recSegSeq++;
+  if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+  recDownloadPart();
+  recChannel = null;
+  updateRecBtn();
+  if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'error') setStatus(S('recFail'), true);
+}
+function stopNativeRec(reason) {
+  if (!nativeRecActive) return;
+  nativeRecActive = false;
+  if (nativeRecTimer) { clearInterval(nativeRecTimer); nativeRecTimer = null; }
+  recChannel = null;
+  updateRecBtn();
+  window.NativeTv.stopNativeRecording().then((res) => {
+    if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+    else if (reason === 'error' || (res && res.ok === false)) setStatus(S('recFail'), true);
+    else setStatus(S('recSaved'));
+  }).catch(() => {
+    setStatus(reason === 'change' ? S('recStoppedNewChannel') : S('recFail'), reason !== 'change');
+  });
+}
+function stopRecording(reason) {
+  if (nativeRecActive) { stopNativeRec(reason || 'stop'); return; }
+  if (recSegActive) { recStopSegment(reason || 'stop'); return; }
+  // v4: cancel a pending v1 captureStream retry so it cannot start
+  // a recording after the user stopped / changed channel.
+  if (recV1RetryTimer) { try { clearTimeout(recV1RetryTimer); } catch (e) { /* already fired */ } recV1RetryTimer = null; }
+  recV1Retried = false;
+  if (!recRecorder) return;
+  const r = recRecorder;
+  recRecorder = null;
+  recStopReason = reason || 'stop';
+  if (recTimer) { clearInterval(recTimer); recTimer = null; }
+  try {
+    if (r.state === 'inactive') { recFinishStop(); return; }
+    r.stop();
+  } catch (e) { recFinishStop(); }
+}
+function recFailOrSegmentFallback() {
+  // v1 could not start. For HLS, try the v2 segment fallback; for
+  // anything else (or a browser with no MediaRecorder at all on a
+  // non-HLS stream) keep the original message.
+  const url = currentStreamUrl || (currentChannel && currentChannel.url) || '';
+  if (url.toLowerCase().includes('.m3u8')) { startSegmentRecording(url); return; }
+  if (!recSupported()) setStatus(S('recNotSupported'), true);
+  else setStatus(S('recFail'), true);
+}
+// v9: on Android/Chrome (hls.js playing an MPEG-TS stream) record the
+// broadcast's own fragments and save them as a standard MP4 (see
+// rec-mp4.js): original quality, plays and seeks in the phone gallery.
+// Browser WebM from MediaRecorder shows 00:00 / won't play in MIUI's
+// gallery. If the stream turns out to be fMP4 or encrypted, fall back
+// to MediaRecorder before anything was collected.
+let recSegFirst = false;
+function recMp4Capable() {
+  try {
+    return typeof window.recTsToMp4 === 'function' && !!window.Mp4Muxer
+      && typeof hls !== 'undefined' && !!hls && !preferNativeHls();
+  } catch (e) { return false; }
+}
+function recSegAbortToV1() {
+  recDetachFrag();
+  recSegActive = false;
+  recSegPolling = false;
+  recSegSeq++;
+  if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+  recChunks = [];
+  recBytes = 0;
+  recChannel = null;
+  recSegFirst = false;
+  setTimeout(() => { if (!recIsActive()) startRecordingV1(); }, 0);
+}
+function startRecording() {
+  if (recIsActive()) { stopRecording('stop'); return; }
+  if (!currentChannel || (!nativePlaying && video.paused)) { setStatus(S('recNoChannel'), true); return; }
+  const url = currentStreamUrl || (currentChannel && currentChannel.url) || '';
+  // Native Capacitor + Media3 path: record directly in Kotlin to MediaStore
+  // (bypasses WebView CORS and works for NO_CORS_HOSTS and http:// streams).
+  if (hasNativePlayer() && nativePlaying && url.toLowerCase().includes('.m3u8')) {
+    nativeRecActive = true;
+    recChannel = currentChannel;
+    recBytes = 0;
+    recStartedAt = Date.now();
+    recPartStartedAt = recStartedAt;
+    updateRecBtn();
+    setStatus(S('recRecording') + ' — ' + (recChannel ? recChannel.name : ''));
+    if (nativeRecTimer) clearInterval(nativeRecTimer);
+    nativeRecTimer = setInterval(updateRecBtn, 1000);
+    window.NativeTv.startNativeRecording({
+      url,
+      filename: recFileBase() + '.ts',
+      channelName: recChannel ? recChannel.name : '',
+    }).then((res) => {
+      if (res && res.ok === false && nativeRecActive) {
+        stopNativeRec('error');
+      }
+    }).catch(() => {
+      if (nativeRecActive) stopNativeRec('error');
+    });
+    return;
+  }
+  recSegFirst = false;
+  if (url.toLowerCase().includes('.m3u8') && recMp4Capable()) {
+    recSegFirst = true;
+    recSegTried = false;
+    recSuppressFinish = false;
+    startSegmentRecording(url);
+    return;
+  }
+  startRecordingV1();
+}
+function startRecordingV1() {
+  if (recIsActive()) return;
+  if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
+  recV1GotData = false;
+  recSegTried = false;
+  recSuppressFinish = false;
+  if (!recSupported()) { recFailOrSegmentFallback(); return; }
+  let stream = null;
+  try { stream = video.captureStream ? video.captureStream() : video.mozCaptureStream(); } catch (e) { stream = null; }
+  if (!stream || !stream.getTracks || stream.getTracks().length === 0) {
+    // v4: on Chrome/Android the capture tracks sometimes appear only
+    // once the first frame has rendered — retry once after 1.5s
+    // before giving up to the segment fallback. The retry is bound
+    // to the same channel and only fires while nothing is recording.
+    if (!recV1Retried) {
+      recV1Retried = true;
+      const ch = currentChannel;
+      recV1RetryTimer = setTimeout(() => {
+        recV1RetryTimer = null;
+        if (recIsActive() || currentChannel !== ch || !currentChannel || video.paused) return;
+        startRecordingV1();
+      }, 1500);
+      return;
+    }
+    recFailOrSegmentFallback(); return;
+  }
+  let mime = '';
+  try {
+    for (const m of REC_MIME_CANDIDATES) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; break; }
+    }
+  } catch (e) { mime = ''; }
+  let recorder = null;
+  try { recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { recFailOrSegmentFallback(); return; }
+  recMime = recorder.mimeType || mime || 'video/webm';
+  recExt = recMime.indexOf('video/mp4') === 0 ? 'mp4' : 'webm';
+  recStream = stream;
+  recChannel = currentChannel;
+  recChunks = [];
+  recBytes = 0;
+  recPart = 1;
+  recStartedAt = Date.now();
+  recPartStartedAt = recStartedAt;
+  recorder.ondataavailable = (e) => {
+    if (e && e.data && e.data.size) {
+      recV1GotData = true;
+      recChunks.push(e.data);
+      recBytes += e.data.size;
+      if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+        recDownloadPart();
+        recPart += 1;
+        recPartStartedAt = Date.now();
+      }
+    }
+    updateRecBtn();
+  };
+  // If v1 dies immediately with no data at all, it never really
+  // recorded — switch to the segment fallback instead of failing.
+  // Once real data arrived, an error is a genuine failure.
+  // v4: the same applies if the recorder runs but silently delivers
+  // no data at all (black/silent capture on some Android builds) —
+  // the 1s watchdog below calls this after 10s with no data.
+  const recV1EarlyFail = () => {
+    if (!recRecorder || recV1GotData || recSegTried) return false;
+    if (Date.now() - recStartedAt > 15000) return false;
+    recSegTried = true;
+    recSuppressFinish = true;
+    const r = recRecorder;
+    recRecorder = null;
+    if (recTimer) { clearInterval(recTimer); recTimer = null; }
+    try { r.stop(); } catch (e) { /* already stopped */ }
+    recFailOrSegmentFallback();
+    return true;
+  };
+  recorder.onerror = () => { if (recRecorder && !recV1EarlyFail()) stopRecording('error'); };
+  recorder.onstop = () => {
+    if (recSuppressFinish) { recSuppressFinish = false; return; }
+    recFinishStop();
+  };
+  stream.getTracks().forEach((t) => {
+    try { t.onended = () => { if (recRecorder && !recV1EarlyFail()) stopRecording('error'); }; } catch (e) { /* track has no onended */ }
+  });
+  try { recorder.start(REC_TIMESLICE_MS); } catch (e) { recFailOrSegmentFallback(); return; }
+  recRecorder = recorder;
+  recV1Retried = false; // a fresh attempt may use its retry again
+  // v4 watchdog: a recorder that runs but never delivers a chunk
+  // (silent black capture) must fall back to segments, not sit
+  // forever producing an empty file.
+  recTimer = setInterval(() => {
+    updateRecBtn();
+    if (!recV1GotData && Date.now() - recStartedAt > 10000) recV1EarlyFail();
+  }, 1000);
+  updateRecBtn();
+  setStatus(S('recRecording') + ' — ' + (recChannel ? recChannel.name : ''));
+}
+// --- v2: HLS segment recording (fallback) ---
+// Fetches the .m3u8 playlist directly and downloads each new .ts
+// segment in order. This needs no captureStream/MediaRecorder, so it
+// works where v1 refuses to start — as long as the playlist and its
+// segments allow cross-origin fetch (CORS *). Encrypted streams
+// (EXT-X-KEY) and fMP4/.m4s streams cannot be recorded this way.
+function recResolveUrl(uri, base) {
+  try { return new URL(uri, base).href; } catch (e) { return uri; }
+}
+async function recFetchText(url) {
+  const res = await fetch(url);
+  if (!res || !res.ok) throw new Error('playlist fetch failed: ' + (res && res.status));
+  return await res.text();
+}
+function recPickVariant(masterText, masterUrl) {
+  const lines = masterText.split(/\r?\n/);
+  let best = null;
+  let bestBw = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = (lines[i] || '').trim();
+    if (line.indexOf('#EXT-X-STREAM-INF') !== 0) continue;
+    const bwMatch = line.match(/BANDWIDTH=(\d+)/);
+    const bw = bwMatch ? parseInt(bwMatch[1], 10) : 0;
+    let j = i + 1;
+    while (j < lines.length && ((lines[j] || '').trim() === '' || (lines[j] || '').trim().charAt(0) === '#')) j++;
+    const uri = j < lines.length ? (lines[j] || '').trim() : '';
+    if (!uri) continue;
+    if (bw >= bestBw) { bestBw = bw; best = recResolveUrl(uri, masterUrl); }
+  }
+  return best;
+}
+function recParseMedia(text, baseUrl) {
+  if (text.indexOf('#EXT-X-KEY') !== -1) return { encrypted: true, segments: [], target: 6 };
+  if (text.indexOf('#EXT-X-MAP') !== -1) return { fmp4: true, segments: [], target: 6 };
+  const targetMatch = text.match(/#EXT-X-TARGETDURATION:\s*(\d+)/);
+  const target = targetMatch ? parseInt(targetMatch[1], 10) : 6;
+  const segments = [];
+  text.split(/\r?\n/).forEach((raw) => {
+    const line = (raw || '').trim();
+    if (!line || line.charAt(0) === '#') return;
+    segments.push(recResolveUrl(line, baseUrl));
+  });
+  return { encrypted: false, fmp4: false, segments, target: target || 6 };
+}
+async function recSegFetchNew(mediaUrl, seq) {
+  // One poll: re-fetch the media playlist and download every .ts
+  // segment we have not seen yet, in playlist order.
+  const text = await recFetchText(mediaUrl);
+  if (seq !== recSegSeq || !recSegActive) return;
+  const parsed = recParseMedia(text, mediaUrl);
+  if (parsed.encrypted || parsed.fmp4) throw new Error('segment recording unsupported for this stream');
+  // v4 DVR safety: only ever take segments from the playlist tail
+  // (~30s of video). A DVR playlist (e.g. Russia Today: ~10,800
+  // segments / 12 hours) lists hours of old segments — taking
+  // "everything unseen" would download the whole window and the
+  // file would contain content from hours before the user pressed
+  // Record. The tail slides forward with the playlist, so polling
+  // still catches every new segment.
+  const tail = parsed.segments.filter((u) => u.toLowerCase().indexOf('.ts') !== -1).slice(-recSegTailCount(parsed.target));
+  const fresh = tail.filter((u) => !recSegSeen.has(u));
+  for (const u of fresh) {
+    if (seq !== recSegSeq || !recSegActive) return;
+    const res = await fetch(u);
+    if (!res || !res.ok) continue; // skip one bad segment, keep the rest
+    const buf = await res.arrayBuffer();
+    if (seq !== recSegSeq || !recSegActive) return;
+    if (!buf || !buf.byteLength) continue;
+    recSegSeen.add(u);
+    recChunks.push(buf);
+    recBytes += buf.byteLength;
+    if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+      recDownloadPart();
+      recPart += 1;
+      recPartStartedAt = Date.now();
+    }
+    updateRecBtn();
+  }
+  return parsed.target;
+}
+function recSegSchedule(mediaUrl, seq, delayMs) {
+  if (seq !== recSegSeq || !recSegActive) return;
+  if (recSegTimer) clearTimeout(recSegTimer);
+  recSegTimer = setTimeout(async () => {
+    if (seq !== recSegSeq || !recSegActive) return;
+    try {
+      recSegFailCount = 0;
+      const target = await recSegFetchNew(mediaUrl, seq);
+      if (seq !== recSegSeq || !recSegActive) return;
+      recSegSchedule(mediaUrl, seq, Math.max(2000, (target || 6) * 1000));
+    } catch (e) {
+      // A few bad polls (flaky network) are tolerated; persistent
+      // failure means the stream is gone — stop with an error.
+      recSegFailCount++;
+      if (recSegFailCount >= 3) { if (recSegActive) recStopSegment('error'); return; }
+      recSegSchedule(mediaUrl, seq, 3000);
+    }
+  }, delayMs);
+}
+// --- v4: time-gated fragment release + backfill ---
+// hls.js downloads fragments up to ~30s (maxBufferLength) BEFORE
+// they are shown, so committing a fragment when it loads puts the
+// file ~a buffer ahead of the picture. These helpers hold fragments
+// in recFragPending and release each one only when the player
+// actually starts playing it (video.currentTime >= frag.start).
+function recFragNow() {
+  try {
+    return (video && typeof video.currentTime === 'number' && !isNaN(video.currentTime)) ? video.currentTime : null;
+  } catch (e) { return null; }
+}
+function recFragLiveDelayMs() {
+  // Live edge minus picture position, in ms, or null if unknowable.
+  // Guarded: hls.liveSyncPosition and video.seekable may not exist.
+  try {
+    const t = recFragNow();
+    if (t === null) return null;
+    let edge = null;
+    try { if (typeof hls !== 'undefined' && hls && typeof hls.liveSyncPosition === 'number' && !isNaN(hls.liveSyncPosition)) edge = hls.liveSyncPosition; } catch (e) { edge = null; }
+    if (edge === null) {
+      try {
+        if (video && video.seekable && video.seekable.length) {
+          const e2 = video.seekable.end(video.seekable.length - 1);
+          if (typeof e2 === 'number' && !isNaN(e2)) edge = e2;
+        }
+      } catch (e) { edge = null; }
+    }
+    if (edge === null) return null;
+    const d = (edge - t) * 1000;
+    return (d > 0 && d < 120000) ? d : null;
+  } catch (e) { return null; }
+}
+function recFragQueue(chunk, sn, start, duration) {
+  // Insert one loaded fragment into the pending queue, kept sorted
+  // by playback start (then sn) so release is always in order even
+  // when the backfill and FRAG_LOADED interleave.
+  const releaseAt = (start === null && recLiveDelayMs !== null) ? Date.now() + recLiveDelayMs : null;
+  recFragPending.push({ chunk, sn, start, duration, releaseAt });
+  recFragPending.sort((a, b) => {
+    const sa = (typeof a.start === 'number') ? a.start : 1e9;
+    const sb = (typeof b.start === 'number') ? b.start : 1e9;
+    if (sa !== sb) return sa - sb;
+    const na = (typeof a.sn === 'number') ? a.sn : 1e9;
+    const nb = (typeof b.sn === 'number') ? b.sn : 1e9;
+    return na - nb;
+  });
+}
+function recFragReleaseDue() {
+  // Commit every pending fragment whose playback time has arrived.
+  // The queue is sorted, so stop at the first one not yet due.
+  try {
+    if (!recSegActive || !recFragMode || !recFragPending.length) return;
+    const t = recFragNow();
+    const now = Date.now();
+    let i = 0;
+    while (i < recFragPending.length) {
+      const p = recFragPending[i];
+      let due = false;
+      if (t !== null && typeof p.start === 'number') due = t >= p.start - 0.25;
+      else if (typeof p.releaseAt === 'number') due = now >= p.releaseAt;
+      else due = true; // no timing info at all: release, don't stall forever
+      if (!due) break;
+      recFragCommit(p);
+      i++;
+    }
+    if (i) recFragPending.splice(0, i);
+  } catch (e) { /* release must never break playback */ }
+}
+function recFragFlushOnStop() {
+  // On stop, keep only what was actually seen. If nothing was
+  // released yet (very short recording), commit the fragment playing
+  // at stop time — or, if its start is unknown, the earliest queued
+  // one — so the file is not empty. Buffered-ahead fragments stay
+  // in the queue and are discarded by recDetachFrag.
+  try {
+    if (!recFragMode || !recFragPending.length) return;
+    recFragReleaseDue();
+    // Keep every queued fragment that had started playing by the
+    // moment Stop was pressed (start < now). The release ticker runs
+    // every 500ms, so the fragment on screen at stop is often still
+    // queued — dropping it cut the last few seconds off the file.
+    const tStop = recFragNow();
+    if (tStop !== null) {
+      let k = 0;
+      while (k < recFragPending.length) {
+        const p = recFragPending[k];
+        if (typeof p.start === 'number' && p.start < tStop) {
+          // the on-screen fragment at Stop: keep it only if at least
+          // half of it was actually watched
+          const half = (typeof p.duration === 'number' && p.duration > 0) ? p.duration / 2 : 0;
+          if (tStop - p.start >= half) recFragCommit(p);
+          recFragPending.splice(k, 1);
+          continue;
+        }
+        k++;
+      }
+      // The ticker may already have committed the fragment on screen
+      // at Stop; drop it again if less than half of it was watched
+      // (never leave the file empty).
+      const lc = recFragLastCommit;
+      if (lc && recChunks.length > 1 && recChunks[recChunks.length - 1] === lc.chunk
+        && typeof lc.start === 'number' && typeof lc.duration === 'number' && lc.duration > 0
+        && tStop - lc.start < lc.duration / 2) {
+        recChunks.pop();
+        try { recBytes -= lc.chunk.byteLength || 0; } catch (e) { /* size unknown */ }
+      }
+    }
+    if (recChunks.length) return;
+    const t = recFragNow();
+    let idx = -1;
+    if (t !== null) {
+      for (let i = 0; i < recFragPending.length; i++) {
+        const p = recFragPending[i];
+        if (typeof p.start === 'number' && typeof p.duration === 'number' && t >= p.start && t < p.start + p.duration) { idx = i; break; }
+      }
+    }
+    if (idx < 0) idx = 0;
+    recSegAddChunk(recFragPending[idx].chunk);
+    recFragPending.splice(idx, 1);
+  } catch (e) { /* stop must never fail */ }
+}
+async function recFragBackfill(seq) {
+  // v4: the fragment playing at record start was already buffered
+  // BEFORE Record was pressed, so FRAG_LOADED never fires for it —
+  // without this, the file would start ~a buffer (~30s) into the
+  // recording. Enumerate the fragments hls.js currently holds
+  // (hls.levels[].details.fragments, guarded — this is internal
+  // hls.js state and may be absent) and fetch the ones not yet
+  // fully played, by URL (same CORS requirement as polling).
+  // Best-effort: any failure just means those fragments are missed.
+  try {
+    if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+    let frags = null;
+    try {
+      const lv = (typeof hls !== 'undefined' && hls && hls.levels) ? hls.levels : null;
+      if (!lv || !lv.length) return;
+      let idx = -1;
+      try { if (typeof hls.currentLevel === 'number' && hls.currentLevel >= 0 && hls.currentLevel < lv.length) idx = hls.currentLevel; } catch (e) { idx = -1; }
+      const order = idx >= 0 ? [idx].concat(lv.map((_, i) => i).filter((i) => i !== idx)) : lv.map((_, i) => i);
+      for (const i of order) {
+        const det = lv[i] && lv[i].details;
+        if (det && det.fragments && det.fragments.length) { frags = det.fragments; break; }
+      }
+    } catch (e) { return; }
+    if (!frags) return;
+    const t = recFragNow();
+    for (const f of frags) {
+      if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+      try {
+        if (!f || (f.type && f.type !== 'main')) continue;
+        const u = f.url || '';
+        if (!u || u.toLowerCase().indexOf('.m4s') !== -1) continue;
+        if (f.decryptdata && f.decryptdata.uri) continue;
+        const start = (typeof f.start === 'number') ? f.start : null;
+        const dur = (typeof f.duration === 'number') ? f.duration : null;
+        if (t !== null && start !== null && dur !== null && start + dur <= t) continue;
+        const sn = (typeof f.sn === 'number') ? f.sn : null;
+        const key = u || ('sn:' + sn + ':' + start);
+        if (recSegSeen.has(key)) continue;
+        const res = await fetch(u);
+        if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+        if (!res || !res.ok) continue;
+        const buf = await res.arrayBuffer();
+        if (!buf || !buf.byteLength) continue;
+        if (recSegSeen.has(key)) continue;
+        recSegSeen.add(key);
+        if (sn !== null && sn > recFragLastSn) recFragLastSn = sn;
+        recFragQueue(buf, sn, start, dur);
+        recFragGotData = true;
+        if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
+      } catch (e) { /* one bad backfill segment must not stop the rest */ }
+    }
+  } catch (e) { /* backfill is best-effort */ }
+}
+// How many playlist-tail segments the polling fallback may take at
+// once — enough for ~30s of video, never the whole playlist. DVR
+// playlists (e.g. Russia Today's, ~10,800 segments / 12 hours)
+// would otherwise be downloaded in full and the file would contain
+// hours of content the user never saw.
+function recSegTailCount(target) {
+  const n = Math.round(30 / (target || 6));
+  return Math.min(10, Math.max(3, n));
+}
+
+async function startSegmentRecording(url) {
+  // Entry point for the v2/v3 fallback. Non-HLS callers must not
+  // reach here (recFailOrSegmentFallback guards that).
+  // v3: prefer FRAG_LOADED capture when hls.js is the player, so
+  // the file contains the fragments the player actually plays, in
+  // playback order, from the fragment playing at record start
+  // onward — not the live-edge playlist, which is ~30-60s ahead of
+  // what the user sees. Only if no fragment arrives within 10s
+  // (or there is no hls.js instance) do we fall back to polling,
+  // with an explicit offset warning (recSegOffset).
+  // v4: hold loaded fragments in a pending queue and commit each
+  // only when the player starts playing it (time-gated release),
+  // backfill the fragments already buffered at record start, and
+  // cap polling to the playlist tail — a DVR playlist (Russia
+  // Today: ~10,800 segments / 12h) must never be downloaded whole.
+  if (recIsActive()) return;
+  recSegSeq++;
+  const seq = recSegSeq;
+  recSegActive = true;
+  recSegTried = true;
+  recSegSeen = new Set();
+  recSegFailCount = 0;
+  recSegPolling = false;
+  recSegUrl = url;
+  recFragGotData = false;
+  recFragLastSn = -1;
+  recFragMode = false;
+  recFragHls = null;
+  recFragHandler = null;
+  recFragPending = [];
+  recLiveDelayMs = null;
+  recMime = 'video/mp2t';
+  recExt = 'ts';
+  recChannel = currentChannel;
+  recChunks = [];
+  recBytes = 0;
+  recPart = 1;
+  recStartedAt = Date.now();
+  recPartStartedAt = recStartedAt;
+  updateRecBtn();
+  setStatus(S('recSegmentMode') + ' — ' + (recChannel ? recChannel.name : ''));
+  let fragHls = null;
+  try {
+    fragHls = (typeof hls !== 'undefined' && hls && typeof hls.on === 'function'
+      && window.Hls && window.Hls.Events && window.Hls.Events.FRAG_LOADED) ? hls : null;
+  } catch (e) { fragHls = null; }
+  if (fragHls) {
+    recFragHls = fragHls;
+    recFragMode = true;
+    recFragHandler = (_event, data) => {
+      try {
+        if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+        const d = data || {};
+        const frag = d.frag || {};
+        // Only main video fragments: audio/subtitle fragments would
+        // corrupt the concatenated .ts.
+        if (frag.type && frag.type !== 'main') return;
+        const fragUrl = frag.url || '';
+        // fMP4 (.m4s) and encrypted fragments cannot go in a .ts.
+        if ((fragUrl && fragUrl.toLowerCase().indexOf('.m4s') !== -1) || (frag.decryptdata && frag.decryptdata.uri)) {
+          if (recSegFirst && !recChunks.length) { recSegAbortToV1(); return; }
+          recStopSegment('error'); return;
+        }
+        const sn = (typeof frag.sn === 'number') ? frag.sn : null;
+        if (sn !== null && sn <= recFragLastSn) return; // already collected / played
+        // Skip fragments that finished playing before record start.
+        // Keep the fragment playing now (start <= now < end) and
+        // every fragment the player loads after it.
+        let t = null;
+        try { t = (video && typeof video.currentTime === 'number' && !isNaN(video.currentTime)) ? video.currentTime : null; } catch (e) { t = null; }
+        if (t !== null && typeof frag.start === 'number' && typeof frag.duration === 'number') {
+          if (frag.start + frag.duration <= t) return;
+        }
+        const payload = d.payload;
+        // Duck-typed, not instanceof: hls.js may hand over a buffer
+        // from another realm (worker/transmuxer), where instanceof
+        // ArrayBuffer/Blob fails even though the payload is usable.
+        // Blob accepts any ArrayBuffer / ArrayBufferView / Blob part.
+        let chunk = null;
+        if (payload && typeof payload === 'object') {
+          if (typeof payload.byteLength === 'number' && payload.byteLength > 0) chunk = payload;
+          else if (typeof payload.size === 'number' && payload.size > 0 && typeof payload.arrayBuffer === 'function') chunk = payload;
+        }
+        // v7: copy the bytes NOW. hls.js hands this same ArrayBuffer
+        // to its transmux worker as a transferable right after this
+        // event, which detaches it (byteLength becomes 0) — every
+        // fragment loaded after Record was pressed used to end up as
+        // an empty chunk, so files were seconds short. If the copy
+        // fails or comes back empty, re-fetch the fragment by URL
+        // (normally served from the browser cache).
+        if (chunk && typeof chunk.byteLength === 'number') {
+          try { chunk = chunk.slice(0); } catch (e) { chunk = null; }
+          if (chunk && !chunk.byteLength) chunk = null;
+        }
+        const key = fragUrl || ('sn:' + sn + ':' + frag.start);
+        if (recSegSeen.has(key)) return;
+        recSegSeen.add(key);
+        if (sn !== null && sn > recFragLastSn) recFragLastSn = sn;
+        recFragGotData = true;
+        if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
+        const fStart = (typeof frag.start === 'number') ? frag.start : null;
+        const fDur = (typeof frag.duration === 'number') ? frag.duration : null;
+        if (chunk) {
+          // v4: do NOT commit yet — hold until the player actually
+          // starts playing this fragment (recFragReleaseDue, 500ms).
+          recFragQueue(chunk, sn, fStart, fDur);
+        } else if (fragUrl) {
+          fetch(fragUrl).then((res) => (res && res.ok) ? res.arrayBuffer() : null).then((buf) => {
+            if (!buf || !buf.byteLength || !recSegActive || !recFragMode || seq !== recSegSeq) return;
+            recFragQueue(buf, sn, fStart, fDur);
+          }).catch(() => { /* one missed fragment must not stop recording */ });
+        }
+      } catch (e) { /* a bad fragment must never break playback */ }
+    };
+    try {
+      fragHls.on(window.Hls.Events.FRAG_LOADED, recFragHandler);
+    } catch (e) {
+      recDetachFrag();
+      startSegmentPolling(url, seq);
+      return;
+    }
+    // v4: measure the live delay once, start the release ticker,
+    // and backfill the fragments hls.js already buffered before
+    // Record was pressed (FRAG_LOADED never fires for those).
+    recLiveDelayMs = recFragLiveDelayMs();
+    recFragT0 = recFragNow();
+    recFragLastCommit = null;
+    recFragReleaseTimer = setInterval(() => { try { recFragReleaseDue(); } catch (e) { /* never break playback */ } }, 500);
+    recFragBackfill(seq);
+    // No fragment within ~10s (player stalled, or hls.js already
+    // buffered everything it needs): do NOT blindly fall back to
+    // polling — on DVR playlists (e.g. Russia Today, ~12h of
+    // segments) polling used to dump the whole window into the
+    // file. If the player is actually playing with buffered data,
+    // the buffer is simply full and the next fragment loads only
+    // when playback advances — stay in frag mode and wait longer
+    // (up to ~30s). Only when the player is NOT playing do we try
+    // polling (now capped to the playlist tail), and if even that
+    // wait produces nothing, fail cleanly instead of guessing.
+    let recFragWaits = 0;
+    const recFragWait = () => {
+      if (!recSegActive || seq !== recSegSeq || !recFragMode) return;
+      if (recFragGotData) return;
+      let playing = false;
+      try {
+        playing = !!video && !video.paused && video.readyState >= 2
+          && video.buffered && video.buffered.length > 0;
+      } catch (e) { playing = false; }
+      if (playing && recFragWaits < 2) {
+        recFragWaits++;
+        recFragTimer = setTimeout(recFragWait, 10000);
+        return;
+      }
+      if (playing) {
+        // Player is fine but hls.js gave us nothing to record in
+        // ~30s — fail cleanly rather than record the wrong content.
+        recStopSegment('error');
+        return;
+      }
+      recDetachFrag();
+      startSegmentPolling(url, seq);
+    };
+    recFragTimer = setTimeout(recFragWait, 10000);
+    return;
+  }
+  // No hls.js instance (native HLS / direct): polling is the only
+  // segment source available.
+  startSegmentPolling(url, seq);
+}
+async function startSegmentPolling(url, seq) {
+  // v2 polling path, used only when FRAG_LOADED capture is not
+  // available or produced nothing in 10s. Downloads the live-edge
+  // playlist segments, so the file can be a few seconds ahead of
+  // what the user sees — the status says so (recSegOffset).
+  if (!recSegActive || seq !== recSegSeq) return;
+  recSegPolling = true;
+  recSegSeen = new Set();
+  recSegFailCount = 0;
+  setStatus(S('recSegmentMode') + ' — ' + (recChannel ? recChannel.name : '') + ' · ' + S('recSegOffset'));
+  try {
+    let playlistUrl = url;
+    let text = await recFetchText(url);
+    if (seq !== recSegSeq || !recSegActive) return;
+    if (text.indexOf('#EXT-X-STREAM-INF') !== -1) {
+      const variant = recPickVariant(text, url);
+      if (!variant) throw new Error('no variant in master playlist');
+      playlistUrl = variant;
+      text = await recFetchText(variant);
+      if (seq !== recSegSeq || !recSegActive) return;
+    }
+    const parsed = recParseMedia(text, playlistUrl);
+    if (parsed.encrypted || parsed.fmp4) throw new Error('segment recording unsupported for this stream');
+    const mediaSegs = parsed.segments.filter((u) => u.toLowerCase().indexOf('.ts') !== -1);
+    if (!mediaSegs.length) throw new Error('no .ts segments in playlist');
+    // v4 DVR safety: download ONLY the tail of the playlist (~30s),
+    // never the whole list. Russia Today's media playlist holds
+    // ~10,800 segments (12 hours of DVR); downloading all of them
+    // used to produce a file of completely different content.
+    for (const u of mediaSegs.slice(-recSegTailCount(parsed.target))) {
+      if (seq !== recSegSeq || !recSegActive) return;
+      const res = await fetch(u);
+      if (!res || !res.ok) continue;
+      const buf = await res.arrayBuffer();
+      if (seq !== recSegSeq || !recSegActive) return;
+      if (!buf || !buf.byteLength) continue;
+      recSegSeen.add(u);
+      recChunks.push(buf);
+      recBytes += buf.byteLength;
+      updateRecBtn();
+    }
+    if (!recChunks.length) throw new Error('no segments downloaded');
+    recSegSchedule(playlistUrl, seq, Math.max(2000, (parsed.target || 6) * 1000));
+  } catch (e) {
+    if (seq !== recSegSeq) return; // stopped meanwhile — stay quiet
+    recDetachFrag();
+    recSegActive = false;
+    recSegPolling = false;
+    recSegSeq++;
+    if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+    recChunks = [];
+    recBytes = 0;
+    recChannel = null;
+    updateRecBtn();
+    setStatus(S('recFail'), true);
+  }
+}
+if (recBtn) recBtn.addEventListener('click', () => {
+  if (recIsActive()) stopRecording('stop');
+  else startRecording();
+});
+window.addEventListener('beforeunload', (e) => {
+  if (recIsActive()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+let deepLinkChannel = null;
+try {
+  const chParam = new URLSearchParams(location.search).get('ch');
+  if (chParam) deepLinkChannel = decodeChannelLink(chParam);
+} catch (e) { deepLinkChannel = null; }
+
+// --- Audio-only mode ---
+// Hides the video surface (logo + name overlay) and, where the
+// stream allows it, actually saves bandwidth: an audio-only
+// rendition (EXT-X-MEDIA TYPE=AUDIO with its own URI) is preferred,
+// else the lowest video variant. Single-rendition streams keep
+// downloading video data — the overlay still helps battery/screen,
+// but the bandwidth saving there is limited (stated in the report).
+// Cycling the quality selector exits audio-only mode.
+let audioOnly = false;
+let audioRenditions = [];
+let audioSwitchedStream = false;
+
+function showAudioOverlay(c) {
+  if (!audioOverlay) return;
+  if (audioName) audioName.textContent = c ? displayChannelName(c) : '';
+  if (audioLogo) {
+    if (c && c.logo) { audioLogo.src = c.logo; audioLogo.hidden = false; }
+    else audioLogo.hidden = true;
+  }
+  audioOverlay.hidden = false;
+}
+
+function hideAudioOverlay() {
+  if (audioOverlay) audioOverlay.hidden = true;
+}
+
+function setAudioOnly(on) {
+  if (!currentChannel) return;
+  audioOnly = !!on;
+  if (audioBtn) audioBtn.classList.toggle('on', audioOnly);
+  if (hasNativePlayer() && nativePlaying) {
+    if (audioOnly) showAudioOverlay(currentChannel);
+    else hideAudioOverlay();
+    window.NativeTv.setAudioOnly(audioOnly);
+    syncNativeSurfaceBounds();
+    return;
+  }
+  if (audioOnly) {
+    showAudioOverlay(currentChannel);
+    let target = null;
+    if (audioRenditions.length) target = audioRenditions[0];
+    else if (qualityLevels.length > 1) {
+      qualitySel = qualityLevels.length; // lowest variant
+      updateQualityBtn();
+      target = qualityLevels[qualityLevels.length - 1].url;
+    }
+    if (target) {
+      audioSwitchedStream = true;
+      setStatus(S('playing'));
+      resetPlayer();
+      loadStream(target, playSeq);
+    }
+  } else {
+    hideAudioOverlay();
+    if (audioSwitchedStream) {
+      audioSwitchedStream = false;
+      qualitySel = 0;
+      updateQualityBtn();
+      setStatus(S('playing'));
+      resetPlayer();
+      loadStream(currentChannel.url, playSeq);
+    }
+  }
+}
+if (audioBtn) audioBtn.addEventListener('click', () => setAudioOnly(!audioOnly));
+
+// Parse audio-only renditions (EXT-X-MEDIA TYPE=AUDIO ... URI="...")
+// from a master playlist. Returns absolute URIs.
+function parseAudioRenditions(text, masterUrl) {
+  const out = [];
+  try {
+    for (const raw of String(text).split('\n')) {
+      const line = raw.trim();
+      if (!line.startsWith('#EXT-X-MEDIA')) continue;
+      if (!/TYPE=AUDIO/.test(line)) continue;
+      const m = /URI="([^"]+)"/.exec(line);
+      if (!m) continue;
+      try { out.push(new URL(m[1], masterUrl).href); } catch (e) { /* bad URI */ }
+    }
+  } catch (e) { return []; }
+  return out;
+}
+
+
+// --- EPG (program guide) ---
+// Two free XMLTV guides, fetched LAZILY (never on app load — first
+// list render of a guide-bearing feed, or first play) and parsed
+// with a targeted regex scan (no DOMParser over 3.7 MB of XML on a
+// phone). Only programmes within [now-1h, now+48h] are kept.
+// Sources (verified 2026-12-11, CORS *):
+//  - sepehr.xml: IRIB nationals + provincials (46 channels, ~80 KB
+//    on the wire). ~2-day window, refreshed about daily.
+//  - persiana.xml: Persiana mains + MBC/Shahid block (~300 KB
+//    wire, 9-day window, daily). Also gives the sa feed a bonus.
+// NOT used: persiana final.xml.gz / irib.xml.gz (June-stale) and
+// iptv-org's hosted EPG (404). Matching: tvg-id (strip @SD), else
+// normalized Persian name (display-names from the XML itself plus
+// a small alias map for digit forms). Placeholder titles
+// (میان برنامه, آگهی, time blocks) are filtered — showing nothing
+// beats showing «18:00 - 20:00». No guide exists for GEM / Iran
+// International / BBC Persian / satellite channels; those rows
+// simply get no line. Any fetch/parse failure degrades to no EPG.
+const EPG_SOURCES = [
+  'https://raw.githubusercontent.com/Samhouston010/sepehr-irib-epg/main/sepehr.xml',
+  'https://raw.githubusercontent.com/Samhouston010/persiana-tv-epg/main/persiana.xml',
+];
+const EPG_ALIASES = {
+  '1': 'IRIB1.ir', '2': 'IRIB2.ir', '3': 'IRIB3.ir', '4': 'IRIB4.ir',
+  'تهران': 'TehranTV.ir', 'ورزش': 'VarzeshTV.ir', 'خبر': 'IRINN.ir',
+  'خبر 2': 'IRINN2.ir', 'نسیم': 'Nasim.ir', 'افق': 'OfoghTV.ir',
+  'آموزش': 'AmouzeshTV.ir', 'نمایش': 'NamayeshTV.ir',
+  'مستند': 'IRIBMostanad.ir', 'سلامت': 'SalamatTV.ir',
+  'پویا': 'PooyaTV.ir', 'امید': 'IRIBOmid.ir', 'فراتر': 'IRIBUHD.ir',
+  'آی فیلم': 'iFilmPersian.ir', 'پرشیانا چین': 'China',
+  'پرشیانا پادکست': 'Podcast', 'پرشیانا وویاژ': 'Voyage',
+};
+const EPG_PLACEHOLDERS = new Set([
+  'میان برنامه', 'آگهی بازرگانی', 'آرم استیشن', 'آگهی',
+  'TV guide is not available',
+]);
+let epgById = new Map(); // epgId -> [{start, stop, title}] sorted
+let epgNameToId = new Map(); // normalized display name -> epgId
+let epgFetchStarted = false;
+
+function normalizeEpgName(name) {
+  let n = String(name || '').toLowerCase()
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/\u200c/g, ' ')
+    .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  n = n.replace(/^شبکه\s+/, '');
+  const words = { 'یک': '1', 'دو': '2', 'سه': '3', 'چهار': '4', 'پنج': '5' };
+  n = n.split(' ').map((w) => words[w] || w).join(' ');
+  return n.trim();
+}
+
+function xmltvTime(s, offset) {
+  // "20261210210723" + "+0000" -> epoch ms
+  const y = +s.slice(0, 4), mo = +s.slice(4, 6) - 1, d = +s.slice(6, 8);
+  const h = +s.slice(8, 10), mi = +s.slice(10, 12), sec = +s.slice(12, 14);
+  const sign = offset[0] === '-' ? -1 : 1;
+  const offMin = sign * ((+offset.slice(1, 3)) * 60 + (+offset.slice(3, 5)));
+  return Date.UTC(y, mo, d, h, mi, sec) - offMin * 60000;
+}
+
+function decodeXmlEntities(t) {
+  return String(t || '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&').trim();
+}
+
+function parseEpgXml(text) {
+  const now = Date.now();
+  const from = now - 3600 * 1000;
+  const to = now + 48 * 3600 * 1000;
+  // Channel display-names -> name matching (MBC Persia, provincials).
+  const chRe = /<channel id="([^"]*)">([\s\S]*?)<\/channel>/g;
+  let m;
+  while ((m = chRe.exec(text)) !== null) {
+    const id = m[1];
+    if (!id) continue;
+    const dn = /<display-name[^>]*>([^<]*)<\/display-name>/.exec(m[2]);
+    if (!dn) continue;
+    const key = normalizeEpgName(decodeXmlEntities(dn[1]));
+    if (key && !epgNameToId.has(key)) epgNameToId.set(key, id);
+  }
+  const prRe = /<programme start="(\d{14}) ([+-]\d{4})" stop="(\d{14}) ([+-]\d{4})" channel="([^"]*)">\s*<title[^>]*>([^<]*)<\/title>/g;
+  while ((m = prRe.exec(text)) !== null) {
+    const id = m[5];
+    if (!id) continue;
+    const start = xmltvTime(m[1], m[2]);
+    const stop = xmltvTime(m[3], m[4]);
+    if (stop < from || start > to) continue;
+    const title = decodeXmlEntities(m[6]);
+    if (!title) continue;
+    if (!epgById.has(id)) epgById.set(id, []);
+    epgById.get(id).push({ start, stop, title });
+  }
+  for (const list of epgById.values()) list.sort((a, b) => a.start - b.start);
+}
+
+function isPlaceholderTitle(t) {
+  return EPG_PLACEHOLDERS.has(t) || /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(t);
+}
+
+function epgIdFor(c) {
+  if (!c) return null;
+  if (c.tvgId) {
+    const id = String(c.tvgId).split('@')[0];
+    if (epgById.has(id)) return id;
+  }
+  const key = normalizeEpgName(c.name);
+  const alias = EPG_ALIASES[key];
+  if (alias && epgById.has(alias)) return alias;
+  const byName = epgNameToId.get(key);
+  if (byName && epgById.has(byName)) return byName;
+  return null;
+}
+
+function epgNowNext(c) {
+  const id = epgIdFor(c);
+  if (!id) return null;
+  const list = epgById.get(id) || [];
+  const now = Date.now();
+  let cur = null;
+  let next = null;
+  for (const p of list) {
+    if (isPlaceholderTitle(p.title)) continue;
+    if (p.start <= now && now < p.stop) cur = p;
+    else if (p.start > now && !next) next = p;
+    if (cur && next) break;
+  }
+  if (!cur && !next) return null;
+  return { now: cur, next };
+}
+
+function fmtEpgTime(ts) {
+  try {
+    return new Date(ts).toLocaleTimeString(NUM_LOCALES[lang] || 'fa-IR', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return ''; }
+}
+
+function epgLineText(c) {
+  const nn = epgNowNext(c);
+  if (!nn) return '';
+  const parts = [];
+  if (nn.now) parts.push(S('epgNow') + ': ' + nn.now.title);
+  if (nn.next) parts.push(S('epgNext') + ' ' + fmtEpgTime(nn.next.start) + ': ' + nn.next.title);
+  return parts.join(' • ');
+}
+
+function updateNpEpg(c) {
+  if (!npEpgEl) return;
+  const text = c ? epgLineText(c) : '';
+  npEpgEl.textContent = text;
+  npEpgEl.hidden = !text;
+  if (c) ensureEpg();
+}
+
+function ensureEpg() {
+  if (epgFetchStarted) return;
+  epgFetchStarted = true;
+  (async () => {
+    for (const url of EPG_SOURCES) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 20000);
+        let res;
+        try { res = await fetch(url, { signal: ctrl.signal }); }
+        finally { clearTimeout(timer); }
+        if (!res || !res.ok) continue;
+        parseEpgXml(await res.text());
+        fillEpgLines();
+        if (currentChannel) updateNpEpg(currentChannel);
+      } catch (e) { /* no guide from this source — degrade silently */ }
+    }
+  })();
+}
+
+
+function fillEpgLines() {
+  if (typeof document.querySelectorAll !== 'function') return;
+  // Only guide-bearing views trigger the lazy fetch.
+  if (['fas', 'sa', 'ae', 'ar', 'fav'].includes(currentFeed) || query.trim().length >= 2) ensureEpg();
+  document.querySelectorAll('.item-epg').forEach((el) => {
+    const text = epgLineText({ tvgId: el.dataset.tvgid || null, name: el.dataset.name || '' });
+    el.textContent = text;
+    el.hidden = !text;
+  });
+}
+
+// --- Playback quality (variant URLs — works on every player) ---
+// Some streams are multi-bitrate: their master playlist lists several
+// renditions (e.g. 1080p / 720p / 480p). For those, the user can pick
+// a quality — lower saves data and eases the VPN load. This works on
+// EVERY player, including iOS native HLS (which has no level API):
+// we fetch the master playlist, parse the variant URLs, and RELOAD
+// the player with the chosen variant's direct URL. Picking Auto
+// reloads with the original master URL. Most streams are
+// single-bitrate (one variant only) — then the button stays hidden.
+// If the playlist fetch fails (CORS blocked, network error, not a
+// master playlist), the button stays hidden and playback is
+// unaffected. There is no server-side transcoding: the selector only
+// picks among the variants the stream itself offers.
+// qualityLevels: [{height, url}] deduplicated by height, high→low.
+// qualitySel: 0 = Auto (the master URL), 1..n = qualityLevels[sel-1].
+let qualityLevels = [];
+let qualitySel = 0;
+
+function qualityLabel() {
+  if (qualitySel === 0) return S('qualityAuto');
+  return qualityLevels[qualitySel - 1].height + 'p';
+}
+
+function updateQualityBtn() {
+  if (!qualityBtn) return;
+  // Show only when the stream offers more than one distinct height
+  // to choose from — regardless of which player is driving playback.
+  if (qualityLevels.length <= 1) {
+    qualityBtn.hidden = true;
+    return;
+  }
+  qualityBtn.hidden = false;
+  qualityBtn.textContent = qualityLabel();
+}
+
+function resetQuality() {
+  qualityLevels = [];
+  qualitySel = 0;
+  if (qualityBtn) qualityBtn.hidden = true;
+}
+
+// Parse a master playlist into [{height, url}]. Each
+// #EXT-X-STREAM-INF line carries a RESOLUTION; the variant playlist
+// URI is the next non-comment line after it (often relative —
+// resolved against the master playlist URL).
+function parseMasterPlaylist(text, masterUrl) {
+  const byHeight = new Map();
+  try {
+    const lines = String(text).split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line.startsWith('#EXT-X-STREAM-INF')) continue;
+      const m = /RESOLUTION=\d+x(\d+)/.exec(line);
+      if (!m) continue;
+      const height = parseInt(m[1], 10);
+      if (!height || height <= 0 || byHeight.has(height)) continue;
+      let uri = null;
+      for (let j = i + 1; j < lines.length; j++) {
+        const t = lines[j].trim();
+        if (!t) continue;
+        if (t.startsWith('#')) continue;
+        uri = t;
+        break;
+      }
+      if (!uri) continue;
+      let abs;
+      try { abs = new URL(uri, masterUrl).href; } catch (e) { continue; }
+      byHeight.set(height, abs);
+    }
+  } catch (e) { return []; }
+  return [...byHeight.entries()]
+    .map(([height, url]) => ({ height, url }))
+    .sort((a, b) => b.height - a.height);
+}
+
+// Fetch the master playlist and learn its variants. Runs in the
+// background after play() starts; a failure (CORS, network,
+// timeout, not a master playlist) just means no quality choice.
+async function fetchQualityLevels(masterUrl, seq) {
+  qualityLevels = [];
+  qualitySel = 0;
+  audioRenditions = [];
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    let res;
+    try {
+      res = await fetch(masterUrl, { signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res || !res.ok) return;
+    const text = await res.text();
+    if (seq !== playSeq) return; // stale: the user already switched channel
+    qualityLevels = parseMasterPlaylist(text, masterUrl);
+    audioRenditions = parseAudioRenditions(text, masterUrl);
+  } catch (e) {
+    qualityLevels = [];
+    audioRenditions = [];
+  }
+  if (seq === playSeq) updateQualityBtn();
+}
+
+// The fail handler of the current play() — loadStream routes its
+// errors through it, so a variant reload fails exactly like the
+// original play (same message, same «منبع دیگه» button).
+let currentFail = null;
+
+// Loads a stream URL into the <video> element — native HLS on iOS,
+// hls.js elsewhere, direct otherwise. Shared by play() (the master
+// URL) and cycleQuality() (a variant URL, or the master URL for
+// Auto), so there is ONE code path for both players.
+function preferNativeHls() {
+  // iPhone / iPad (incl. iPadOS desktop UA) and desktop Safari:
+  // native HLS needs no CORS, so keep it first there.
+  try {
+    const ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true;
+    if (/Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Android/.test(ua)) return true;
+  } catch (e) { /* no navigator */ }
+  return false;
+}
+function loadStream(url, seq) {
+  currentStreamUrl = url;
+  if (hasNativePlayer()) {
+    nativePlaying = true;
+    try { document.documentElement.classList.add('native-playing'); } catch (e) { /* ignore */ }
+    const bounds = window.NativeTv.measureElementBounds(videoWrap);
+    window.NativeTv.play({
+      url,
+      title: currentChannel ? displayChannelName(currentChannel) : '',
+      subtitle: (currentChannel && currentChannel.group) || '',
+      logo: (currentChannel && currentChannel.logo) || '',
+      audioOnly: !!audioOnly,
+      isTv: false,
+      bounds: bounds ? Object.assign(bounds, { visible: !audioOnly, fullscreen: nativeFs, behindWebView: true }) : null,
+    }).catch(() => {
+      if (seq === playSeq && currentFail) currentFail(S('playFail'));
+    });
+    return;
+  }
+  const isHls = url.toLowerCase().includes('.m3u8');
+  const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
+  // Native HLS only where hls.js cannot run, or on Apple devices
+  // (iOS Safari / WKWebView). Android Chrome and recent desktop Chrome
+  // also answer canPlayType('…mpegurl') with "maybe", but native HLS
+  // there gives the recorder no hls.js fragments to anchor on and a
+  // capture stream that is often blocked — the recording then came
+  // from the live edge, ~15-30s away from the picture. hls.js first
+  // on those browsers; if hls.js cannot load the stream (no CORS)
+  // the ERROR handler below falls back to native playback.
+  const nativeOk = isHls && !!video.canPlayType('application/vnd.apple.mpegurl');
+  const hlsJsOk = isHls && window.Hls && window.Hls.isSupported();
+  if (nativeOk && (!hlsJsOk || preferNativeHls())) {
+    // iOS Safari / WKWebView: native HLS needs NO CORS header, so
+    // streams without Access-Control-Allow-Origin (e.g. GEM on
+    // abntv.live) play here while hls.js would refuse them. Native
+    // first on iOS; hls.js only where native HLS is unavailable.
+    video.src = url;
+    video.load();
+    video.play().catch(failShort);
+  } else if (hlsJsOk) {
+    hls = new window.Hls({ maxBufferLength: 30 });
+    const inst = hls;
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      if (seq !== playSeq) return;
+      video.play().catch(() => {});
+    });
+    hls.on(window.Hls.Events.ERROR, (_e, data) => {
+      if (data.fatal && seq === playSeq) {
+        // hls.js could not load it (typically a stream without CORS)
+        // but the browser can play HLS natively: try that once.
+        if (nativeOk && !inst._nativeTried && (!data.type || data.type === window.Hls.ErrorTypes.NETWORK_ERROR)) {
+          inst._nativeTried = true;
+          try { inst.destroy(); } catch (e) { /* already dead */ }
+          if (hls === inst) hls = null;
+          video.src = url;
+          video.load();
+          video.play().catch(failShort);
+          return;
+        }
+        if (currentFail) currentFail(S('playFail'));
+        // Don't leave a dead instance attached to the video element.
+        try { inst.destroy(); } catch (e) { /* already dead */ }
+        if (hls === inst) hls = null;
+      }
+    });
+  } else {
+    video.src = url;
+    video.load();
+    video.play().catch(failShort);
+  }
+}
+
+function cycleQuality() {
+  if (qualityLevels.length <= 1 || !currentChannel) return;
+  // Changing the stream variant ends any in-progress recording.
+  if (recIsActive()) stopRecording('change');
+  if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
+  qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
+  updateQualityBtn();
+  if (hasNativePlayer() && nativePlaying) {
+    const targetHeight = qualitySel === 0 ? 0 : qualityLevels[qualitySel - 1].height;
+    window.NativeTv.setQuality(targetHeight);
+    return;
+  }
+  // Reload the player with the chosen variant (or the master URL
+  // for Auto). A variant playlist is single-bitrate, so it plays
+  // fine on any player — native HLS included.
+  const url = qualitySel === 0 ? currentChannel.url : qualityLevels[qualitySel - 1].url;
+  setStatus(S('playing'));
+  resetPlayer();
+  loadStream(url, playSeq);
+}
+
+function play(c, keepTried) {
+  const seq = ++playSeq;
+  // A new channel ends any in-progress recording (its part is downloaded).
+  if (recIsActive()) stopRecording('change');
+  currentChannel = c;
+  // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
+  // keeps the tried list so it never replays a dead stream.
+  if (keepTried) triedUrls.add(c.url);
+  else triedUrls = new Set([c.url]);
+  failActionsEl.hidden = true;
+  nowPlayingEl.hidden = false;
+  npNameEl.textContent = displayChannelName(c);
+  npGroupEl.textContent = c.group || '';
+  favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
+  favBtn.classList.toggle('fav', favorites.has(c.id));
+  idleOverlay.hidden = true;
+  fsBtn.hidden = false;
+  setStatus(S('playing'));
+  pushHistory(c);
+  // Fresh channel: audio-only resets; radio stations show the
+  // logo overlay by default (there is no picture to watch).
+  audioOnly = c.feed === 'radio';
+  audioSwitchedStream = false;
+  audioRenditions = [];
+  if (audioBtn) audioBtn.classList.toggle('on', audioOnly);
+  if (audioOnly) showAudioOverlay(c); else hideAudioOverlay();
+  updateNpEpg(c);
+  renderList();
+  resetQuality();
+  resetPlayer();
+  const url = c.url;
+  const isHls = url.toLowerCase().includes('.m3u8');
+  // Only the newest play may show a failure: a stale error from the
+  // previous stream must not blank the current one.
+  const fail = (msg) => {
+    if (seq !== playSeq) return;
+    if (recIsActive()) stopRecording('error');
+    if (pseudoFs) exitPseudoFullscreen();
+    hideAudioOverlay();
+    idleOverlay.hidden = false;
+    fsBtn.hidden = true;
+    setStatus(msg, true);
+    // On failure only: show the «منبع دیگه» button — another source
+    // for the same channel, if the client-side search finds one.
+    failActionsEl.hidden = false;
+  };
+  currentFail = fail;
+  loadStream(url, seq);
+  // Learn the stream's quality variants in the background (the
+  // button appears once the master playlist answers, if it has 2+
+  // variants). Non-HLS URLs have no master playlist to parse.
+  if (isHls) fetchQualityLevels(url, seq);
+  video.onplaying = () => {
+    if (seq !== playSeq) return;
+    failActionsEl.hidden = true;
+    setStatus(S('nowPlaying') + c.name);
+  };
+  video.onerror = () => fail(S('playFail'));
+  document.getElementById('playerBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Client-side search across ALL feeds (substring on the channel name,
+// case-insensitive — better than the D1 build's prefix-only FTS5).
+// Feeds already in memory answer instantly; the rest are fetched in
+// the background (bounded concurrency) and results update as they
+// arrive. Deduped by URL, capped at 200, sorted by name.
+const SEARCH_CAP = 200;
+const SEARCH_CONCURRENCY = 6;
+
+function searchRows(rows, q) {
+  const needle = q.toLowerCase();
+  const out = [];
+  for (const c of rows) {
+    if (c.name.toLowerCase().includes(needle)) out.push(c);
+  }
+  return out;
+}
+
+async function searchAllClient(q, { onProgress } = {}) {
+  const needle = q.trim().toLowerCase();
+  if (needle.length < 2) return [];
+  const keys = fetchableFeeds();
+  const seen = new Set();
+  const matches = [];
+  const addRows = (rows) => {
+    for (const c of visibleRows(rows)) {
+      if (seen.has(c.url)) continue;
+      if (!c.name.toLowerCase().includes(needle)) continue;
+      seen.add(c.url);
+      matches.push(c);
+    }
+    matches.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+    if (matches.length > SEARCH_CAP) matches.length = SEARCH_CAP;
+    if (onProgress) onProgress(matches.slice());
+  };
+  // Loaded feeds first (instant), then the rest in the background.
+  for (const k of keys) {
+    const cached = feedCache.get(k);
+    if (cached) addRows(cached.rows);
+  }
+  if (onProgress) onProgress(matches.slice());
+  const pending = keys.filter((k) => !feedCache.has(k));
+  let idx = 0;
+  const workers = Array.from({ length: Math.min(SEARCH_CONCURRENCY, pending.length) }, async () => {
+    while (idx < pending.length) {
+      const key = pending[idx++];
+      try {
+        const rows = await getFeedRows(key);
+        addRows(rows);
+      } catch (e) { /* a failed feed just contributes nothing */ }
+    }
+  });
+  await Promise.all(workers);
+  return matches;
+}
+
+// «منبع دیگه»: search by channel name, play the first source whose
+// URL hasn't already failed for this channel. Loaded feeds answer
+// fast; if nothing is found there, the full background search runs.
+// NOTE: feedCache values are {rows, fetchedAt} objects (not row
+// arrays) — the loop must read entry.rows. A missing .rows here
+// used to throw inside visibleRows (objects have no .filter), which
+// left the status stuck on «در حال جستجو» forever (found 2026-12-01,
+// Reza's report). The whole body is also wrapped in try/catch so a
+// future error shows «منبع دیگه‌ای پیدا نشد» instead of hanging.
+async function tryAlternate() {
+  if (!currentChannel) return;
+  setStatus(S('searching'));
+  const name = currentChannel.name;
+  const pick = (list) => (list || []).find((x) => x.url !== currentChannel.url && !triedUrls.has(x.url));
+  let alt = null;
+  try {
+    for (const entry of feedCache.values()) {
+      alt = pick(searchRows(visibleRows(entry.rows), name));
+      if (alt) break;
+    }
+    if (!alt) {
+      const all = await searchAllClient(name);
+      alt = pick(all);
+    }
+  } catch (e) { /* fall through to altNone */ }
+  if (alt) play(alt, true);
+  else setStatus(S('altNone'), true);
+}
+
+function toggleFav(c) {
+  if (favorites.has(c.id)) favorites.delete(c.id);
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url });
+  if (currentChannel && currentChannel.id === c.id) {
+    favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
+  }
+  saveFavorites();
+  renderList();
+}
+
+async function loadFeed() {
+  setStatus(S('loading'));
+  countEl.textContent = '';
+  feedTotal = 0;
+  renderedCount = 0;
+  hasMore = false;
+  try {
+    if (currentFeed === 'fav') {
+      channels = [...favorites.values()];
+      feedTotal = channels.length;
+      feedPhase = 'ready';
+      setStatus(channels.length ? '' : S('noFav'));
+      renderList();
+      return;
+    }
+    if (!isFeedFresh(currentFeed)) {
+      // Uncached feed: clear the old rows and show the skeleton
+      // loader until the fetch lands. Cached feeds skip this so
+      // switching back to them never flashes placeholders.
+      feedPhase = 'loading';
+      channels = [];
+      renderList();
+    }
+    const rows = await getFeedRows(currentFeed);
+    channels = visibleRows(rows);
+    feedTotal = channels.length;
+    feedPhase = 'ready';
+    setStatus(channels.length ? '' : S('noChannels'));
+    renderList();
+  } catch (e) {
+    feedPhase = 'error';
+    channels = [];
+    setStatus(S('loadFail'), true);
+    renderList();
+  }
+}
+
+window.addEventListener('scroll', () => {
+  if (!hasMore || query.trim().length >= 2) return;
+  if (window.innerHeight + window.scrollY > document.body.scrollHeight - 600) loadMoreRows();
+});
+
+favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
+qualityBtn.addEventListener('click', () => { cycleQuality(); });
+altBtn.addEventListener('click', () => { tryAlternate(); });
+// No backend to receive reports: the button opens the bot's support
+// chat (still running on tgcloud, unaffected) so the user can send
+// the channel name there.
+reportBtn.addEventListener('click', () => {
+  if (!currentChannel) return;
+  const url = 'https://t.me/watch_satellite_tv_bot';
+  try {
+    if (IN_TELEGRAM && tg && tg.openTelegramLink) tg.openTelegramLink(url);
+    else window.open(url, '_blank');
+  } catch (e) { window.open(url, '_blank'); }
+  setStatus(S('reportHint'));
+});
+searchEl.addEventListener('input', () => {
+  query = searchEl.value;
+  // Search always runs across ALL feeds (debounced, client-side);
+  // clearing the box returns to the current feed's own list.
+  clearTimeout(searchTimer);
+  const q = query.trim();
+  if (q.length < 2) {
+    allResults = [];
+    searchPhase = 'ready';
+    setStatus('');
+    renderList();
+    return;
+  }
+  setStatus(S('searching'));
+  searchPhase = 'loading';
+  renderList();
+  const seq = ++searchSeq;
+  searchTimer = setTimeout(async () => {
+    try {
+      const res = await searchAllClient(q, {
+        onProgress: (partial) => {
+          if (seq !== searchSeq) return;
+          allResults = partial;
+          renderList();
+        },
+      });
+      if (seq !== searchSeq) return;
+      allResults = res;
+      searchPhase = 'ready';
+      setStatus(allResults.length ? '' : S('empty'));
+      renderList();
+    } catch (e) {
+      if (seq !== searchSeq) return;
+      searchPhase = 'error';
+      setStatus(S('loadFail'), true);
+      renderList();
+    }
+  }, 300);
+});
+if (langSelect) {
+  langSelect.addEventListener('change', () => {
+    applyLang(langSelect.value);
+  });
+}
+
+function detectLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved && I18N[saved]) return saved;
+  } catch (e) { /* storage unavailable */ }
+  // Default language is Persian for every new user, whatever the
+  // device language is. A language the user picks is saved and kept.
+  return 'fa';
+}
+
+// PWA install deep-link (?install=android | ?install=ios).
+// The landing page sends users here so the installed page is the app
+// itself, not the landing page.
+let deferredInstallPrompt = null;
+let installMode = null;
+try {
+  installMode = new URLSearchParams(location.search).get('install');
+} catch (e) { /* ignore */ }
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (installMode === 'android') triggerAndroidInstall();
+});
+function triggerAndroidInstall() {
+  if (!deferredInstallPrompt) return false;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(() => { deferredInstallPrompt = null; });
+  return true;
+}
+const installModal = document.getElementById('installModal');
+const installModalTitle = document.getElementById('installModalTitle');
+const installModalSteps = document.getElementById('installModalSteps');
+const installModalNote = document.getElementById('installModalNote');
+const installModalClose = document.getElementById('installModalClose');
+function showInstallModal(title, steps, note) {
+  if (!installModal) return;
+  installModalTitle.textContent = title;
+  installModalSteps.innerHTML = '';
+  (steps || []).forEach((s) => {
+    const li = document.createElement('li');
+    li.textContent = s;
+    installModalSteps.appendChild(li);
+  });
+  installModalSteps.hidden = !(steps && steps.length);
+  installModalNote.textContent = note || '';
+  installModalNote.hidden = !note;
+  installModalClose.textContent = S('installClose');
+  installModal.hidden = false;
+}
+function hideInstallModal() { if (installModal) installModal.hidden = true; }
+if (installModalClose) installModalClose.addEventListener('click', hideInstallModal);
+if (installModal) installModal.addEventListener('click', (e) => { if (e.target === installModal) hideInstallModal(); });
+function handleInstallDeepLink() {
+  if (!installMode) return;
+  // Clean the URL so a refresh doesn't re-trigger the install flow.
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+  if (installMode === 'ios') {
+    showInstallModal(S('installIosTitle'), [S('installIosStep1'), S('installIosStep2'), S('installIosStep3')], null);
+  } else if (installMode === 'android') {
+    if (!triggerAndroidInstall()) {
+      setTimeout(() => {
+        if (!deferredInstallPrompt) showInstallModal(S('brandTitle'), null, S('installAndroidHint'));
+      }, 2500);
+    }
+  }
+}
+
+function bindNativeEvents() {
+  if (!hasNativePlayer()) return;
+  window.NativeTv.on('stateChange', (ev) => {
+    if (!currentChannel || !nativePlaying) return;
+    if (ev && ev.state === 'playing') {
+      failActionsEl.hidden = true;
+      setStatus(S('nowPlaying') + currentChannel.name);
+      syncNativeSurfaceBounds();
+    } else if (ev && ev.state === 'buffering') {
+      setStatus(S('playing'));
+    }
+  });
+  window.NativeTv.on('tracks', (ev) => {
+    if (!currentChannel || !nativePlaying) return;
+    const levels = (ev && Array.isArray(ev.levels)) ? ev.levels : [];
+    if (levels.length > 1) {
+      qualityLevels = levels
+        .filter((l) => l && Number(l.height) > 0)
+        .map((l) => ({ height: Number(l.height), url: currentChannel.url }))
+        .sort((a, b) => b.height - a.height);
+      qualitySel = 0;
+      updateQualityBtn();
+    }
+  });
+  window.NativeTv.on('error', () => {
+    if (currentFail) currentFail(S('playFail'));
+  });
+  window.NativeTv.on('fullscreenChange', (ev) => {
+    nativeFs = !!(ev && ev.fullscreen);
+    try { document.documentElement.classList.toggle('native-fullscreen', nativeFs); } catch (e) { /* ignore */ }
+    syncFsBtn();
+    syncNativeSurfaceBounds();
+  });
+  window.NativeTv.on('insetsChange', () => {
+    syncNativeSurfaceBounds();
+  });
+  window.NativeTv.on('recordingProgress', (ev) => {
+    if (!nativeRecActive) return;
+    if (ev && typeof ev.bytes === 'number') recBytes = ev.bytes;
+    updateRecBtn();
+  });
+  window.NativeTv.on('recordingError', () => {
+    if (nativeRecActive) stopNativeRec('error');
+  });
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', syncNativeSurfaceBounds);
+    window.addEventListener('scroll', syncNativeSurfaceBounds, { passive: true });
+  }
+}
+
+(async function init() {
+  if (typeof window !== 'undefined' && window.NativeTv && typeof window.NativeTv.init === 'function') {
+    await window.NativeTv.init();
+    if (pipBtn && window.NativeTv.supportsPip()) pipBtn.hidden = false;
+    bindNativeEvents();
+  }
+  applyLang(detectLang());
+  handleInstallDeepLink();
+  sendEvent('app_open');
+  await Promise.all([loadHidden(), loadQualityMap()]);
+  await loadFavorites();
+  await loadFeed();
+  if (deepLinkChannel) {
+    const c = deepLinkChannel;
+    deepLinkChannel = null;
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+    play(c);
+  }
+})();

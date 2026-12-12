@@ -33,6 +33,14 @@ const PLATFORM = (tg && typeof tg.platform === 'string' && tg.platform)
   ? tg.platform.toLowerCase()
   : (/android/i.test(navigator.userAgent || '') ? 'android' : '');
 
+function hasNativePlayer() {
+  return !!(typeof window !== 'undefined' && window.NativeTv && typeof window.NativeTv.isNative === 'function' && window.NativeTv.isNative());
+}
+let nativeFs = false;
+let nativePlaying = false;
+let nativeRecActive = false;
+let nativeRecTimer = null;
+
 // --- Anonymous usage analytics (Cloudflare only) ---
 // The app reports exactly ONE event: 'app_open', once per tab. That
 // is the only stat the app collects — how many users it has. No
@@ -440,7 +448,7 @@ const npEpgEl = document.getElementById('npEpg');
 let pseudoFs = false;
 
 function syncFsBtn() {
-  const active = pseudoFs || !!document.fullscreenElement;
+  const active = nativeFs || pseudoFs || !!document.fullscreenElement;
   fsBtn.textContent = active ? '✕' : '⛶';
   fsBtn.setAttribute('aria-label', active ? S('fsExit') : S('fsEnter'));
 }
@@ -475,7 +483,24 @@ function exitPseudoFullscreen() {
   syncFsBtn();
 }
 
+function syncNativeSurfaceBounds() {
+  if (!hasNativePlayer() || !nativePlaying) return;
+  window.NativeTv.syncVideoBounds(videoWrap, {
+    visible: !audioOnly,
+    fullscreen: nativeFs,
+    behindWebView: true,
+  });
+}
+
 async function toggleFullscreen() {
+  if (hasNativePlayer()) {
+    nativeFs = !nativeFs;
+    try { document.documentElement.classList.toggle('native-fullscreen', nativeFs); } catch (e) { /* ignore */ }
+    await window.NativeTv.setFullscreen(nativeFs);
+    syncNativeSurfaceBounds();
+    syncFsBtn();
+    return;
+  }
   if (pseudoFs) { exitPseudoFullscreen(); return; }
   if (document.fullscreenElement) {
     try { await document.exitFullscreen(); } catch (e) { /* already out */ }
@@ -547,11 +572,14 @@ async function loadHidden() {
 // iOS native HLS can). Favorites are NOT filtered here — the server
 // didn't filter them either, and the user chose them explicitly.
 function visibleRows(rows) {
+  const native = hasNativePlayer();
+  const allowHttp = native && window.NativeTv.supportsHttp();
+  const allowNoCors = native && window.NativeTv.supportsNoCors();
   const android = PLATFORM === 'android';
   return rows.filter((c) => {
-    if (c.tier !== 'https') return false;
+    if (!allowHttp && c.tier !== 'https') return false;
     if (hiddenSet.has(c.feed + '|' + c.url)) return false;
-    if (android && isNoCorsUrl(c.url)) return false;
+    if (!allowNoCors && android && isNoCorsUrl(c.url)) return false;
     return true;
   });
 }
@@ -941,6 +969,18 @@ let playSeq = 0;
 // Mini App was closed and reopened. pause + remove src + load() forces
 // the element back to NETWORK_EMPTY and clears the error.
 function resetPlayer() {
+  nativePlaying = false;
+  try {
+    document.documentElement.classList.remove('native-playing');
+    if (nativeFs) {
+      nativeFs = false;
+      document.documentElement.classList.remove('native-fullscreen');
+      syncFsBtn();
+    }
+  } catch (e) { /* ignore */ }
+  if (hasNativePlayer()) {
+    window.NativeTv.stop();
+  }
   try { video.pause(); } catch (e) { /* already paused */ }
   if (hls) { try { hls.destroy(); } catch (e) { /* already dead */ } hls = null; }
   video.removeAttribute('src');
@@ -1090,12 +1130,17 @@ if (sleepBtn) sleepBtn.addEventListener('click', cycleSleep);
 // webkitSetPresentationMode. The button stays hidden where neither
 // exists (e.g. Telegram's Android WebView).
 const PIP_SUPPORTED = !!((document.pictureInPictureEnabled && video.requestPictureInPicture)
-  || (video.webkitSupportsPresentationMode && typeof video.webkitSetPresentationMode === 'function'));
+  || (video.webkitSupportsPresentationMode && typeof video.webkitSetPresentationMode === 'function')
+  || (hasNativePlayer() && window.NativeTv.supportsPip()));
 if (pipBtn) {
   pipBtn.hidden = !PIP_SUPPORTED;
   pipBtn.textContent = '⧉';
   pipBtn.addEventListener('click', async () => {
     try {
+      if (hasNativePlayer() && window.NativeTv.supportsPip()) {
+        await window.NativeTv.enterPip();
+        return;
+      }
       if (document.pictureInPictureElement) {
         await document.exitPictureInPicture();
       } else if (video.requestPictureInPicture) {
@@ -1286,7 +1331,7 @@ function recFileBase() {
   const pad = (n) => String(n).padStart(2, '0');
   return name + '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
 }
-function recIsActive() { return !!recRecorder || recSegActive; }
+function recIsActive() { return !!recRecorder || recSegActive || nativeRecActive; }
 function updateRecBtn() {
   if (!recBtn) return;
   if (recIsActive()) {
@@ -1390,6 +1435,13 @@ function recWebmFixDuration(buf, durationMs) {
 }
 function recSaveBlob(blob, name) {
   try {
+    if (hasNativePlayer() && window.NativeTv.supportsMediaStore()) {
+      window.NativeTv.saveBlobToMediaStore(blob, name, blob && blob.type).then((res) => {
+        if (res && res.ok) setStatus(S('recSaved'));
+        else setStatus(S('recFail'), true);
+      }).catch(() => { setStatus(S('recFail'), true); });
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1506,7 +1558,22 @@ function recStopSegment(reason) {
   else if (reason === 'stop') setStatus(S('recSaved'));
   else if (reason === 'error') setStatus(S('recFail'), true);
 }
+function stopNativeRec(reason) {
+  if (!nativeRecActive) return;
+  nativeRecActive = false;
+  if (nativeRecTimer) { clearInterval(nativeRecTimer); nativeRecTimer = null; }
+  recChannel = null;
+  updateRecBtn();
+  window.NativeTv.stopNativeRecording().then((res) => {
+    if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+    else if (reason === 'error' || (res && res.ok === false)) setStatus(S('recFail'), true);
+    else setStatus(S('recSaved'));
+  }).catch(() => {
+    setStatus(reason === 'change' ? S('recStoppedNewChannel') : S('recFail'), reason !== 'change');
+  });
+}
 function stopRecording(reason) {
+  if (nativeRecActive) { stopNativeRec(reason || 'stop'); return; }
   if (recSegActive) { recStopSegment(reason || 'stop'); return; }
   // v4: cancel a pending v1 captureStream retry so it cannot start
   // a recording after the user stopped / changed channel.
@@ -1558,8 +1625,33 @@ function recSegAbortToV1() {
 }
 function startRecording() {
   if (recIsActive()) { stopRecording('stop'); return; }
-  if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
+  if (!currentChannel || (!nativePlaying && video.paused)) { setStatus(S('recNoChannel'), true); return; }
   const url = currentStreamUrl || (currentChannel && currentChannel.url) || '';
+  // Native Capacitor + Media3 path: record directly in Kotlin to MediaStore
+  // (bypasses WebView CORS and works for NO_CORS_HOSTS and http:// streams).
+  if (hasNativePlayer() && nativePlaying && url.toLowerCase().includes('.m3u8')) {
+    nativeRecActive = true;
+    recChannel = currentChannel;
+    recBytes = 0;
+    recStartedAt = Date.now();
+    recPartStartedAt = recStartedAt;
+    updateRecBtn();
+    setStatus(S('recRecording') + ' — ' + (recChannel ? recChannel.name : ''));
+    if (nativeRecTimer) clearInterval(nativeRecTimer);
+    nativeRecTimer = setInterval(updateRecBtn, 1000);
+    window.NativeTv.startNativeRecording({
+      url,
+      filename: recFileBase() + '.ts',
+      channelName: recChannel ? recChannel.name : '',
+    }).then((res) => {
+      if (res && res.ok === false && nativeRecActive) {
+        stopNativeRec('error');
+      }
+    }).catch(() => {
+      if (nativeRecActive) stopNativeRec('error');
+    });
+    return;
+  }
   recSegFirst = false;
   if (url.toLowerCase().includes('.m3u8') && recMp4Capable()) {
     recSegFirst = true;
@@ -2217,6 +2309,13 @@ function setAudioOnly(on) {
   if (!currentChannel) return;
   audioOnly = !!on;
   if (audioBtn) audioBtn.classList.toggle('on', audioOnly);
+  if (hasNativePlayer() && nativePlaying) {
+    if (audioOnly) showAudioOverlay(currentChannel);
+    else hideAudioOverlay();
+    window.NativeTv.setAudioOnly(audioOnly);
+    syncNativeSurfaceBounds();
+    return;
+  }
   if (audioOnly) {
     showAudioOverlay(currentChannel);
     let target = null;
@@ -2580,6 +2679,23 @@ function preferNativeHls() {
 }
 function loadStream(url, seq) {
   currentStreamUrl = url;
+  if (hasNativePlayer()) {
+    nativePlaying = true;
+    try { document.documentElement.classList.add('native-playing'); } catch (e) { /* ignore */ }
+    const bounds = window.NativeTv.measureElementBounds(videoWrap);
+    window.NativeTv.play({
+      url,
+      title: currentChannel ? displayChannelName(currentChannel) : '',
+      subtitle: (currentChannel && currentChannel.group) || '',
+      logo: (currentChannel && currentChannel.logo) || '',
+      audioOnly: !!audioOnly,
+      isTv: false,
+      bounds: bounds ? Object.assign(bounds, { visible: !audioOnly, fullscreen: nativeFs, behindWebView: true }) : null,
+    }).catch(() => {
+      if (seq === playSeq && currentFail) currentFail(S('playFail'));
+    });
+    return;
+  }
   const isHls = url.toLowerCase().includes('.m3u8');
   const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
   // Native HLS only where hls.js cannot run, or on Apple devices
@@ -2642,6 +2758,11 @@ function cycleQuality() {
   if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
+  if (hasNativePlayer() && nativePlaying) {
+    const targetHeight = qualitySel === 0 ? 0 : qualityLevels[qualitySel - 1].height;
+    window.NativeTv.setQuality(targetHeight);
+    return;
+  }
   // Reload the player with the chosen variant (or the master URL
   // for Auto). A variant playlist is single-bitrate, so it plays
   // fine on any player — native HLS included.
@@ -2975,7 +3096,62 @@ function handleInstallDeepLink() {
   }
 }
 
+function bindNativeEvents() {
+  if (!hasNativePlayer()) return;
+  window.NativeTv.on('stateChange', (ev) => {
+    if (!currentChannel || !nativePlaying) return;
+    if (ev && ev.state === 'playing') {
+      failActionsEl.hidden = true;
+      setStatus(S('nowPlaying') + currentChannel.name);
+      syncNativeSurfaceBounds();
+    } else if (ev && ev.state === 'buffering') {
+      setStatus(S('playing'));
+    }
+  });
+  window.NativeTv.on('tracks', (ev) => {
+    if (!currentChannel || !nativePlaying) return;
+    const levels = (ev && Array.isArray(ev.levels)) ? ev.levels : [];
+    if (levels.length > 1) {
+      qualityLevels = levels
+        .filter((l) => l && Number(l.height) > 0)
+        .map((l) => ({ height: Number(l.height), url: currentChannel.url }))
+        .sort((a, b) => b.height - a.height);
+      qualitySel = 0;
+      updateQualityBtn();
+    }
+  });
+  window.NativeTv.on('error', () => {
+    if (currentFail) currentFail(S('playFail'));
+  });
+  window.NativeTv.on('fullscreenChange', (ev) => {
+    nativeFs = !!(ev && ev.fullscreen);
+    try { document.documentElement.classList.toggle('native-fullscreen', nativeFs); } catch (e) { /* ignore */ }
+    syncFsBtn();
+    syncNativeSurfaceBounds();
+  });
+  window.NativeTv.on('insetsChange', () => {
+    syncNativeSurfaceBounds();
+  });
+  window.NativeTv.on('recordingProgress', (ev) => {
+    if (!nativeRecActive) return;
+    if (ev && typeof ev.bytes === 'number') recBytes = ev.bytes;
+    updateRecBtn();
+  });
+  window.NativeTv.on('recordingError', () => {
+    if (nativeRecActive) stopNativeRec('error');
+  });
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', syncNativeSurfaceBounds);
+    window.addEventListener('scroll', syncNativeSurfaceBounds, { passive: true });
+  }
+}
+
 (async function init() {
+  if (typeof window !== 'undefined' && window.NativeTv && typeof window.NativeTv.init === 'function') {
+    await window.NativeTv.init();
+    if (pipBtn && window.NativeTv.supportsPip()) pipBtn.hidden = false;
+    bindNativeEvents();
+  }
   applyLang(detectLang());
   handleInstallDeepLink();
   sendEvent('app_open');

@@ -1,1 +1,27 @@
-{"description":"Watch Satellite TV — Telegram Mini App IPTV player on Telegram Serverless (tgcloud).","devDependencies":{"@tgcloud/cli":"^0.2.0"},"name":"watch-satellite-tv","scripts":{"build":"node scripts/build.mjs","deploy":"npm run build && npx tgcloud push","migrate":"npx tgcloud migrate","status":"npx tgcloud status"},"type":"module","version":"1.0.0"}
+{
+  "description": "Watch Satellite TV — Telegram Mini App IPTV player on Telegram Serverless (tgcloud).",
+  "devDependencies": {
+    "@tgcloud/cli": "^0.2.0"
+  },
+  "name": "watch-satellite-tv",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "start": "node scripts/dev-server.mjs",
+    "build": "node scripts/build.mjs",
+    "lint": "node --check scripts/build.mjs scripts/dev-server.mjs static/native-bridge.js static/app.js static/data.js static/tv/app.js static/scripts/gen-data.mjs static/tests/native-bridge.test.mjs",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:open": "npx cap open android",
+    "test:static": "node static/tests/test.mjs",
+    "test:native": "node --test static/tests/native-bridge.test.mjs",
+    "deploy": "npm run build && npx tgcloud push",
+    "migrate": "npx tgcloud migrate",
+    "status": "npx tgcloud status"
+  },
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {
+    "@capacitor/android": "8",
+    "@capacitor/cli": "8",
+    "@capacitor/core": "8"
+  }
+}
