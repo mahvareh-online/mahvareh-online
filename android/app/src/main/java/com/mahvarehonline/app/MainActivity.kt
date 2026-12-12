@@ -96,6 +96,13 @@ class MainActivity : BridgeActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (isAndroidTv || isNativeFullscreen) {
+            applySystemUiVisibility(immersive = true)
+        }
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && (isAndroidTv || isNativeFullscreen)) {
@@ -346,6 +353,9 @@ class MainActivity : BridgeActivity() {
             container.layoutParams = lp
             container.visibility = View.VISIBLE
             container.requestLayout()
+            if (fullscreen || isAndroidTv) {
+                applySystemUiVisibility(immersive = true)
+            }
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
@@ -395,8 +405,27 @@ class MainActivity : BridgeActivity() {
         controller.isAppearanceLightNavigationBars = false
         if (immersive) {
             controller.hide(WindowInsetsCompat.Type.systemBars())
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    )
+            }
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    )
+            }
         }
     }
 

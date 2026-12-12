@@ -287,6 +287,7 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
   assert.match(mainKt, /setTheme\(R\.style\.AppTheme_NoActionBar\)/);
   assert.match(mainKt, /R\.layout\.native_player_view/);
   assert.match(mainKt, /textZoom\s*=\s*100/);
+  assert.match(mainKt, /SYSTEM_UI_FLAG_IMMERSIVE_STICKY/);
 
   const playerLayoutXml = readFileSync(join(ANDROID, 'app/src/main/res/layout/native_player_view.xml'), 'utf-8');
   assert.match(playerLayoutXml, /app:surface_type="texture_view"/);
@@ -312,14 +313,18 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
   assert.match(tvHtml, /id="tvSidebar"/);
   assert.match(tvHtml, /id="tvStage"/);
   assert.match(tvHtml, /id="stageTitle"/);
+  assert.doesNotMatch(tvHtml, /<video[^>]*\bcontrols\b/);
   assert.match(phoneCss, /html\.native-android[\s\S]*scrollbar-width:\s*none/);
   assert.match(tvCss, /html\.native-android[\s\S]*scrollbar-width:\s*none/);
   assert.match(tvCss, /\.tv-shell[\s\S]*display:\s*flex/);
   assert.match(tvCss, /\.tv-sidebar[\s\S]*flex:\s*0 0 var\(--sidebar-w\)/);
   assert.match(tvCss, /\.tile-media[\s\S]*aspect-ratio:\s*16 \/ 9/);
   assert.match(tvCss, /\.tile-logo-wrap[\s\S]*width:\s*74px/);
+  assert.match(tvCss, /\.player-overlay\.hud-hidden\s+\.player-bar/);
   assert.match(tvJs, /towardSidebar\s*=\s*isRtl\(\)\s*\?\s*'right'\s*:\s*'left'/);
   assert.match(tvJs, /activeChipIndex/);
+  assert.match(tvJs, /function showPlayerHud\(/);
+  assert.match(tvJs, /function hidePlayerHud\(/);
 });
 
 test('safe-area insets sync across gesture, 3-button, landscape side-nav, and immersive fullscreen', async () => {

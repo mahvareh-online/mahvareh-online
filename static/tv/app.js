@@ -594,8 +594,13 @@ function moveFocus(dir) {
 
   if (focusZone === 'player') {
     const btns = playerBtns();
+    if (dir === 'up') {
+      hidePlayerHud();
+      return;
+    }
     if (dir === towardSidebar) setFocus('player', Math.max(0, focusIndex - 1));
     else if (dir === awayFromSidebar) setFocus('player', Math.min(btns.length - 1, focusIndex + 1));
+    showPlayerHud(true);
     return;
   }
 }
@@ -638,9 +643,9 @@ function activateFocused() {
   }
   if (focusZone === 'player') {
     if (el === altBtn) tryAlternate();
-    else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); }
-    else if (el === qualityBtn) cycleQuality();
-    else if (el === sleepBtn) cycleSleep();
+    else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); showPlayerHud(true); }
+    else if (el === qualityBtn) { cycleQuality(); showPlayerHud(true); }
+    else if (el === sleepBtn) { cycleSleep(); showPlayerHud(true); }
     else if (el === backBtn) exitPlayer();
     else if (el === exitBtn) exitPlayer();
     return;
@@ -703,6 +708,20 @@ function onKey(e) {
       if (e.preventDefault) e.preventDefault();
     }
     return;
+  }
+  // While in true fullscreen playback (HUD faded out), Back still exits immediately,
+  // while any D-pad arrow or OK press wakes the bottom HUD cleanly without firing a button.
+  if (playerOpen && hudHidden) {
+    if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') {
+      exitPlayer();
+      if (e.preventDefault) e.preventDefault();
+      return;
+    }
+    if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown' || k === 'Enter' || k === 'NumpadEnter') {
+      showPlayerHud(true);
+      if (e.preventDefault) e.preventDefault();
+      return;
+    }
   }
   if (k === 'ArrowLeft') { moveFocus('left'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'ArrowRight') { moveFocus('right'); if (e.preventDefault) e.preventDefault(); }
@@ -1506,13 +1525,48 @@ function resetPlayer() {
   video.load();
 }
 
+const HUD_HIDE_MS = 4000;
+let hudHidden = false;
+let hudTimer = null;
+let playerErrorPinned = false;
+
+function clearHudTimer() {
+  if (hudTimer) {
+    clearTimeout(hudTimer);
+    hudTimer = null;
+  }
+}
+
+function hidePlayerHud() {
+  clearHudTimer();
+  if (!playerOpen || playerErrorPinned) return;
+  if (currentChannel && currentChannel.feed === 'radio') return;
+  hudHidden = true;
+  if (playerOverlay && playerOverlay.classList) playerOverlay.classList.add('hud-hidden');
+}
+
+function showPlayerHud(autoHide = true) {
+  clearHudTimer();
+  hudHidden = false;
+  if (playerOverlay && playerOverlay.classList) playerOverlay.classList.remove('hud-hidden');
+  if (playerOpen && autoHide && !playerErrorPinned && !(currentChannel && currentChannel.feed === 'radio')) {
+    hudTimer = setTimeout(() => hidePlayerHud(), HUD_HIDE_MS);
+  }
+}
+
 function openPlayer() {
   playerOpen = true;
+  playerErrorPinned = false;
   playerOverlay.hidden = false;
+  showPlayerHud(true);
 }
 
 function exitPlayer() {
   if (!playerOpen) return;
+  clearHudTimer();
+  hudHidden = false;
+  playerErrorPinned = false;
+  if (playerOverlay && playerOverlay.classList) playerOverlay.classList.remove('hud-hidden');
   playerOpen = false;
   resetPlayer();
   if (audioOverlay) audioOverlay.hidden = true;
@@ -1729,6 +1783,8 @@ function play(c, keepTried) {
   const isHls = url.toLowerCase().includes('.m3u8');
   const fail = (msg) => {
     if (seq !== playSeq) return;
+    playerErrorPinned = true;
+    showPlayerHud(false);
     setPlayerStatus(msg, true);
     // On failure only: show «منبع دیگه» and focus it, so OK tries
     // another source for the same channel.
@@ -1743,9 +1799,11 @@ function play(c, keepTried) {
   if (isHls) fetchQualityLevels(url, seq);
   video.onplaying = () => {
     if (seq !== playSeq) return;
+    playerErrorPinned = false;
     altBtn.hidden = true;
     setPlayerStatus(S('nowPlaying') + c.name);
     setFocus('player', playerBtns().indexOf(backBtn));
+    showPlayerHud(true);
   };
   video.onerror = () => fail(S('playFail'));
 }
@@ -1921,16 +1979,28 @@ function zapChannel(delta) {
   if (next) play(next);
 }
 
+if (playerOverlay) {
+  playerOverlay.addEventListener('pointerdown', () => {
+    if (playerOpen) showPlayerHud(true);
+  });
+  playerOverlay.addEventListener('mousemove', () => {
+    if (playerOpen && hudHidden) showPlayerHud(true);
+  });
+}
+
 function bindNativeTvEvents() {
   if (!hasNativePlayer()) return;
   window.NativeTv.on('stateChange', (ev) => {
     if (!currentChannel || !nativePlaying) return;
     if (ev && ev.state === 'playing') {
+      playerErrorPinned = false;
       altBtn.hidden = true;
       setPlayerStatus(S('nowPlaying') + currentChannel.name);
       setFocus('player', playerBtns().indexOf(backBtn));
+      showPlayerHud(true);
     } else if (ev && ev.state === 'buffering') {
       setPlayerStatus(S('playing'));
+      showPlayerHud(false);
     }
   });
   window.NativeTv.on('tracks', (ev) => {
