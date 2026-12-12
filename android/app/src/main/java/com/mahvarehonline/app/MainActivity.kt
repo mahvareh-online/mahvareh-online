@@ -5,12 +5,14 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.util.Rational
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -70,6 +72,9 @@ class MainActivity : BridgeActivity() {
         get() = BuildConfig.IS_TV_FLAVOR
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Switch away from AppTheme.NoActionBarLaunch immediately so @drawable/splash
+        // never lingers as a background behind the transparent WebView or PlayerView.
+        setTheme(R.style.AppTheme_NoActionBar)
         registerPlugin(NativeMediaPlugin::class.java)
         super.onCreate(savedInstanceState)
 
@@ -232,12 +237,16 @@ class MainActivity : BridgeActivity() {
 
     private fun setupNativePlayerLayer() {
         val webView = bridge?.webView ?: return
-        val appBg = Color.parseColor(if (isAndroidTv) "#0d0d0f" else "#140a0a")
+        val appBg = Color.parseColor(if (isAndroidTv) "#0c0d10" else "#140a0a")
+        window.setBackgroundDrawable(ColorDrawable(appBg))
         window.decorView.setBackgroundColor(appBg)
         webView.setBackgroundColor(Color.TRANSPARENT)
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
         webView.overScrollMode = View.OVER_SCROLL_NEVER
+        // Keep CSS pixel scale deterministic so Android TV / system font-size accessibility
+        // scaling does not blow up fixed 10-foot UI controls out of frame.
+        runCatching { webView.settings.textZoom = 100 }
 
         val parent = webView.parent as? ViewGroup ?: return
         parent.setBackgroundColor(appBg)
@@ -253,10 +262,19 @@ class MainActivity : BridgeActivity() {
             )
         }
 
-        val pv = PlayerView(this).apply {
+        // Inflate PlayerView with app:surface_type="texture_view" so hardware-decoded video
+        // renders cleanly inside the View hierarchy directly behind the transparent WebView
+        // (avoids SurfaceView punch-hole glitches on Emulators, AOSP TV boxes, and PiP).
+        val pv = (LayoutInflater.from(this).inflate(
+            R.layout.native_player_view,
+            container,
+            false,
+        ) as PlayerView).apply {
             useController = false
+            useArtwork = false
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
             setShutterBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.BLACK)
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -274,7 +292,10 @@ class MainActivity : BridgeActivity() {
     fun attachPlayer(player: Player) {
         runOnUiThread {
             runCatching {
-                playerView?.player = player
+                val pv = playerView ?: return@runCatching
+                if (pv.player !== player) {
+                    pv.player = player
+                }
             }.onFailure { err ->
                 Log.e("MainActivity", "Failed to attach player to PlayerView", err)
             }
@@ -298,6 +319,15 @@ class MainActivity : BridgeActivity() {
                 container.visibility = View.GONE
                 return@runOnUiThread
             }
+            // Ensure the real ExoPlayer instance is attached whenever the surface becomes visible
+            val pv = playerView
+            val liveExo = PlaybackService.activePlayer
+            if (pv != null && liveExo != null && pv.player !== liveExo) {
+                pv.player = liveExo
+            }
+            val webView = bridge?.webView
+            val offsetX = webView?.left ?: 0
+            val offsetY = webView?.top ?: 0
             val lp = if (fullscreen || isAndroidTv || width <= 0 || height <= 0) {
                 buildParentLayoutParams(
                     parent = parent,
@@ -309,8 +339,8 @@ class MainActivity : BridgeActivity() {
                     parent = parent,
                     width = width,
                     height = height,
-                    leftMargin = x,
-                    topMargin = y,
+                    leftMargin = offsetX + x,
+                    topMargin = offsetY + y,
                 )
             }
             container.layoutParams = lp

@@ -265,6 +265,20 @@ const countEl = document.getElementById('count');
 const emptyEl = document.getElementById('empty');
 const hintEl = document.getElementById('hint');
 const langSelect = document.getElementById('langSelect');
+const langBtn = document.getElementById('langBtn');
+const langBtnText = document.getElementById('langBtnText');
+const langModal = document.getElementById('langModal');
+const langModalTitle = document.getElementById('langModalTitle');
+const langListEl = document.getElementById('langList');
+const LANG_OPTIONS = [
+  { code: 'fa', flag: '🇮🇷', label: 'فارسی', title: 'انتخاب زبان' },
+  { code: 'en', flag: '🇬🇧', label: 'English', title: 'Select Language' },
+  { code: 'zh', flag: '🇨🇳', label: '中文', title: '选择语言' },
+  { code: 'ar', flag: '🇸🇦', label: 'العربية', title: 'اختر اللغة' },
+  { code: 'ru', flag: '🇷🇺', label: 'Русский', title: 'Выберите язык' },
+];
+let langOptionEls = [];
+let langModalOpen = false;
 const searchInput = document.getElementById('searchInput');
 const searchClearBtn = document.getElementById('searchClear');
 const playerOverlay = document.getElementById('playerOverlay');
@@ -372,7 +386,8 @@ function searchEls() {
 }
 
 function focusedElement() {
-  if (focusZone === 'lang') return langSelect;
+  if (focusZone === 'langModal') return langOptionEls[focusIndex] || null;
+  if (focusZone === 'lang') return langBtn || langSelect;
   if (focusZone === 'chips') return chipEls[focusIndex] || null;
   if (focusZone === 'search') return searchEls()[focusIndex] || null;
   if (focusZone === 'grid') return tileEls[focusIndex] || null;
@@ -384,6 +399,7 @@ function renderFocus() {
   if (focusedEl && focusedEl.classList) focusedEl.classList.remove('focused');
   // Clamp the index so a re-render (new feed, new page) never leaves
   // focus pointing at an element that no longer exists.
+  if (focusZone === 'langModal') focusIndex = Math.max(0, Math.min(focusIndex, Math.max(0, langOptionEls.length - 1)));
   if (focusZone === 'chips') focusIndex = Math.max(0, Math.min(focusIndex, Math.max(0, chipEls.length - 1)));
   if (focusZone === 'search') focusIndex = Math.max(0, Math.min(focusIndex, Math.max(0, searchEls().length - 1)));
   if (focusZone === 'grid') {
@@ -423,10 +439,76 @@ function setFocus(zone, index) {
   renderFocus();
 }
 
+function renderLangModal() {
+  if (!langListEl) return;
+  langListEl.innerHTML = '';
+  langOptionEls = [];
+  const activeOpt = LANG_OPTIONS.find((o) => o.code === lang) || LANG_OPTIONS[0];
+  if (langModalTitle) langModalTitle.textContent = activeOpt.title;
+  for (let i = 0; i < LANG_OPTIONS.length; i++) {
+    const opt = LANG_OPTIONS[i];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lang-option' + (opt.code === lang ? ' active' : '');
+    btn.dataset.lang = opt.code;
+    const main = document.createElement('span');
+    main.className = 'lang-option-main';
+    const flag = document.createElement('span');
+    flag.className = 'lang-option-flag';
+    flag.setAttribute('aria-hidden', 'true');
+    flag.textContent = opt.flag;
+    const lbl = document.createElement('span');
+    lbl.textContent = opt.label;
+    main.appendChild(flag);
+    main.appendChild(lbl);
+    const check = document.createElement('span');
+    check.className = 'lang-option-check';
+    check.setAttribute('aria-hidden', 'true');
+    check.textContent = '✓';
+    btn.appendChild(main);
+    btn.appendChild(check);
+    btn.addEventListener('click', () => {
+      applyLang(opt.code);
+      closeLangModal();
+    });
+    langListEl.appendChild(btn);
+    langOptionEls.push(btn);
+  }
+}
+
+function openLangModal() {
+  if (!langModal) return;
+  renderLangModal();
+  langModalOpen = true;
+  langModal.hidden = false;
+  if (langBtn) langBtn.setAttribute('aria-expanded', 'true');
+  const idx = Math.max(0, LANG_OPTIONS.findIndex((o) => o.code === lang));
+  setFocus('langModal', idx);
+}
+
+function closeLangModal() {
+  if (!langModal) return;
+  langModalOpen = false;
+  langModal.hidden = true;
+  if (langBtn) langBtn.setAttribute('aria-expanded', 'false');
+  setFocus('lang', 0);
+}
+
 function moveFocus(dir) {
   // Visual directions adapt cleanly to RTL (sidebar on RIGHT) vs LTR (sidebar on LEFT).
   const towardSidebar = isRtl() ? 'right' : 'left';
   const awayFromSidebar = isRtl() ? 'left' : 'right';
+
+  if (focusZone === 'langModal') {
+    if (dir === 'up') {
+      setFocus('langModal', (focusIndex - 1 + langOptionEls.length) % Math.max(1, langOptionEls.length));
+    } else if (dir === 'down') {
+      setFocus('langModal', (focusIndex + 1) % Math.max(1, langOptionEls.length));
+    } else if (dir === 'left' || dir === 'right') {
+      closeLangModal();
+    }
+    return;
+  }
 
   if (focusZone === 'chips') {
     if (dir === 'up') {
@@ -521,8 +603,14 @@ function moveFocus(dir) {
 function activateFocused() {
   const el = focusedElement();
   if (!el) return;
+  if (focusZone === 'langModal') {
+    const code = el.dataset && el.dataset.lang;
+    if (code) applyLang(code);
+    closeLangModal();
+    return;
+  }
   if (focusZone === 'lang') {
-    try { if (el.focus) el.focus(); } catch (e) { /* stub */ }
+    openLangModal();
     return;
   }
   if (focusZone === 'chips') {
@@ -622,7 +710,8 @@ function onKey(e) {
   else if (k === 'ArrowDown') { moveFocus('down'); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'Enter' || k === 'NumpadEnter') { activateFocused(); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') {
-    if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
+    if (langModalOpen) { closeLangModal(); if (e.preventDefault) e.preventDefault(); }
+    else if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
     else if (focusZone === 'grid') { setFocus('chips', activeChipIndex()); if (e.preventDefault) e.preventDefault(); }
   }
 }
@@ -767,6 +856,11 @@ function applyLang(l) {
   if (searchInput) searchInput.placeholder = S('searchPh');
   if (searchClearBtn) { searchClearBtn.textContent = '✕ ' + S('searchClear'); searchClearBtn.setAttribute('aria-label', S('searchClear')); }
   if (langSelect) langSelect.value = l;
+  if (langBtnText) {
+    const opt = LANG_OPTIONS.find((o) => o.code === l) || LANG_OPTIONS[0];
+    langBtnText.textContent = opt.flag + ' ' + opt.label;
+  }
+  if (langModalOpen) renderLangModal();
   if (!currentChannel) setStatus(S('statusPick'));
   try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* storage unavailable */ }
   renderChips();
@@ -1798,6 +1892,17 @@ exitBtn.addEventListener('click', () => { exitPlayer(); });
 if (langSelect) {
   langSelect.addEventListener('change', () => {
     applyLang(langSelect.value);
+  });
+}
+if (langBtn) {
+  langBtn.addEventListener('click', () => {
+    if (langModalOpen) closeLangModal();
+    else openLangModal();
+  });
+}
+if (langModal) {
+  langModal.addEventListener('click', (ev) => {
+    if (ev.target === langModal) closeLangModal();
   });
 }
 

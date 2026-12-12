@@ -2694,6 +2694,8 @@ function loadStream(url, seq) {
     }).catch(() => {
       if (seq === playSeq && currentFail) currentFail(S('playFail'));
     });
+    // Re-sync bounds after .now-playing / native-playing class finishes reflowing
+    syncNativeSurfaceBounds();
     return;
   }
   const isHls = url.toLowerCase().includes('.m3u8');
@@ -3142,7 +3144,14 @@ function bindNativeEvents() {
   });
   if (typeof window.addEventListener === 'function') {
     window.addEventListener('resize', syncNativeSurfaceBounds);
+    window.addEventListener('orientationchange', syncNativeSurfaceBounds);
     window.addEventListener('scroll', syncNativeSurfaceBounds, { passive: true });
+  }
+  if (typeof ResizeObserver === 'function' && videoWrap) {
+    try {
+      const ro = new ResizeObserver(() => syncNativeSurfaceBounds());
+      ro.observe(videoWrap);
+    } catch (e) { /* optional */ }
   }
 }
 

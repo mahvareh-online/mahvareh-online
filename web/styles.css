@@ -33,7 +33,7 @@
    .now-playing): author display rules override the UA [hidden] rule,
    so without this the play overlay never disappears on play. */
 [hidden] { display: none !important; }
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; overflow-x: hidden; width: 100%; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -68,6 +68,7 @@ html[data-nav-mode="three-button"] body::after {
 html.native-fullscreen body::before,
 html.native-fullscreen body::after { display: none; }
 .app {
+  width: 100%;
   max-width: 640px;
   margin: 0 auto;
   padding-top: calc(12px + var(--safe-top));
@@ -209,9 +210,9 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .item-epg { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .np-epg { margin: 4px 2px 0; font-size: 13px; color: var(--muted); line-height: 1.7; }
 /* Native Capacitor + Media3 ExoPlayer surface mode:
-   PlayerView renders behind the WebView aligned with .video-wrap (or
-   fullscreen). Making only the cutout transparent lets hardware-decoded
-   video show through while surrounding UI stays high-contrast dark. */
+   PlayerView (TextureView) renders behind the WebView aligned with .video-wrap
+   (or fullscreen). MainActivity paints the exact --bg (#140a0a) behind WebView
+   so surrounding margins stay seamless without negative-margin overflow. */
 html.native-playing, html.native-playing body { background: transparent !important; }
 html.native-playing .player { background: transparent; }
 html.native-playing .video-wrap { background: transparent !important; }
@@ -227,15 +228,20 @@ html.native-playing:not(.native-fullscreen) main {
   background: var(--bg);
   position: relative;
   z-index: 2;
-  margin-inline: -14px;
-  padding-inline: 14px;
 }
-html.native-playing:not(.native-fullscreen) .topbar { margin-top: -12px; padding-top: 16px; }
-html.native-playing:not(.native-fullscreen) .now-playing { padding-top: 10px; margin-top: 0; }
+html.native-playing:not(.native-fullscreen) .now-playing { padding-top: 8px; margin-top: 0; }
 html.native-playing:not(.native-fullscreen) .status { margin-top: 0; padding-top: 6px; padding-bottom: 6px; }
 html.native-playing:not(.native-fullscreen) .continue { margin-top: 0; padding-top: 10px; }
 html.native-playing:not(.native-fullscreen) .controls { margin-top: 0; padding-top: 12px; }
 html.native-playing:not(.native-fullscreen) main { padding-bottom: 24px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  /* In short mobile landscape (outside fullscreen), unstick the player and cap
+     video height so controls, search, and channel list stay comfortably in frame. */
+  .app { max-width: 740px; }
+  .player { position: static; }
+  .video-wrap { max-width: min(100%, 400px); margin: 0 auto; }
+  video { width: 100%; max-height: 44vh; aspect-ratio: 16 / 9; }
+}
 html.native-fullscreen .topbar,
 html.native-fullscreen .now-playing,
 html.native-fullscreen .np-epg,
@@ -246,11 +252,11 @@ html.native-fullscreen .controls,
 html.native-fullscreen main { display: none !important; }
 html.native-fullscreen .app { max-width: none; padding: 0; }
 html.native-fullscreen .player { position: fixed; inset: 0; top: 0; padding: 0; }
-html.native-fullscreen .video-wrap { width: 100vw; height: 100vh; }
-html.native-fullscreen .video-wrap video { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+html.native-fullscreen .video-wrap { width: 100%; height: 100%; max-width: none; margin: 0; }
+html.native-fullscreen .video-wrap video { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; }
 html.native-fullscreen .fs-btn {
-  top: max(12px, env(safe-area-inset-top, 12px));
-  inset-inline-end: max(12px, env(safe-area-inset-right, 12px));
+  top: max(12px, var(--safe-top));
+  inset-inline-end: max(12px, var(--safe-right));
 }
 html.native-android,
 html.native-android body,

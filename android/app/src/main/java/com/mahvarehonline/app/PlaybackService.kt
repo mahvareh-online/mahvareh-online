@@ -34,8 +34,8 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val exoPlayer = createExoPlayer(this)
         player = exoPlayer
-        mediaSession = MediaSession.Builder(this, exoPlayer).build()
         activePlayer = exoPlayer
+        mediaSession = MediaSession.Builder(this, exoPlayer).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {

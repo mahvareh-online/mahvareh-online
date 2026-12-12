@@ -152,6 +152,23 @@ class NativeMediaPlugin : Plugin() {
         super.handleOnDestroy()
     }
 
+    /**
+     * Media3 MediaController communicates over Binder IPC and does NOT support
+     * COMMAND_SET_VIDEO_SURFACE, so binding PlayerView to a MediaController plays
+     * audio only with a blank video surface. Always attach PlayerView directly to
+     * the real in-process ExoPlayer hosted by PlaybackService (or fallbackPlayer).
+     */
+    private fun resolveRenderPlayer(): Player? {
+        return PlaybackService.activePlayer ?: fallbackPlayer
+    }
+
+    private fun attachRenderPlayer() {
+        val renderPlayer = resolveRenderPlayer()
+        if (renderPlayer != null) {
+            mainActivity?.attachPlayer(renderPlayer)
+        }
+    }
+
     private fun ensureFallbackPlayer(): ExoPlayer {
         fallbackPlayer?.let { return it }
         val p = PlaybackService.createExoPlayer(context.applicationContext)
@@ -175,7 +192,7 @@ class NativeMediaPlugin : Plugin() {
                     val controller = future.get()
                     mediaController = controller
                     controller.addListener(playerListener)
-                    mainActivity?.attachPlayer(controller)
+                    attachRenderPlayer()
                     pendingPlayRequest?.let { req ->
                         pendingPlayRequest = null
                         startPlayback(controller, req)
@@ -300,7 +317,13 @@ class NativeMediaPlugin : Plugin() {
     private fun startPlayback(player: Player, req: PendingPlay) {
         try {
             PlaybackService.setRequestHeaders(req.headers)
-            mainActivity?.attachPlayer(player)
+            // Bind the real ExoPlayer (not MediaController) to PlayerView's TextureView
+            val renderPlayer = resolveRenderPlayer()
+            if (renderPlayer != null) {
+                mainActivity?.attachPlayer(renderPlayer)
+            } else {
+                mainActivity?.attachPlayer(player)
+            }
 
             if (req.bounds != null) {
                 applyBounds(req.bounds)

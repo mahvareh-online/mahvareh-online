@@ -36,8 +36,12 @@
       <nav class="chips tv-nav" id="chips" aria-label="feeds"></nav>
 
       <div class="tv-sidebar-footer">
+        <button type="button" id="langBtn" class="lang-select" aria-haspopup="dialog" aria-expanded="false">
+          <span class="lang-btn-text" id="langBtnText">🇮🇷 فارسی</span>
+          <span class="lang-btn-arrow" aria-hidden="true">▾</span>
+        </button>
         <label class="sr-only" for="langSelect">Language</label>
-        <select id="langSelect" class="lang-select" aria-label="Language">
+        <select id="langSelect" class="sr-only" tabindex="-1" aria-hidden="true">
           <option value="fa">🇮🇷 فارسی</option>
           <option value="en">🇬🇧 English</option>
           <option value="zh">🇨🇳 中文</option>
@@ -74,6 +78,14 @@
       </main>
 
       <footer class="hint" id="hint"></footer>
+    </div>
+  </div>
+
+  <!-- 10-Foot D-Pad Language Picker Modal (avoids broken native Android WebView select dialog) -->
+  <div class="lang-modal" id="langModal" role="dialog" aria-modal="true" aria-labelledby="langModalTitle" hidden>
+    <div class="lang-modal-card">
+      <h2 class="lang-modal-title" id="langModalTitle">انتخاب زبان</h2>
+      <div class="lang-list" id="langList"></div>
     </div>
   </div>
 

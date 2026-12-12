@@ -221,6 +221,7 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
     'android/app/src/tv/AndroidManifest.xml',
     'android/app/src/tv/res/values/strings.xml',
     'android/app/src/tv/res/drawable/tv_banner.png',
+    'android/app/src/main/res/layout/native_player_view.xml',
     'android/app/src/main/res/xml/network_security_config.xml',
     'android/app/src/main/java/com/mahvarehonline/app/MainActivity.kt',
     'android/app/src/main/java/com/mahvarehonline/app/PlaybackService.kt',
@@ -283,10 +284,23 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
   assert.match(mainKt, /isVerticalScrollBarEnabled\s*=\s*false/);
   assert.match(mainKt, /isHorizontalScrollBarEnabled\s*=\s*false/);
   assert.match(mainKt, /CoordinatorLayout\.LayoutParams/);
+  assert.match(mainKt, /setTheme\(R\.style\.AppTheme_NoActionBar\)/);
+  assert.match(mainKt, /R\.layout\.native_player_view/);
+  assert.match(mainKt, /textZoom\s*=\s*100/);
+
+  const playerLayoutXml = readFileSync(join(ANDROID, 'app/src/main/res/layout/native_player_view.xml'), 'utf-8');
+  assert.match(playerLayoutXml, /app:surface_type="texture_view"/);
+  assert.match(playerLayoutXml, /app:use_artwork="false"/);
+
+  const stylesXml = readFileSync(join(ANDROID, 'app/src/main/res/values/styles.xml'), 'utf-8');
+  assert.match(stylesXml, /android:windowBackground">@drawable\/splash/);
+  assert.doesNotMatch(stylesXml, /android:background">@drawable\/splash/);
 
   const pluginKt = readFileSync(join(ANDROID, 'app/src/main/java/com/mahvarehonline/app/NativeMediaPlugin.kt'), 'utf-8');
   assert.match(pluginKt, /ContextCompat\.getMainExecutor/);
   assert.doesNotMatch(pluginKt, /MoreExecutors\.directExecutor/);
+  assert.match(pluginKt, /PlaybackService\.activePlayer/);
+  assert.match(pluginKt, /resolveRenderPlayer/);
 
   const phoneHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   const tvHtml = readFileSync(join(STATIC, 'tv/index.html'), 'utf-8');
@@ -303,7 +317,7 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
   assert.match(tvCss, /\.tv-shell[\s\S]*display:\s*flex/);
   assert.match(tvCss, /\.tv-sidebar[\s\S]*flex:\s*0 0 var\(--sidebar-w\)/);
   assert.match(tvCss, /\.tile-media[\s\S]*aspect-ratio:\s*16 \/ 9/);
-  assert.match(tvCss, /\.tile-logo-wrap[\s\S]*width:\s*124px/);
+  assert.match(tvCss, /\.tile-logo-wrap[\s\S]*width:\s*74px/);
   assert.match(tvJs, /towardSidebar\s*=\s*isRtl\(\)\s*\?\s*'right'\s*:\s*'left'/);
   assert.match(tvJs, /activeChipIndex/);
 });
