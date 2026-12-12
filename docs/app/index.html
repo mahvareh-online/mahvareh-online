@@ -68,6 +68,7 @@
         <button type="button" class="quality-btn tool-btn" id="pipBtn" hidden></button>
         <button type="button" class="quality-btn tool-btn" id="sleepBtn"></button>
         <button type="button" class="quality-btn tool-btn" id="shareBtn"></button>
+        <button type="button" class="quality-btn tool-btn rec-btn" id="recBtn"></button>
         <button type="button" class="report-btn" id="reportBtn">پخش نمی‌شه؟ گزارش بده</button>
       </div>
       <p class="np-epg" id="npEpg" hidden></p>
@@ -102,6 +103,8 @@
       <button type="button" class="install-modal-close" id="installModalClose"></button>
     </div>
   </div>
+  <script src="mp4-muxer.js"></script>
+  <script src="rec-mp4.js"></script>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
