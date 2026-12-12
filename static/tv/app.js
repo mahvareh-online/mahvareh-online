@@ -76,9 +76,11 @@ const I18N = {
     radioLabel: '📻 رادیو',
     epgNow: 'الان',
     epgNext: 'بعدی',
-    hint: 'جهت‌ها: حرکت • OK: پخش • بازگشت: خروج',
+    hint: 'جهت‌ها: حرکت · OK: پخش · راست: منو · بازگشت: خروج',
     searchPh: 'جستجوی شبکه…',
-    searchClear: 'پاک کردن جستجو',
+    searchNav: 'جستجو',
+    searchResults: 'نتایج جستجو',
+    searchClear: 'پاک کردن',
   },
   en: {
     brandTitle: 'Watch Satellite TV',
@@ -108,9 +110,11 @@ const I18N = {
     radioLabel: '📻 Radio',
     epgNow: 'Now',
     epgNext: 'Next',
-    hint: 'Arrows: move • OK: play • Back: exit',
+    hint: 'Arrows: move · OK: play · Left: menu · Back: exit',
     searchPh: 'Search channels…',
-    searchClear: 'Clear search',
+    searchNav: 'Search',
+    searchResults: 'Search results',
+    searchClear: 'Clear',
   },
   zh: {
     brandTitle: '卫星直播',
@@ -140,9 +144,11 @@ const I18N = {
     radioLabel: '📻 广播',
     epgNow: '正在播出',
     epgNext: '接下来',
-    hint: '方向键：移动 • 确定：播放 • 返回：退出',
+    hint: '方向键：移动 · 确定：播放 · 左键：菜单 · 返回：退出',
     searchPh: '搜索频道…',
-    searchClear: '清除搜索',
+    searchNav: '搜索',
+    searchResults: '搜索结果',
+    searchClear: '清除',
   },
   ar: {
     brandTitle: 'البث الفضائي المباشر',
@@ -172,9 +178,11 @@ const I18N = {
     radioLabel: '📻 راديو',
     epgNow: 'الآن',
     epgNext: 'التالي',
-    hint: 'الأسهم: للتنقل • موافق: للتشغيل • رجوع: للخروج',
+    hint: 'الأسهم: للتنقل · موافق: للتشغيل · يمين: القائمة · رجوع: للخروج',
     searchPh: 'ابحث عن قناة…',
-    searchClear: 'مسح البحث',
+    searchNav: 'بحث',
+    searchResults: 'نتائج البحث',
+    searchClear: 'مسح',
   },
   ru: {
     brandTitle: 'Спутниковое ТВ',
@@ -204,9 +212,11 @@ const I18N = {
     radioLabel: '📻 Радио',
     epgNow: 'Сейчас',
     epgNext: 'Далее',
-    hint: 'Стрелки: перемещение • OK: играть • Назад: выход',
+    hint: 'Стрелки: навигация · OK: играть · Влево: меню · Назад: выход',
     searchPh: 'Поиск каналов…',
-    searchClear: 'Очистить поиск',
+    searchNav: 'Поиск',
+    searchResults: 'Результаты поиска',
+    searchClear: 'Очистить',
   },
 };
 
@@ -248,6 +258,8 @@ function countText(n) {
 const video = document.getElementById('video');
 const gridEl = document.getElementById('grid');
 const chipsEl = document.getElementById('chips');
+const tvSidebarEl = document.getElementById('tvSidebar');
+const stageTitleEl = document.getElementById('stageTitle');
 const statusEl = document.getElementById('status');
 const countEl = document.getElementById('count');
 const emptyEl = document.getElementById('empty');
@@ -311,37 +323,44 @@ let searchSeq = 0;
 let feedPhase = 'loading';
 let searchPhase = 'ready';
 
-// --- Focus model (D-pad) ---
-// One focus ring, always visible, never lost. Zones: 'lang' (the
-// language select, one item), 'chips' (feed chips), 'grid' (channel
-// tiles), 'player' (the player bar buttons). focusIndex is the index
-// within the current zone. Edges clamp — focus never wraps around
-// and never leaves the screen.
+// --- Focus model (Android TV 10-foot D-pad with RTL Spatial Awareness & Focus Memory) ---
+// Zones:
+//  - 'chips': Vertical Navigation Drawer on the start edge (Right in RTL, Left in LTR)
+//  - 'lang':  Language selector pinned at bottom of the sidebar
+//  - 'search': Search input + clear button in top-end of main stage
+//  - 'grid':  Large 16:9 channel cards grid
+//  - 'player': Fullscreen cinematic player HUD controls
 let focusZone = 'grid';
 let focusIndex = 0;
 let focusedEl = null;
-let cols = 6;
+let cols = 3;
+
+function isRtl() {
+  return RTL_LANGS.has(lang);
+}
 
 function computeCols() {
   const w = (typeof window !== 'undefined' && window.innerWidth) || 1280;
-  if (w >= 1800) return 6;
-  if (w >= 1400) return 5;
-  if (w >= 1000) return 4;
-  return 3;
+  if (w >= 1640) return 4;
+  if (w > 1080) return 3;
+  return 2;
 }
 
 let chipEls = [];
 let tileEls = [];
+
+function activeChipIndex() {
+  const idx = chipEls.findIndex((b) => b && b._feedKey === currentFeed);
+  return idx >= 0 ? idx : 0;
+}
 
 function playerBtns() {
   const out = [];
   if (!altBtn.hidden) out.push(altBtn);
   out.push(favBtn);
   if (qualityBtn && !qualityBtn.hidden) out.push(qualityBtn);
-  out.push(backBtn);
   if (sleepBtn) out.push(sleepBtn);
-  // The floating top-corner exit button is last in the zone: from
-  // the Back button, one more Right reaches it.
+  out.push(backBtn);
   out.push(exitBtn);
   return out;
 }
@@ -365,16 +384,36 @@ function renderFocus() {
   if (focusedEl && focusedEl.classList) focusedEl.classList.remove('focused');
   // Clamp the index so a re-render (new feed, new page) never leaves
   // focus pointing at an element that no longer exists.
-  if (focusZone === 'chips') focusIndex = Math.max(0, Math.min(focusIndex, chipEls.length - 1));
-  if (focusZone === 'search') focusIndex = Math.max(0, Math.min(focusIndex, searchEls().length - 1));
-  if (focusZone === 'grid') focusIndex = Math.max(0, Math.min(focusIndex, tileEls.length - 1));
-  if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, playerBtns().length - 1));
+  if (focusZone === 'chips') focusIndex = Math.max(0, Math.min(focusIndex, Math.max(0, chipEls.length - 1)));
+  if (focusZone === 'search') focusIndex = Math.max(0, Math.min(focusIndex, Math.max(0, searchEls().length - 1)));
+  if (focusZone === 'grid') {
+    if (tileEls.length > 0) {
+      focusIndex = Math.max(0, Math.min(focusIndex, tileEls.length - 1));
+      lastGridIndex = focusIndex;
+    } else {
+      focusIndex = 0;
+    }
+  }
+  if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, Math.max(0, playerBtns().length - 1)));
   if (focusZone === 'lang') focusIndex = 0;
+  if (tvSidebarEl && tvSidebarEl.classList) {
+    tvSidebarEl.classList.toggle('is-focused', focusZone === 'chips' || focusZone === 'lang');
+  }
   const el = focusedElement();
   focusedEl = el;
   if (el) {
     if (el.classList) el.classList.add('focused');
-    try { if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* stub */ }
+    try {
+      if (el.scrollIntoView) {
+        el.scrollIntoView({
+          block: focusZone === 'grid' ? 'center' : 'nearest',
+          inline: 'nearest',
+          behavior: 'smooth',
+        });
+      }
+    } catch (e) {
+      try { if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } catch (e2) { /* stub */ }
+    }
   }
 }
 
@@ -385,35 +424,75 @@ function setFocus(zone, index) {
 }
 
 function moveFocus(dir) {
-  if (focusZone === 'lang') {
-    if (dir === 'down') setFocus('chips', 0);
-    return;
-  }
+  // Visual directions adapt cleanly to RTL (sidebar on RIGHT) vs LTR (sidebar on LEFT).
+  const towardSidebar = isRtl() ? 'right' : 'left';
+  const awayFromSidebar = isRtl() ? 'left' : 'right';
+
   if (focusZone === 'chips') {
-    if (dir === 'left') setFocus('chips', Math.max(0, focusIndex - 1));
-    else if (dir === 'right') setFocus('chips', Math.min(chipEls.length - 1, focusIndex + 1));
-    else if (dir === 'up') setFocus('lang', 0);
-    else if (dir === 'down') setFocus('search', 0);
-    return;
-  }
-  if (focusZone === 'search') {
-    const els = searchEls();
-    if (dir === 'left') setFocus('search', Math.max(0, focusIndex - 1));
-    else if (dir === 'right') setFocus('search', Math.min(els.length - 1, focusIndex + 1));
-    else if (dir === 'up') setFocus('chips', Math.min(focusIndex, chipEls.length - 1));
-    else if (dir === 'down') {
-      if (tileEls.length > 0) setFocus('grid', Math.min(focusIndex, tileEls.length - 1));
+    if (dir === 'up') {
+      setFocus('chips', Math.max(0, focusIndex - 1));
+    } else if (dir === 'down') {
+      if (focusIndex >= chipEls.length - 1) setFocus('lang', 0);
+      else setFocus('chips', focusIndex + 1);
+    } else if (dir === awayFromSidebar) {
+      if (tileEls.length > 0) {
+        setFocus('grid', Math.max(0, Math.min(lastGridIndex, tileEls.length - 1)));
+      } else {
+        setFocus('search', 0);
+      }
     }
     return;
   }
+
+  if (focusZone === 'lang') {
+    if (dir === 'up') {
+      setFocus('chips', Math.max(0, chipEls.length - 1));
+    } else if (dir === awayFromSidebar) {
+      if (tileEls.length > 0) {
+        setFocus('grid', Math.max(0, Math.min(lastGridIndex, tileEls.length - 1)));
+      } else {
+        setFocus('search', 0);
+      }
+    }
+    return;
+  }
+
+  if (focusZone === 'search') {
+    const els = searchEls();
+    if (dir === towardSidebar) {
+      if (focusIndex > 0) setFocus('search', focusIndex - 1);
+      else setFocus('chips', activeChipIndex());
+    } else if (dir === awayFromSidebar) {
+      setFocus('search', Math.min(els.length - 1, focusIndex + 1));
+    } else if (dir === 'down') {
+      if (tileEls.length > 0) {
+        setFocus('grid', Math.max(0, Math.min(lastGridIndex, tileEls.length - 1)));
+      }
+    }
+    return;
+  }
+
   if (focusZone === 'grid') {
+    if (tileEls.length === 0) {
+      if (dir === towardSidebar) setFocus('chips', activeChipIndex());
+      else if (dir === 'up') setFocus('search', 0);
+      return;
+    }
     const last = tileEls.length - 1;
-    if (dir === 'left') setFocus('grid', Math.max(0, focusIndex - 1));
-    else if (dir === 'right') {
+    const colPos = focusIndex % cols;
+    if (dir === towardSidebar) {
+      if (colPos === 0) {
+        setFocus('chips', activeChipIndex());
+      } else {
+        setFocus('grid', Math.max(0, focusIndex - 1));
+      }
+    } else if (dir === awayFromSidebar) {
       if (focusIndex === last && hasMore) loadMoreRows();
-      setFocus('grid', Math.min(tileEls.length - 1, focusIndex + 1));
+      if (colPos < cols - 1 && focusIndex < tileEls.length - 1) {
+        setFocus('grid', focusIndex + 1);
+      }
     } else if (dir === 'up') {
-      if (focusIndex < cols) setFocus('search', Math.min(focusIndex, searchEls().length - 1));
+      if (focusIndex < cols) setFocus('search', 0);
       else setFocus('grid', focusIndex - cols);
     } else if (dir === 'down') {
       const next = focusIndex + cols;
@@ -430,10 +509,11 @@ function moveFocus(dir) {
     }
     return;
   }
+
   if (focusZone === 'player') {
     const btns = playerBtns();
-    if (dir === 'left') setFocus('player', Math.max(0, focusIndex - 1));
-    else if (dir === 'right') setFocus('player', Math.min(btns.length - 1, focusIndex + 1));
+    if (dir === towardSidebar) setFocus('player', Math.max(0, focusIndex - 1));
+    else if (dir === awayFromSidebar) setFocus('player', Math.min(btns.length - 1, focusIndex + 1));
     return;
   }
 }
@@ -446,12 +526,16 @@ function activateFocused() {
     return;
   }
   if (focusZone === 'chips') {
-    selectFeed(chipEls[focusIndex] && chipEls[focusIndex]._feedKey);
+    const key = chipEls[focusIndex] && chipEls[focusIndex]._feedKey;
+    if (key === '__search__') {
+      setFocus('search', 0);
+      try { if (searchInput && searchInput.focus) searchInput.focus(); } catch (e) { /* stub */ }
+      return;
+    }
+    selectFeed(key);
     return;
   }
   if (focusZone === 'search') {
-    // Enter on the input hands it real keyboard focus so the TV's
-    // on-screen keyboard opens; Enter on the clear button clears.
     if (el === searchInput) {
       try { if (searchInput.focus) searchInput.focus(); } catch (e) { /* stub */ }
     } else if (el === searchClearBtn) {
@@ -508,11 +592,26 @@ function onKey(e) {
   lastKey = k;
   lastKeyAt = now;
   lastKeyType = type;
-  // Number keys 1-9 jump straight to a feed chip.
+  // While typing inside the TV search input, let text/digits/backspace pass through;
+  // ArrowDown jumps into results and Escape exits the input cleanly.
+  if (searchInput && document.activeElement === searchInput) {
+    if (k === 'ArrowDown') {
+      try { searchInput.blur(); } catch (err) { /* ignore */ }
+      if (tileEls.length > 0) setFocus('grid', 0);
+      if (e.preventDefault) e.preventDefault();
+    } else if (k === 'Escape') {
+      try { searchInput.blur(); } catch (err) { /* ignore */ }
+      setFocus('search', 0);
+      if (e.preventDefault) e.preventDefault();
+    }
+    return;
+  }
+  // Number keys 1-9 jump straight to a feed item (skipping the Search nav entry).
   if (playerOpen === false && /^[1-9]$/.test(k)) {
+    const feedChips = chipEls.filter((b) => b && b._feedKey && b._feedKey !== '__search__');
     const idx = parseInt(k, 10) - 1;
-    if (idx < chipEls.length) {
-      selectFeed(chipEls[idx]._feedKey);
+    if (idx < feedChips.length) {
+      selectFeed(feedChips[idx]._feedKey);
       if (e.preventDefault) e.preventDefault();
     }
     return;
@@ -524,6 +623,7 @@ function onKey(e) {
   else if (k === 'Enter' || k === 'NumpadEnter') { activateFocused(); if (e.preventDefault) e.preventDefault(); }
   else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') {
     if (playerOpen) { exitPlayer(); if (e.preventDefault) e.preventDefault(); }
+    else if (focusZone === 'grid') { setFocus('chips', activeChipIndex()); if (e.preventDefault) e.preventDefault(); }
   }
 }
 
@@ -680,22 +780,111 @@ function feedList() {
   }));
 }
 
+const NAV_SVG = {
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"></circle><line x1="20" y1="20" x2="16.4" y2="16.4"></line></svg>',
+  fav: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.4l-5.8 3.06 1.11-6.46-4.7-4.58 6.49-.94L12 2.6z"/></svg>',
+  recent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>',
+  radio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path><circle cx="12" cy="12" r="2" fill="currentColor"></circle><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"></path></svg>',
+  tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="13" rx="2.5"></rect><line x1="8" y1="21" x2="16" y2="21"></line></svg>',
+};
+
+function splitNavIconAndText(key, rawLabel) {
+  const clean = String(rawLabel || '').trim();
+  if (key === '__search__') return { svg: NAV_SVG.search, text: clean };
+  if (key === 'fav') return { svg: NAV_SVG.fav, text: clean.replace(/^⭐\s*/, '') };
+  if (key === 'recent') return { svg: NAV_SVG.recent, text: clean.replace(/^▶\s*/, '') };
+  if (key === 'radio') return { svg: NAV_SVG.radio, text: clean.replace(/^📻\s*/, '') };
+  // Extract leading flag / symbol prefix into the large 42x42 sidebar icon badge
+  const spaceIdx = clean.indexOf(' ');
+  if (spaceIdx > 0 && spaceIdx <= 6) {
+    const head = clean.slice(0, spaceIdx);
+    const tail = clean.slice(spaceIdx + 1).trim();
+    if (/[^\w\u0600-\u06FF]/.test(head) && tail) {
+      return { glyph: head, text: tail };
+    }
+  }
+  return { svg: NAV_SVG.tv, text: clean };
+}
+
+function updateStageTitle() {
+  if (!stageTitleEl) return;
+  if (searchQuery.trim().length >= 2) {
+    stageTitleEl.textContent = S('searchResults') + ' «' + searchQuery.trim() + '»';
+    return;
+  }
+  if (currentFeed === 'fav') {
+    stageTitleEl.textContent = splitNavIconAndText('fav', S('favChip')).text;
+    return;
+  }
+  if (currentFeed === 'recent') {
+    stageTitleEl.textContent = S('continueTitle');
+    return;
+  }
+  const found = feedList().find((f) => f.key === currentFeed);
+  if (found) {
+    stageTitleEl.textContent = splitNavIconAndText(found.key, found.label).text;
+  }
+}
+
+function makeNavItem(f) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  const isActive = f.key === '__search__'
+    ? searchQuery.trim().length >= 2
+    : (searchQuery.trim().length < 2 && currentFeed === f.key);
+  b.className = 'chip' + (isActive ? ' active' : '');
+  const parts = splitNavIconAndText(f.key, f.label);
+  const inner = document.createElement('span');
+  inner.className = 'chip-inner';
+  const iconEl = document.createElement('span');
+  iconEl.className = 'chip-icon';
+  if (parts.svg) iconEl.innerHTML = parts.svg;
+  else iconEl.textContent = parts.glyph || '';
+  const textEl = document.createElement('span');
+  textEl.className = 'chip-label';
+  textEl.textContent = parts.text;
+  inner.appendChild(iconEl);
+  inner.appendChild(textEl);
+  b.appendChild(inner);
+  b._feedKey = f.key;
+  b.addEventListener('click', () => {
+    if (f.key === '__search__') {
+      setFocus('search', 0);
+      try { if (searchInput && searchInput.focus) searchInput.focus(); } catch (e) { /* stub */ }
+      return;
+    }
+    selectFeed(f.key);
+  });
+  return b;
+}
+
 function renderChips() {
   chipsEl.innerHTML = '';
   chipEls = [];
-  const all = [{ key: 'fav', label: S('favChip') }]
-    .concat(watchHistory.length ? [{ key: 'recent', label: '▶ ' + S('continueTitle') }] : [])
-    .concat(feedList());
-  all.forEach((f) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip' + (currentFeed === f.key ? ' active' : '');
-    b.textContent = f.label;
-    b._feedKey = f.key;
-    b.addEventListener('click', () => selectFeed(f.key));
+  const primary = [
+    { key: '__search__', label: S('searchNav') },
+    { key: 'fav', label: S('favChip') },
+  ];
+  if (watchHistory.length) {
+    primary.push({ key: 'recent', label: '▶ ' + S('continueTitle') });
+  }
+  primary.forEach((f) => {
+    const b = makeNavItem(f);
     chipsEl.appendChild(b);
     chipEls.push(b);
   });
+
+  const divider = document.createElement('div');
+  divider.className = 'nav-divider';
+  divider.setAttribute('aria-hidden', 'true');
+  chipsEl.appendChild(divider);
+
+  feedList().forEach((f) => {
+    const b = makeNavItem(f);
+    chipsEl.appendChild(b);
+    chipEls.push(b);
+  });
+  updateStageTitle();
 }
 
 function playIcon() {
@@ -705,8 +894,7 @@ function playIcon() {
   return s;
 }
 
-// Quality badge beside the channel name (same data.js helpers as
-// the phone app: probed quality.json wins, name marker is fallback).
+// Quality badge on the card artwork (same data.js helpers as the phone app).
 function qualityBadge(c) {
   const q = channelQuality(c);
   if (!q) return null;
@@ -732,14 +920,27 @@ function makeTile(c) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'tile' + (currentChannel && currentChannel.id === c.id ? ' playing' : '');
-  const logoEl = c.logo ? document.createElement('img') : playIcon();
+
+  const media = document.createElement('div');
+  media.className = 'tile-media';
   if (c.logo) {
-    logoEl.className = 'tile-logo';
-    logoEl.alt = '';
-    logoEl.loading = 'lazy';
-    logoEl.src = c.logo;
-    logoEl.onerror = () => { logoEl.replaceWith(playIcon()); };
+    const wrap = document.createElement('div');
+    wrap.className = 'tile-logo-wrap';
+    const img = document.createElement('img');
+    img.className = 'tile-logo';
+    img.alt = displayChannelName(c);
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    img.src = c.logo;
+    img.onerror = () => { wrap.replaceWith(playIcon()); };
+    wrap.appendChild(img);
+    media.appendChild(wrap);
+  } else {
+    media.appendChild(playIcon());
   }
+  const badge = qualityBadge(c);
+  if (badge) media.appendChild(badge);
+
   const body = document.createElement('div');
   body.className = 'tile-body';
   const nameRow = document.createElement('div');
@@ -748,8 +949,6 @@ function makeTile(c) {
   name.className = 'tile-name';
   name.textContent = displayChannelName(c);
   nameRow.appendChild(name);
-  const badge = qualityBadge(c);
-  if (badge) nameRow.appendChild(badge);
   const group = document.createElement('div');
   group.className = 'tile-group';
   group.textContent = c.group || '';
@@ -761,13 +960,10 @@ function makeTile(c) {
   if (c.tvgId) epg.dataset.tvgid = c.tvgId;
   epg.dataset.name = c.name;
   body.appendChild(epg);
-  // The layout lives in a <div> inside the <button>, NOT on the
-  // button itself: old TV browsers do not lay out flexbox correctly
-  // inside a <button> (the logo and the text collapse together no
-  // matter the gap/margin). A plain <div> flexes reliably.
+
   const inner = document.createElement('div');
   inner.className = 'tile-inner';
-  inner.appendChild(logoEl);
+  inner.appendChild(media);
   inner.appendChild(body);
   btn.appendChild(inner);
   btn.addEventListener('click', () => play(c));
@@ -783,11 +979,7 @@ function appendRows(rows) {
   });
 }
 
-// Skeleton placeholder tiles shown while a feed/search is loading:
-// same box and logo shape as a real .tile, so the grid does not
-// jump when the channels arrive. Plain <div>s (never in tileEls),
-// so D-pad focus is unaffected; aria-hidden, the status line
-// carries the loading text.
+// Skeleton placeholder tiles matching the 16:9 large TV card geometry.
 function appendSkeletonTiles() {
   for (let i = 0; i < 12; i++) {
     const li = document.createElement('li');
@@ -796,8 +988,11 @@ function appendSkeletonTiles() {
     tile.className = 'tile skel-tile';
     const inner = document.createElement('div');
     inner.className = 'tile-inner';
+    const media = document.createElement('div');
+    media.className = 'skel-media';
     const logo = document.createElement('div');
     logo.className = 'skel skel-logo';
+    media.appendChild(logo);
     const body = document.createElement('div');
     body.className = 'tile-body';
     const line1 = document.createElement('div');
@@ -806,7 +1001,7 @@ function appendSkeletonTiles() {
     line2.className = 'skel skel-line skel-w35';
     body.appendChild(line1);
     body.appendChild(line2);
-    inner.appendChild(logo);
+    inner.appendChild(media);
     inner.appendChild(body);
     tile.appendChild(inner);
     li.appendChild(tile);
@@ -818,12 +1013,10 @@ function renderGrid() {
   const phase = searchQuery.trim().length >= 2 ? searchPhase : feedPhase;
   gridEl.innerHTML = '';
   tileEls = [];
-  // «چیزی پیدا نشد» is only for a finished, genuinely empty grid —
-  // never while loading (skeleton instead) or after a load error
-  // (the status line already explains).
   emptyEl.hidden = channels.length !== 0 || phase !== 'ready';
   gridEl.setAttribute('aria-busy', phase === 'loading' ? 'true' : 'false');
   countEl.textContent = channels.length ? countText(channels.length) : '';
+  updateStageTitle();
   renderedCount = Math.min(PAGE_SIZE, channels.length);
   hasMore = renderedCount < channels.length;
   if (phase === 'loading' && channels.length === 0) appendSkeletonTiles();
@@ -1422,6 +1615,8 @@ function play(c, keepTried) {
   altBtn.hidden = true;
   npNameEl.textContent = displayChannelName(c);
   npGroupEl.textContent = c.group || '';
+  const sepEl = document.querySelector('.np-sep');
+  if (sepEl) sepEl.hidden = !c.group;
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   openPlayer();

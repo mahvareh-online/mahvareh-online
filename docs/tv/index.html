@@ -5,60 +5,79 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>ماهواره آنلاین — تلویزیون</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0d0d0f">
+  <meta name="theme-color" content="#0d0d10">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <!-- TV build (2026-12-03): the smart-TV version of ماهواره آنلاین.
-       Fully static, no backend, no Telegram. Same data as the phone
-       app: data.js (FEEDS + parseM3u + filters) is shared, and the
-       playlists are fetched directly in the browser (iptv-org,
-       Persiana, darknama M3Us — all send CORS *). hls.min.js is the
-       self-hosted hls.js 1.5.13 (jsdelivr is filtered in Iran).
-       Navigation is D-pad only: arrows move focus, OK plays, Back
-       exits the player. Shared files (data.js, hls.min.js,
-       hidden.json, ../icon-*.png) are copied into docs/tv/ by
-       scripts/build.mjs, which rewrites the ../ paths to ./ there. -->
+  <!-- TV build: 10-foot Android TV / Google TV Leanback UI for ماهواره آنلاین.
+       Right-side vertical navigation drawer in RTL (auto-mirrors in LTR),
+       large 16:9 media channel cards, high-contrast D-pad focus rings with
+       spatial focus memory, and overscan-safe cinematic player HUD. -->
   <script src="hls.min.js"></script>
   <script src="data.js"></script>
   <script src="native-bridge.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app" id="browseView">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-title" id="brandTitle">ماهواره آنلاین</span>
-        <span class="brand-sub" id="brandSub">پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش</span>
+  <div class="app tv-shell" id="browseView">
+    <!-- Start-edge Android TV Navigation Drawer (Right side in RTL, Left side in LTR) -->
+    <aside class="tv-sidebar" id="tvSidebar" aria-label="Navigation">
+      <div class="tv-brand">
+        <img class="tv-brand-icon" src="icon-192.png" alt="ماهواره آنلاین" width="52" height="52">
+        <div class="tv-brand-text">
+          <span class="brand-title" id="brandTitle">ماهواره آنلاین</span>
+          <span class="brand-sub" id="brandSub">پخش زنده‌ی شبکه‌های ماهواره‌ای</span>
+        </div>
       </div>
-      <select id="langSelect" class="lang-select" aria-label="Language">
-        <option value="fa">🇮🇷 فارسی</option>
-        <option value="en">🇬🇧 English</option>
-        <option value="zh">🇨🇳 中文</option>
-        <option value="ar">🇸🇦 العربية</option>
-        <option value="ru">🇷🇺 Русский</option>
-      </select>
-    </header>
 
-    <nav class="chips" id="chips" aria-label="feeds"></nav>
+      <nav class="chips tv-nav" id="chips" aria-label="feeds"></nav>
 
-    <div class="search-row">
-      <input type="search" id="searchInput" class="search-input" autocomplete="off" enterkeyhint="search" aria-label="search">
-      <button type="button" class="search-clear" id="searchClear" hidden>✕</button>
+      <div class="tv-sidebar-footer">
+        <label class="sr-only" for="langSelect">Language</label>
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="fa">🇮🇷 فارسی</option>
+          <option value="en">🇬🇧 English</option>
+          <option value="zh">🇨🇳 中文</option>
+          <option value="ar">🇸🇦 العربية</option>
+          <option value="ru">🇷🇺 Русский</option>
+        </select>
+      </div>
+    </aside>
+
+    <!-- Main 10-foot Content Stage -->
+    <div class="tv-stage" id="tvStage">
+      <header class="stage-header">
+        <div class="stage-heading">
+          <h1 class="stage-title" id="stageTitle">ایران</h1>
+          <p class="count" id="count"></p>
+        </div>
+
+        <div class="search-row" id="searchRow">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7.5"></circle>
+              <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
+            </svg>
+          </span>
+          <input type="search" id="searchInput" class="search-input" autocomplete="off" enterkeyhint="search" aria-label="search">
+          <button type="button" class="search-clear" id="searchClear" hidden>✕</button>
+        </div>
+      </header>
+
+      <main class="stage-scroll" id="stageScroll">
+        <ul class="grid" id="grid"></ul>
+        <p class="empty" id="empty" hidden>چیزی پیدا نشد.</p>
+        <p class="status" id="status"></p>
+      </main>
+
+      <footer class="hint" id="hint"></footer>
     </div>
-
-    <p class="count" id="count"></p>
-    <main>
-      <ul class="grid" id="grid"></ul>
-      <p class="empty" id="empty" hidden>چیزی پیدا نشد.</p>
-    </main>
-    <p class="status" id="status"></p>
-    <footer class="hint" id="hint"></footer>
   </div>
 
+  <!-- Cinematic 10-foot Fullscreen Player Overlay -->
   <div class="player-overlay" id="playerOverlay" hidden>
     <div class="video-wrap" id="videoWrap">
       <video id="video" controls playsinline preload="none"></video>
@@ -68,15 +87,24 @@
       </div>
       <button type="button" class="player-exit" id="exitBtn" aria-label="خروج">✕</button>
       <div class="player-bar">
-        <span class="np-name" id="npName"></span>
-        <span class="np-group" id="npGroup"></span>
-        <span class="player-status" id="playerStatus"></span>
-        <span class="np-epg" id="npEpg" hidden></span>
-        <button type="button" class="player-btn" id="altBtn" hidden></button>
-        <button type="button" class="player-btn" id="favBtn" aria-label="علاقه‌مندی">☆</button>
-        <button type="button" class="player-btn" id="qualityBtn" hidden></button>
-        <button type="button" class="player-btn" id="backBtn"></button>
-        <button type="button" class="player-btn" id="sleepBtn"></button>
+        <div class="player-meta">
+          <div class="player-title-row">
+            <span class="np-name" id="npName"></span>
+            <span class="np-sep" aria-hidden="true">·</span>
+            <span class="np-group" id="npGroup"></span>
+          </div>
+          <div class="player-sub-row">
+            <span class="player-status" id="playerStatus"></span>
+            <span class="np-epg" id="npEpg" hidden></span>
+          </div>
+        </div>
+        <div class="player-actions">
+          <button type="button" class="player-btn" id="altBtn" hidden></button>
+          <button type="button" class="player-btn" id="favBtn" aria-label="علاقه‌مندی">☆</button>
+          <button type="button" class="player-btn" id="qualityBtn" hidden></button>
+          <button type="button" class="player-btn" id="sleepBtn"></button>
+          <button type="button" class="player-btn primary" id="backBtn"></button>
+        </div>
       </div>
     </div>
   </div>

@@ -292,10 +292,20 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
   const tvHtml = readFileSync(join(STATIC, 'tv/index.html'), 'utf-8');
   const phoneCss = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   const tvCss = readFileSync(join(STATIC, 'tv/styles.css'), 'utf-8');
+  const tvJs = readFileSync(join(STATIC, 'tv/app.js'), 'utf-8');
   assert.match(phoneHtml, /viewport-fit=cover/);
   assert.match(tvHtml, /viewport-fit=cover/);
+  assert.match(tvHtml, /id="tvSidebar"/);
+  assert.match(tvHtml, /id="tvStage"/);
+  assert.match(tvHtml, /id="stageTitle"/);
   assert.match(phoneCss, /html\.native-android[\s\S]*scrollbar-width:\s*none/);
   assert.match(tvCss, /html\.native-android[\s\S]*scrollbar-width:\s*none/);
+  assert.match(tvCss, /\.tv-shell[\s\S]*display:\s*flex/);
+  assert.match(tvCss, /\.tv-sidebar[\s\S]*flex:\s*0 0 var\(--sidebar-w\)/);
+  assert.match(tvCss, /\.tile-media[\s\S]*aspect-ratio:\s*16 \/ 9/);
+  assert.match(tvCss, /\.tile-logo-wrap[\s\S]*width:\s*124px/);
+  assert.match(tvJs, /towardSidebar\s*=\s*isRtl\(\)\s*\?\s*'right'\s*:\s*'left'/);
+  assert.match(tvJs, /activeChipIndex/);
 });
 
 test('safe-area insets sync across gesture, 3-button, landscape side-nav, and immersive fullscreen', async () => {
