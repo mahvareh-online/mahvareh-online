@@ -133,9 +133,21 @@ const listEl = getEl('list');
 const chipsEl = getEl('chips');
 const statusEl = getEl('status');
 const countEl = getEl('count');
+const emptyEl = getEl('empty');
 
-await waitFor(() => listEl.children.length > 0, 30000, 'fas feed list to render');
+// Initial load (2026-12-12): while the first feed fetch is in
+// flight the list shows skeleton placeholder rows — NOT the
+// «چیزی پیدا نشد» empty text (Reza's screenshot). init() renders
+// synchronously up to its first await, so this is observable now.
+check('initial load shows skeleton rows', listEl.children.length === 6
+  && listEl.children.every((c) => String(c.className).includes('skel-row')),
+  'got ' + listEl.children.length + ' children');
+check('initial load hides the empty text', emptyEl.hidden === true);
+
+await waitFor(() => listEl.children.length === 100, 30000, 'fas feed list to render');
 check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
+check('skeleton gone after load', !listEl.children.some((c) => String(c.className).includes('skel-row')));
+check('empty text stays hidden with rows present', emptyEl.hidden === true);
 check('count text shows 470 (fa digits)', String(countEl.textContent).includes('۴۷۰'), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
@@ -370,6 +382,21 @@ check('recording: button present with idle label', (() => {
 })(), getEl('recBtn').textContent);
 check('recording: inactive before start', ev('recIsActive()') === false);
 check('recording: time/size formatters', ev('recFmtTime(65000)') === '1:05' && ev('recFmtSize(1500000)') === '1.4 MB');
+
+
+// --- 2026-12-12 quality badges (behavior) ---
+check('quality badge: rendered in fas list rows', (() => {
+  const found = [];
+  const walk = (el) => { if (!el || typeof el !== 'object') return;
+    if (String(el.className || '').includes('quality-badge')) found.push(el.textContent);
+    (el.children || []).forEach(walk); };
+  walk(listEl);
+  return found.length > 0 && found.every((t) => /^(4K|1440p|1080p|720p|576p|480p|SD)$/.test(t));
+})());
+check('quality badge: probed map merged (setQualityMap)', (() => {
+  ev('setQualityMap({"https://example.com/q.m3u8": 1080})');
+  return ev('channelQuality({name:"Foo",url:"https://example.com/q.m3u8",feed:"fas"}).label') === '1080p';
+})());
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -163,6 +163,18 @@ body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tile-group { font-size: 24px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Quality badge beside the channel name. Margins, not gap — old TV
+   browsers ignore flex gap (see .chips note above). */
+.tile-name-row { display: flex; align-items: center; min-width: 0; }
+.tile-name { min-width: 0; }
+.quality-badge {
+  flex: 0 0 auto; margin-inline-start: 16px;
+  font-size: 20px; font-weight: 700; line-height: 1;
+  padding: 6px 12px; border-radius: 999px;
+  border: 2px solid var(--border); color: var(--muted);
+  direction: ltr; unicode-bidi: isolate;
+}
+.quality-badge.hd { color: var(--text); border-color: var(--accent); background: rgba(255, 0, 0, .12); }
 .tile.playing { border-color: var(--accent); }
 /* The focus ring: bright white outline + glow + slight scale, so the
    focused tile is unmissable from the couch. */
@@ -173,6 +185,21 @@ body {
   background: var(--surface2);
 }
 .empty { text-align: center; color: var(--muted); padding: 80px 0; font-size: 28px; }
+/* Skeleton loader tiles (initial load / uncached feed / search):
+   same box and logo shape as a real .tile, so the grid doesn't
+   jump when the channels arrive. Margins, not gap (old TV
+   browsers). Shimmer disabled under prefers-reduced-motion. */
+.skel-tile { cursor: default; }
+.skel { background: linear-gradient(100deg, var(--surface2) 40%, #34343f 50%, var(--surface2) 60%); background-size: 200% 100%; animation: skel-shimmer 1.4s ease-in-out infinite; }
+.skel-logo { width: 112px; height: 112px; border-radius: 14px; flex: 0 0 auto; }
+[dir="rtl"] .skel-logo { margin-left: 32px; }
+[dir="ltr"] .skel-logo { margin-right: 32px; }
+.skel-line { height: 26px; border-radius: 13px; }
+.skel-line + .skel-line { margin-top: 18px; }
+.skel-w60 { width: 60%; }
+.skel-w35 { width: 35%; }
+@keyframes skel-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -80% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 .status { margin: 28px 4px 0; font-size: 24px; color: var(--muted); min-height: 36px; }
 .status.error { color: #ff9a9a; }
 .hint {

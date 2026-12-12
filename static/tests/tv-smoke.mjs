@@ -162,9 +162,20 @@ const chipsEl = getEl('chips');
 const statusEl = getEl('status');
 const countEl = getEl('count');
 const overlayEl = getEl('playerOverlay');
+const emptyEl = getEl('empty');
 
-await waitFor(() => gridEl.children.length > 0, 30000, 'fas feed grid to render');
+// Initial load (2026-12-12): skeleton placeholder tiles while the
+// first feed fetch is in flight — NOT the «چیزی پیدا نشد» empty
+// text. init() renders synchronously up to its first await.
+check('initial load shows skeleton tiles', gridEl.children.length === 12
+  && gridEl.children.every((c) => String(c.children[0].className).includes('skel-tile')),
+  'got ' + gridEl.children.length + ' children');
+check('initial load hides the empty text', emptyEl.hidden === true);
+
+await waitFor(() => gridEl.children.length === 60, 30000, 'fas feed grid to render');
 check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60, 'got ' + gridEl.children.length);
+check('skeleton gone after load', !gridEl.children.some((c) => String(c.children[0].className).includes('skel-tile')));
+check('empty text stays hidden with tiles present', emptyEl.hidden === true);
 // The TV sandbox has no native HLS (canPlayType ''), so the no-CORS
 // filter applies — 67 no-CORS rows are hidden (17 ib.abntv.live incl.
 // GEM, 25 cp12.adabmedia.com, 7 piraxy.tamashaland.com, 4 Iran
@@ -228,10 +239,10 @@ check('search clear button hides again', searchClearEl.hidden === true);
 const thirdChipKey = ev('chipEls[2]._feedKey');
 key('3');
 check('number key 3 selects the 3rd feed chip', ev('currentFeed') === thirdChipKey, 'got ' + ev('currentFeed') + ', want ' + thirdChipKey);
-await waitFor(() => gridEl.children.length > 0 && ev('currentFeed') === thirdChipKey, 30000, 'third feed to load');
+await waitFor(() => ev('feedPhase') === 'ready' && ev('channels.length') > 0 && ev('currentFeed') === thirdChipKey, 30000, 'third feed to load');
 // Back to the Iran feed for the play test.
 key('2');
-await waitFor(() => gridEl.children.length > 0 && ev('currentFeed') === 'fas', 30000, 'fas feed to reload');
+await waitFor(() => ev('feedPhase') === 'ready' && ev('channels.length') > 100 && ev('currentFeed') === 'fas', 30000, 'fas feed to reload');
 
 // Enter plays the focused channel; Back returns to the grid.
 key('Enter');
@@ -462,6 +473,16 @@ check('tv app has no Telegram dependency (no WebApp/CloudStorage/initData/tgclou
   && !tvSrc.includes('initData') && !tvSrc.includes('tgcloud'));
 check('tv app loads the shared data.js (no duplicated channel data)',
   !tvSrc.includes('const FEEDS =') && !tvSrc.includes('function parseM3u'));
+
+
+check('TV quality badge: rendered in grid tiles', (() => {
+  const found = [];
+  const walk = (el) => { if (!el || typeof el !== 'object') return;
+    if (String(el.className || '').includes('quality-badge')) found.push(el.textContent);
+    (el.children || []).forEach(walk); };
+  walk(gridEl);
+  return found.length > 0;
+})());
 
 server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

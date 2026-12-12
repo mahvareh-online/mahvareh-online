@@ -513,6 +513,15 @@ let query = '';
 let allResults = [];
 let searchTimer = null;
 let searchSeq = 0;
+// List phases ('loading' | 'ready' | 'error'), tracked separately
+// for the feed and for search so renderList can tell "still
+// fetching" (skeleton loader) apart from "loaded but empty"
+// («چیزی پیدا نشد») and from a load error (status line only).
+// feedPhase starts 'loading': the first render happens before
+// loadFeed() runs, and it must show the loader, not the empty
+// text (Reza's screenshot, 2026-12-12).
+let feedPhase = 'loading';
+let searchPhase = 'ready';
 
 // --- Feed cache: feedKey -> { rows, fetchedAt } (in-memory, 12h TTL) ---
 const feedCache = new Map();
@@ -573,6 +582,13 @@ async function fetchFeedRows(feedKey) {
   }));
   if (Object.keys(texts).length === 0) throw new Error('playlist fetch failed');
   return buildFeedRows(feedKey, texts);
+}
+
+// True when getFeedRows would answer from cache without a network
+// fetch — loadFeed uses it to skip the skeleton on cached feeds.
+function isFeedFresh(feedKey) {
+  const cached = feedCache.get(feedKey);
+  return !!cached && Date.now() - cached.fetchedAt < REFRESH_AFTER_S * 1000;
 }
 
 async function getFeedRows(feedKey, { force = false } = {}) {
@@ -785,6 +801,28 @@ function playIcon() {
   return s;
 }
 
+// Quality badge (1080p / 720p / SD …) beside the channel name.
+// Probed fas heights come from quality.json (merged in data.js via
+// setQualityMap); other feeds use the quality marker in the name.
+// Unknown quality -> null (no badge, never a guess).
+function qualityBadge(c) {
+  const q = channelQuality(c);
+  if (!q) return null;
+  const b = document.createElement('span');
+  b.className = 'quality-badge' + (q.height >= 720 ? ' hd' : '');
+  b.textContent = q.label;
+  b.setAttribute('aria-label', q.label);
+  return b;
+}
+
+async function loadQualityMap() {
+  try {
+    const res = await fetch('quality.json');
+    if (!res.ok) return;
+    setQualityMap(await res.json());
+  } catch (e) { /* badges fall back to name markers only */ }
+}
+
 function appendRows(rows) {
   rows.forEach((c) => {
     const li = document.createElement('li');
@@ -802,13 +840,18 @@ function appendRows(rows) {
     }
     const body = document.createElement('div');
     body.className = 'item-body';
+    const nameRow = document.createElement('div');
+    nameRow.className = 'item-name-row';
     const name = document.createElement('div');
     name.className = 'item-name';
-    name.textContent = c.name;
+    name.textContent = displayChannelName(c);
+    nameRow.appendChild(name);
+    const badge = qualityBadge(c);
+    if (badge) nameRow.appendChild(badge);
     const group = document.createElement('div');
     group.className = 'item-group';
     group.textContent = c.group || '';
-    body.appendChild(name);
+    body.appendChild(nameRow);
     body.appendChild(group);
     const epg = document.createElement('div');
     epg.className = 'item-epg';
@@ -834,16 +877,47 @@ function appendRows(rows) {
   });
 }
 
+// Skeleton placeholder rows shown while a feed/search is loading:
+// same height and logo shape as a real .item row, so the list does
+// not jump when the channels arrive. Purely decorative
+// (aria-hidden); the status line carries the loading text.
+function appendSkeletonRows() {
+  for (let i = 0; i < 6; i++) {
+    const li = document.createElement('li');
+    li.className = 'skel-row';
+    li.setAttribute('aria-hidden', 'true');
+    const logo = document.createElement('div');
+    logo.className = 'skel skel-logo';
+    const body = document.createElement('div');
+    body.className = 'skel-body';
+    const line1 = document.createElement('div');
+    line1.className = 'skel skel-line skel-w60';
+    const line2 = document.createElement('div');
+    line2.className = 'skel skel-line skel-w35';
+    body.appendChild(line1);
+    body.appendChild(line2);
+    li.appendChild(logo);
+    li.appendChild(body);
+    listEl.appendChild(li);
+  }
+}
+
 function renderList() {
   renderContinue();
   const rows = filtered();
+  const phase = query.trim().length >= 2 ? searchPhase : feedPhase;
   listEl.innerHTML = '';
-  emptyEl.hidden = rows.length !== 0;
+  // «چیزی پیدا نشد» is only for a finished, genuinely empty list —
+  // never while loading (skeleton instead) or after a load error
+  // (the status line already explains).
+  emptyEl.hidden = rows.length !== 0 || phase !== 'ready';
+  listEl.setAttribute('aria-busy', phase === 'loading' ? 'true' : 'false');
   const n = rows.length;
   countEl.textContent = rows.length ? countText(n) : '';
   renderedCount = Math.min(PAGE_SIZE, rows.length);
   hasMore = renderedCount < rows.length;
-  appendRows(rows.slice(0, renderedCount));
+  if (phase === 'loading' && rows.length === 0) appendSkeletonRows();
+  else appendRows(rows.slice(0, renderedCount));
   fillEpgLines();
 }
 
@@ -920,8 +994,10 @@ function renderContinue() {
     }
     const n = document.createElement('span');
     n.className = 'continue-name';
-    n.textContent = c.name;
+    n.textContent = displayChannelName(c);
     b.appendChild(n);
+    const badge = qualityBadge(c);
+    if (badge) b.appendChild(badge);
     b.addEventListener('click', () => play(c));
     continueRow.appendChild(b);
   });
@@ -2125,7 +2201,7 @@ let audioSwitchedStream = false;
 
 function showAudioOverlay(c) {
   if (!audioOverlay) return;
-  if (audioName) audioName.textContent = c ? c.name : '';
+  if (audioName) audioName.textContent = c ? displayChannelName(c) : '';
   if (audioLogo) {
     if (c && c.logo) { audioLogo.src = c.logo; audioLogo.hidden = false; }
     else audioLogo.hidden = true;
@@ -2586,7 +2662,7 @@ function play(c, keepTried) {
   else triedUrls = new Set([c.url]);
   failActionsEl.hidden = true;
   nowPlayingEl.hidden = false;
-  npNameEl.textContent = c.name;
+  npNameEl.textContent = displayChannelName(c);
   npGroupEl.textContent = c.group || '';
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
@@ -2732,7 +2808,6 @@ function toggleFav(c) {
 
 async function loadFeed() {
   setStatus(S('loading'));
-  listEl.innerHTML = '';
   countEl.textContent = '';
   feedTotal = 0;
   renderedCount = 0;
@@ -2741,17 +2816,30 @@ async function loadFeed() {
     if (currentFeed === 'fav') {
       channels = [...favorites.values()];
       feedTotal = channels.length;
+      feedPhase = 'ready';
       setStatus(channels.length ? '' : S('noFav'));
       renderList();
       return;
     }
+    if (!isFeedFresh(currentFeed)) {
+      // Uncached feed: clear the old rows and show the skeleton
+      // loader until the fetch lands. Cached feeds skip this so
+      // switching back to them never flashes placeholders.
+      feedPhase = 'loading';
+      channels = [];
+      renderList();
+    }
     const rows = await getFeedRows(currentFeed);
     channels = visibleRows(rows);
     feedTotal = channels.length;
+    feedPhase = 'ready';
     setStatus(channels.length ? '' : S('noChannels'));
     renderList();
   } catch (e) {
+    feedPhase = 'error';
+    channels = [];
     setStatus(S('loadFail'), true);
+    renderList();
   }
 }
 
@@ -2783,11 +2871,14 @@ searchEl.addEventListener('input', () => {
   const q = query.trim();
   if (q.length < 2) {
     allResults = [];
+    searchPhase = 'ready';
     setStatus('');
     renderList();
     return;
   }
   setStatus(S('searching'));
+  searchPhase = 'loading';
+  renderList();
   const seq = ++searchSeq;
   searchTimer = setTimeout(async () => {
     try {
@@ -2800,11 +2891,14 @@ searchEl.addEventListener('input', () => {
       });
       if (seq !== searchSeq) return;
       allResults = res;
+      searchPhase = 'ready';
       setStatus(allResults.length ? '' : S('empty'));
       renderList();
     } catch (e) {
       if (seq !== searchSeq) return;
+      searchPhase = 'error';
       setStatus(S('loadFail'), true);
+      renderList();
     }
   }, 300);
 });
@@ -2885,7 +2979,7 @@ function handleInstallDeepLink() {
   applyLang(detectLang());
   handleInstallDeepLink();
   sendEvent('app_open');
-  await loadHidden();
+  await Promise.all([loadHidden(), loadQualityMap()]);
   await loadFavorites();
   await loadFeed();
   if (deepLinkChannel) {

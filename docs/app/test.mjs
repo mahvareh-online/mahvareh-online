@@ -24,7 +24,7 @@ function check(name, cond, extra = '') {
 
 const dataSrc = readFileSync(join(STATIC, 'data.js'), 'utf-8');
 const appSrc = readFileSync(join(STATIC, 'app.js'), 'utf-8');
-const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds};')();
+const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds,parseNameQuality,qualityBadgeLabel,channelQuality,setQualityMap,displayChannelName};')();
 
 // --- data integrity ---
 check('FEEDS: 195 feeds', Object.keys(D.FEEDS).length === 195, String(Object.keys(D.FEEDS).length));
@@ -132,7 +132,8 @@ if (!hasSamples) {
   check('fas feed: 296 rows (matches server)', fas.length === 296, String(fas.length));
   check('fas: has شبکه 3 (جایگزین)', fas.some((r) => r.name.includes('شبکه 3 (جایگزین)')));
   check('fas: has جم اسپورت', fas.some((r) => r.name === 'جم اسپورت'));
-  check('fas: has بی‌بی‌سی فارسی (HD)', fas.some((r) => r.name.includes('بی‌بی‌سی فارسی (HD)')));
+  check('fas: has بی‌بی‌سی فارسی (HD marker stripped to badge height)',
+    fas.some((r) => r.name === 'بی‌بی‌سی فارسی' && r.qualityHeight === 720));
   check('fas: has ورزش (جایگزین)', fas.some((r) => r.name.includes('ورزش (جایگزین)')));
   check('fas: no .mpd rows', !fas.some((r) => r.url.includes('.mpd')));
   check('fas: no onetv.app rows', !fas.some((r) => r.url.includes('onetv.app')));
@@ -525,10 +526,20 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v8-tools', swSrc.includes("CACHE = 'mahvareh-v8-tools'"));
+  check('PWA: sw cache bumped to mahvareh-v10-loader', swSrc.includes("CACHE = 'mahvareh-v10-loader'"));
+  const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  // Skeleton loader (2026-12-12): initial/feed/search loading shows
+  // placeholder rows, never the «چیزی پیدا نشد» empty text.
+  check('loader: phone skeleton rows + phase-gated empty text',
+    appSrc.includes('appendSkeletonRows') && appSrc.includes("phase !== 'ready'")
+    && stylesSrc2.includes('.skel-row') && stylesSrc2.includes('prefers-reduced-motion'));
+  const tvAppSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvStylesSrc = readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8');
+  check('loader: TV skeleton tiles + phase-gated empty text',
+    tvAppSrc.includes('appendSkeletonTiles') && tvAppSrc.includes("phase !== 'ready'")
+    && tvStylesSrc.includes('.skel-tile') && tvStylesSrc.includes('prefers-reduced-motion'));
   // Player control bar: name row + justified two-row tools bar +
   // report link on its own line (2026-12-12 tidy-up).
-  const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   check('tools bar: np-head + np-tools structure, all 7 buttons inside',
     indexHtml.includes('class="np-head"') && indexHtml.includes('class="np-tools"')
     && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn']
@@ -559,6 +570,38 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     existsSync(join(STATIC, 'mp4-muxer.js')) && existsSync(join(STATIC, 'rec-mp4.js')));
   check('recording: native HLS kept for Apple, hls.js first elsewhere',
     appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || preferNativeHls())'));
+}
+
+
+// --- 2026-12-12 quality badges (name-parsed + probed fas map) ---
+{
+  check('quality: name marker parsed + stripped',
+    D.parseNameQuality('Iran International (1080p)').height === 1080
+    && D.parseNameQuality('Iran International (1080p)').name === 'Iran International'
+    && D.parseNameQuality('شبکه سه HD').height === 720
+    && D.parseNameQuality('Foo (SD)').height === 360
+    && D.parseNameQuality('HD').height === null
+    && D.parseNameQuality('بدون کیفیت').height === null);
+  check('quality: labels bucketed (4K/1440/1080/720/576/480/SD)',
+    [2160, 1440, 1082, 720, 576, 486, 360].map(D.qualityBadgeLabel).join(',')
+      === '4K,1440p,1080p,720p,576p,480p,SD');
+  D.setQualityMap({ 'https://example.com/a.m3u8': 576 });
+  check('quality: probed height beats name marker',
+    D.channelQuality({ name: 'Foo (1080p)', url: 'https://example.com/a.m3u8', feed: 'fas' }).label === '576p');
+  check('quality: name fallback + unknown + radio excluded',
+    D.channelQuality({ name: 'Foo (720p)', url: 'https://example.com/b.m3u8', feed: 'us' }).label === '720p'
+    && D.channelQuality({ name: 'Foo', url: 'https://example.com/c.m3u8', feed: 'us' }) === null
+    && D.channelQuality({ name: 'رادیو (720p)', url: 'https://example.com/a.m3u8', feed: 'radio' }) === null);
+  const qmap = JSON.parse(readFileSync(join(STATIC, 'quality.json'), 'utf-8'));
+  const qvals = Object.values(qmap);
+  check('quality: probed fas map baked in (>100 entries, numeric heights)',
+    qvals.length > 100 && qvals.every((h) => Number.isInteger(h) && h >= 144 && h <= 4320),
+    String(qvals.length));
+  const swSrcQ = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
+  check('quality: quality.json in sw precache + badge CSS phone/tv',
+    swSrcQ.includes("'./quality.json'")
+    && readFileSync(join(STATIC, 'styles.css'), 'utf-8').includes('.quality-badge')
+    && readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8').includes('.quality-badge'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -297,6 +297,14 @@ let playerOpen = false;
 let searchQuery = '';
 let searchTimer = null;
 let searchSeq = 0;
+// Grid phases ('loading' | 'ready' | 'error'), tracked separately
+// for the feed and for search so renderGrid can tell "still
+// fetching" (skeleton tiles) apart from "loaded but empty"
+// («چیزی پیدا نشد») and from a load error (status line only).
+// feedPhase starts 'loading': the first render happens before
+// loadFeed() runs, and it must show the loader, not the empty text.
+let feedPhase = 'loading';
+let searchPhase = 'ready';
 
 // --- Focus model (D-pad) ---
 // One focus ring, always visible, never lost. Zones: 'lang' (the
@@ -573,6 +581,13 @@ async function fetchFeedRows(feedKey) {
   return buildFeedRows(feedKey, texts);
 }
 
+// True when getFeedRows would answer from cache without a network
+// fetch — loadFeed uses it to skip the skeleton on cached feeds.
+function isFeedFresh(feedKey) {
+  const cached = feedCache.get(feedKey);
+  return !!cached && Date.now() - cached.fetchedAt < REFRESH_AFTER_S * 1000;
+}
+
 async function getFeedRows(feedKey, { force = false } = {}) {
   const now = Date.now();
   const cached = feedCache.get(feedKey);
@@ -682,6 +697,28 @@ function playIcon() {
   return s;
 }
 
+// Quality badge beside the channel name (same data.js helpers as
+// the phone app: probed quality.json wins, name marker is fallback).
+function qualityBadge(c) {
+  const q = channelQuality(c);
+  if (!q) return null;
+  const b = document.createElement('span');
+  b.className = 'quality-badge' + (q.height >= 720 ? ' hd' : '');
+  b.textContent = q.label;
+  b.setAttribute('aria-label', q.label);
+  return b;
+}
+
+async function loadQualityMap() {
+  try {
+    // quality.json in the source tree; build rewrites to
+    // quality.json in docs/tv/ (copied there, like hidden.json).
+    const res = await fetch('quality.json');
+    if (!res.ok) return;
+    setQualityMap(await res.json());
+  } catch (e) { /* badges fall back to name markers only */ }
+}
+
 function makeTile(c) {
   const li = document.createElement('li');
   const btn = document.createElement('button');
@@ -697,13 +734,18 @@ function makeTile(c) {
   }
   const body = document.createElement('div');
   body.className = 'tile-body';
+  const nameRow = document.createElement('div');
+  nameRow.className = 'tile-name-row';
   const name = document.createElement('div');
   name.className = 'tile-name';
-  name.textContent = c.name;
+  name.textContent = displayChannelName(c);
+  nameRow.appendChild(name);
+  const badge = qualityBadge(c);
+  if (badge) nameRow.appendChild(badge);
   const group = document.createElement('div');
   group.className = 'tile-group';
   group.textContent = c.group || '';
-  body.appendChild(name);
+  body.appendChild(nameRow);
   body.appendChild(group);
   const epg = document.createElement('div');
   epg.className = 'tile-epg';
@@ -733,14 +775,51 @@ function appendRows(rows) {
   });
 }
 
+// Skeleton placeholder tiles shown while a feed/search is loading:
+// same box and logo shape as a real .tile, so the grid does not
+// jump when the channels arrive. Plain <div>s (never in tileEls),
+// so D-pad focus is unaffected; aria-hidden, the status line
+// carries the loading text.
+function appendSkeletonTiles() {
+  for (let i = 0; i < 12; i++) {
+    const li = document.createElement('li');
+    li.setAttribute('aria-hidden', 'true');
+    const tile = document.createElement('div');
+    tile.className = 'tile skel-tile';
+    const inner = document.createElement('div');
+    inner.className = 'tile-inner';
+    const logo = document.createElement('div');
+    logo.className = 'skel skel-logo';
+    const body = document.createElement('div');
+    body.className = 'tile-body';
+    const line1 = document.createElement('div');
+    line1.className = 'skel skel-line skel-w60';
+    const line2 = document.createElement('div');
+    line2.className = 'skel skel-line skel-w35';
+    body.appendChild(line1);
+    body.appendChild(line2);
+    inner.appendChild(logo);
+    inner.appendChild(body);
+    tile.appendChild(inner);
+    li.appendChild(tile);
+    gridEl.appendChild(li);
+  }
+}
+
 function renderGrid() {
+  const phase = searchQuery.trim().length >= 2 ? searchPhase : feedPhase;
   gridEl.innerHTML = '';
   tileEls = [];
-  emptyEl.hidden = channels.length !== 0;
+  // «چیزی پیدا نشد» is only for a finished, genuinely empty grid —
+  // never while loading (skeleton instead) or after a load error
+  // (the status line already explains).
+  emptyEl.hidden = channels.length !== 0 || phase !== 'ready';
+  gridEl.setAttribute('aria-busy', phase === 'loading' ? 'true' : 'false');
   countEl.textContent = channels.length ? countText(channels.length) : '';
   renderedCount = Math.min(PAGE_SIZE, channels.length);
   hasMore = renderedCount < channels.length;
-  appendRows(channels.slice(0, renderedCount));
+  if (phase === 'loading' && channels.length === 0) appendSkeletonTiles();
+  else appendRows(channels.slice(0, renderedCount));
   fillEpgLines();
   renderFocus();
 }
@@ -757,14 +836,20 @@ function loadMoreRows() {
 function selectFeed(key) {
   if (!key) return;
   currentFeed = key;
+  // Selecting a feed ends any active search (same as the phone
+  // app's chip click), so the grid phase tracks the feed load.
+  searchQuery = '';
+  searchPhase = 'ready';
+  searchSeq++;
+  if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+  if (searchInput) searchInput.value = '';
+  if (searchClearBtn) searchClearBtn.hidden = true;
   renderChips();
   loadFeed();
 }
 
 async function loadFeed() {
   setStatus(S('loading'));
-  gridEl.innerHTML = '';
-  tileEls = [];
   countEl.textContent = '';
   feedTotal = 0;
   renderedCount = 0;
@@ -773,6 +858,7 @@ async function loadFeed() {
     if (currentFeed === 'recent') {
       channels = watchHistory.slice();
       feedTotal = channels.length;
+      feedPhase = 'ready';
       setStatus(channels.length ? '' : S('noChannels'));
       renderGrid();
       setFocus('grid', 0);
@@ -781,18 +867,30 @@ async function loadFeed() {
     if (currentFeed === 'fav') {
       channels = [...favorites.values()];
       feedTotal = channels.length;
+      feedPhase = 'ready';
       setStatus(channels.length ? '' : S('noFav'));
       renderGrid();
       setFocus('grid', 0);
       return;
     }
+    if (!isFeedFresh(currentFeed)) {
+      // Uncached feed: clear the old tiles and show the skeleton
+      // loader until the fetch lands. Cached feeds skip this so
+      // switching back to them never flashes placeholders.
+      feedPhase = 'loading';
+      channels = [];
+      renderGrid();
+    }
     const rows = await getFeedRows(currentFeed);
     channels = visibleRows(rows);
     feedTotal = channels.length;
+    feedPhase = 'ready';
     setStatus(channels.length ? '' : S('noChannels'));
     renderGrid();
     setFocus('grid', 0);
   } catch (e) {
+    feedPhase = 'error';
+    channels = [];
     setStatus(S('loadFail'), true);
     renderGrid();
   }
@@ -895,7 +993,7 @@ if (sleepBtn) sleepBtn.addEventListener('click', cycleSleep);
 function updateAudioOverlay(c) {
   if (!audioOverlay) return;
   if (c && c.feed === 'radio') {
-    if (audioName) audioName.textContent = c.name;
+    if (audioName) audioName.textContent = displayChannelName(c);
     if (audioLogo) {
       if (c.logo) { audioLogo.src = c.logo; audioLogo.hidden = false; }
       else audioLogo.hidden = true;
@@ -1287,7 +1385,7 @@ function play(c, keepTried) {
   if (keepTried) triedUrls.add(c.url);
   else triedUrls = new Set([c.url]);
   altBtn.hidden = true;
-  npNameEl.textContent = c.name;
+  npNameEl.textContent = displayChannelName(c);
   npGroupEl.textContent = c.group || '';
   favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
@@ -1389,14 +1487,20 @@ async function runSearch(q) {
   searchQuery = query;
   if (searchClearBtn) searchClearBtn.hidden = query.length === 0;
   if (query.length < 2) {
+    searchPhase = 'ready';
     if (searchQuery === '') loadFeed();
     return;
   }
   setStatus(S('searching'));
+  searchPhase = 'loading';
+  // Only re-render when the grid is empty (skeleton replaces the
+  // empty text); with tiles on screen they stay until results land.
+  if (channels.length === 0) renderGrid();
   const results = await searchAllClient(query);
   if (seq !== searchSeq) return; // a newer search superseded this one
   channels = results;
   feedTotal = results.length;
+  searchPhase = 'ready';
   setStatus(results.length ? '' : S('noChannels'));
   renderGrid();
   setFocus('grid', 0);
@@ -1404,6 +1508,7 @@ async function runSearch(q) {
 
 function clearSearch() {
   searchQuery = '';
+  searchPhase = 'ready';
   searchSeq++;
   if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
   if (searchInput) searchInput.value = '';
@@ -1478,7 +1583,7 @@ function detectLang() {
   applyLang(detectLang());
   sendEvent('app_open');
   if (searchClearBtn) searchClearBtn.hidden = true;
-  await loadHidden();
+  await Promise.all([loadHidden(), loadQualityMap()]);
   loadFavorites();
   renderChips();
   await loadFeed();
