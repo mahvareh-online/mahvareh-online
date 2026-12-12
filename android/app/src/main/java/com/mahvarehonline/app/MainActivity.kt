@@ -7,13 +7,16 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.util.Rational
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -202,6 +205,31 @@ class MainActivity : BridgeActivity() {
         return "none"
     }
 
+    private fun buildParentLayoutParams(
+        parent: ViewGroup,
+        width: Int,
+        height: Int,
+        leftMargin: Int = 0,
+        topMargin: Int = 0,
+    ): ViewGroup.LayoutParams {
+        return when (parent) {
+            is CoordinatorLayout -> CoordinatorLayout.LayoutParams(width, height).apply {
+                this.gravity = Gravity.TOP or Gravity.LEFT
+                this.leftMargin = leftMargin
+                this.topMargin = topMargin
+            }
+            is FrameLayout -> FrameLayout.LayoutParams(width, height).apply {
+                this.gravity = Gravity.TOP or Gravity.LEFT
+                this.leftMargin = leftMargin
+                this.topMargin = topMargin
+            }
+            else -> ViewGroup.MarginLayoutParams(width, height).apply {
+                this.leftMargin = leftMargin
+                this.topMargin = topMargin
+            }
+        }
+    }
+
     private fun setupNativePlayerLayer() {
         val webView = bridge?.webView ?: return
         val appBg = Color.parseColor(if (isAndroidTv) "#0d0d0f" else "#140a0a")
@@ -218,9 +246,10 @@ class MainActivity : BridgeActivity() {
         val container = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
+            layoutParams = buildParentLayoutParams(
+                parent = parent,
+                width = ViewGroup.LayoutParams.MATCH_PARENT,
+                height = ViewGroup.LayoutParams.MATCH_PARENT,
             )
         }
 
@@ -244,7 +273,11 @@ class MainActivity : BridgeActivity() {
 
     fun attachPlayer(player: Player) {
         runOnUiThread {
-            playerView?.player = player
+            runCatching {
+                playerView?.player = player
+            }.onFailure { err ->
+                Log.e("MainActivity", "Failed to attach player to PlayerView", err)
+            }
         }
     }
 
@@ -258,6 +291,7 @@ class MainActivity : BridgeActivity() {
     ) {
         runOnUiThread {
             val container = playerContainer ?: return@runOnUiThread
+            val parent = container.parent as? ViewGroup ?: return@runOnUiThread
             isPlayerSessionActive = true
             isPlayerVisible = visible
             if (!visible) {
@@ -265,18 +299,23 @@ class MainActivity : BridgeActivity() {
                 return@runOnUiThread
             }
             val lp = if (fullscreen || isAndroidTv || width <= 0 || height <= 0) {
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT,
+                buildParentLayoutParams(
+                    parent = parent,
+                    width = ViewGroup.LayoutParams.MATCH_PARENT,
+                    height = ViewGroup.LayoutParams.MATCH_PARENT,
                 )
             } else {
-                FrameLayout.LayoutParams(width, height).apply {
-                    leftMargin = x
-                    topMargin = y
-                }
+                buildParentLayoutParams(
+                    parent = parent,
+                    width = width,
+                    height = height,
+                    leftMargin = x,
+                    topMargin = y,
+                )
             }
             container.layoutParams = lp
             container.visibility = View.VISIBLE
+            container.requestLayout()
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }

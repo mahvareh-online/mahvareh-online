@@ -282,6 +282,11 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
   assert.match(mainKt, /detectNavMode/);
   assert.match(mainKt, /isVerticalScrollBarEnabled\s*=\s*false/);
   assert.match(mainKt, /isHorizontalScrollBarEnabled\s*=\s*false/);
+  assert.match(mainKt, /CoordinatorLayout\.LayoutParams/);
+
+  const pluginKt = readFileSync(join(ANDROID, 'app/src/main/java/com/mahvarehonline/app/NativeMediaPlugin.kt'), 'utf-8');
+  assert.match(pluginKt, /ContextCompat\.getMainExecutor/);
+  assert.doesNotMatch(pluginKt, /MoreExecutors\.directExecutor/);
 
   const phoneHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   const tvHtml = readFileSync(join(STATIC, 'tv/index.html'), 'utf-8');

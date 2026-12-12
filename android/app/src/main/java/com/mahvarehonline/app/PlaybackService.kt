@@ -1,6 +1,8 @@
 package com.mahvarehonline.app
 
+import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -30,7 +32,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val exoPlayer = buildExoPlayer()
+        val exoPlayer = createExoPlayer(this)
         player = exoPlayer
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
         activePlayer = exoPlayer
@@ -38,6 +40,16 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
+    }
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        // Guard against Android 12+ ForegroundServiceStartNotAllowedException or stripped
+        // AOSP Android TV ROM notification restrictions so playback never crashes the app.
+        runCatching {
+            super.onUpdateNotification(session, startInForegroundRequired)
+        }.onFailure { err ->
+            Log.w("PlaybackService", "Media notification update skipped", err)
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -56,33 +68,6 @@ class PlaybackService : MediaSessionService() {
         mediaSession = null
         player = null
         super.onDestroy()
-    }
-
-    private fun buildExoPlayer(): ExoPlayer {
-        val dataSourceFactory = createIptvDataSourceFactory()
-        val mediaSourceFactory = DefaultMediaSourceFactory(this)
-            .setDataSourceFactory(dataSourceFactory)
-
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                /* minBufferMs = */ 10_000,
-                /* maxBufferMs = */ 45_000,
-                /* bufferForPlaybackMs = */ 1_500,
-                /* bufferForPlaybackAfterRebufferMs = */ 3_000,
-            )
-            .build()
-
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-            .build()
-
-        return ExoPlayer.Builder(this)
-            .setMediaSourceFactory(mediaSourceFactory)
-            .setLoadControl(loadControl)
-            .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
     }
 
     companion object {
@@ -120,7 +105,7 @@ class PlaybackService : MediaSessionService() {
                     }
                     for ((k, v) in currentCustomHeaders) {
                         if (k.isNotBlank() && v.isNotBlank()) {
-                            builder.header(k, v)
+                            runCatching { builder.header(k, v) }
                         }
                     }
                     chain.proceed(builder.build())
@@ -131,6 +116,33 @@ class PlaybackService : MediaSessionService() {
         fun createIptvDataSourceFactory(): DataSource.Factory {
             return OkHttpDataSource.Factory(sharedOkHttpClient)
                 .setUserAgent(USER_AGENT)
+        }
+
+        fun createExoPlayer(context: Context): ExoPlayer {
+            val dataSourceFactory = createIptvDataSourceFactory()
+            val mediaSourceFactory = DefaultMediaSourceFactory(context)
+                .setDataSourceFactory(dataSourceFactory)
+
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    /* minBufferMs = */ 10_000,
+                    /* maxBufferMs = */ 45_000,
+                    /* bufferForPlaybackMs = */ 1_500,
+                    /* bufferForPlaybackAfterRebufferMs = */ 3_000,
+                )
+                .build()
+
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build()
+
+            return ExoPlayer.Builder(context)
+                .setMediaSourceFactory(mediaSourceFactory)
+                .setLoadControl(loadControl)
+                .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
+                .setHandleAudioBecomingNoisy(true)
+                .build()
         }
     }
 }

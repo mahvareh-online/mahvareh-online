@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.util.Log
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -12,6 +14,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.getcapacitor.JSArray
@@ -21,7 +24,6 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.MoreExecutors
 import okhttp3.Request
 import java.util.concurrent.Executors
 
@@ -42,7 +44,11 @@ class NativeMediaPlugin : Plugin() {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
+    private var fallbackPlayer: ExoPlayer? = null
     private var pendingPlayRequest: PendingPlay? = null
+
+    private val activePlayer: Player?
+        get() = mediaController ?: fallbackPlayer
 
     private data class PendingPlay(
         val url: String,
@@ -61,7 +67,7 @@ class NativeMediaPlugin : Plugin() {
         override fun onPlaybackStateChanged(playbackState: Int) {
             val state = when (playbackState) {
                 Player.STATE_BUFFERING -> "buffering"
-                Player.STATE_READY -> if (mediaController?.isPlaying == true) "playing" else "paused"
+                Player.STATE_READY -> if (activePlayer?.isPlaying == true) "playing" else "paused"
                 Player.STATE_ENDED -> "ended"
                 else -> "idle"
             }
@@ -69,7 +75,7 @@ class NativeMediaPlugin : Plugin() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            val p = mediaController ?: return
+            val p = activePlayer ?: return
             if (p.playbackState == Player.STATE_READY) {
                 emitState(if (isPlaying) "playing" else "paused")
             }
@@ -139,17 +145,33 @@ class NativeMediaPlugin : Plugin() {
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         mediaController = null
+        fallbackPlayer?.removeListener(playerListener)
+        fallbackPlayer?.release()
+        fallbackPlayer = null
         ioExecutor.shutdownNow()
         super.handleOnDestroy()
     }
 
+    private fun ensureFallbackPlayer(): ExoPlayer {
+        fallbackPlayer?.let { return it }
+        val p = PlaybackService.createExoPlayer(context.applicationContext)
+        p.addListener(playerListener)
+        fallbackPlayer = p
+        mainActivity?.attachPlayer(p)
+        return p
+    }
+
     private fun connectMediaController() {
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        if (mediaController != null) return
+        val existing = controllerFuture
+        if (existing != null && !existing.isDone && !existing.isCancelled) return
+        val appCtx = context.applicationContext
+        val token = SessionToken(appCtx, ComponentName(appCtx, PlaybackService::class.java))
+        val future = MediaController.Builder(appCtx, token).buildAsync()
         controllerFuture = future
         future.addListener(
             {
-                runCatching {
+                try {
                     val controller = future.get()
                     mediaController = controller
                     controller.addListener(playerListener)
@@ -158,9 +180,17 @@ class NativeMediaPlugin : Plugin() {
                         pendingPlayRequest = null
                         startPlayback(controller, req)
                     }
+                } catch (err: Throwable) {
+                    Log.e("NativeMediaPlugin", "MediaController connection failed; falling back to local ExoPlayer", err)
+                    controllerFuture = null
+                    pendingPlayRequest?.let { req ->
+                        pendingPlayRequest = null
+                        val local = ensureFallbackPlayer()
+                        startPlayback(local, req)
+                    }
                 }
             },
-            MoreExecutors.directExecutor(),
+            ContextCompat.getMainExecutor(appCtx),
         )
     }
 
@@ -192,7 +222,7 @@ class NativeMediaPlugin : Plugin() {
     }
 
     fun isActivelyPlayingVideo(): Boolean {
-        val c = mediaController ?: return false
+        val c = activePlayer ?: return false
         val videoDisabled = c.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)
         return c.isPlaying && !videoDisabled
     }
@@ -250,101 +280,117 @@ class NativeMediaPlugin : Plugin() {
         }
 
         val req = PendingPlay(url, title, subtitle, logo, audioOnly, headers, bounds)
-        activity.runOnUiThread {
-            val controller = mediaController
-            if (controller == null) {
+        val act = activity
+        if (act == null) {
+            call.reject("Activity unavailable")
+            return
+        }
+        act.runOnUiThread {
+            val player = activePlayer
+            if (player == null) {
                 pendingPlayRequest = req
                 connectMediaController()
             } else {
-                startPlayback(controller, req)
+                startPlayback(player, req)
             }
             call.resolve(JSObject().put("ok", true))
         }
     }
 
-    private fun startPlayback(controller: MediaController, req: PendingPlay) {
-        PlaybackService.setRequestHeaders(req.headers)
-        mainActivity?.attachPlayer(controller)
+    private fun startPlayback(player: Player, req: PendingPlay) {
+        try {
+            PlaybackService.setRequestHeaders(req.headers)
+            mainActivity?.attachPlayer(player)
 
-        if (req.bounds != null) {
-            applyBounds(req.bounds)
-        } else {
-            mainActivity?.setPlayerSurfaceBounds(
-                x = 0,
-                y = 0,
-                width = 0,
-                height = 0,
-                visible = !req.audioOnly,
-                fullscreen = mainActivity?.isAndroidTv == true,
+            if (req.bounds != null) {
+                applyBounds(req.bounds)
+            } else {
+                mainActivity?.setPlayerSurfaceBounds(
+                    x = 0,
+                    y = 0,
+                    width = 0,
+                    height = 0,
+                    visible = !req.audioOnly,
+                    fullscreen = mainActivity?.isAndroidTv == true,
+                )
+            }
+
+            val metadataBuilder = MediaMetadata.Builder()
+                .setTitle(req.title)
+                .setSubtitle(req.subtitle)
+            if (req.logo.isNotEmpty()) {
+                runCatching { metadataBuilder.setArtworkUri(Uri.parse(req.logo)) }
+            }
+
+            val mediaItem = MediaItem.Builder()
+                .setUri(Uri.parse(req.url))
+                .setMediaMetadata(metadataBuilder.build())
+                .build()
+
+            val params = player.trackSelectionParameters
+                .buildUpon()
+                .clearVideoSizeConstraints()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, req.audioOnly)
+                .build()
+            player.trackSelectionParameters = params
+            player.setMediaItem(mediaItem)
+            player.prepare()
+            player.playWhenReady = true
+        } catch (err: Throwable) {
+            Log.e("NativeMediaPlugin", "startPlayback failed", err)
+            notifyListeners(
+                "error",
+                JSObject().apply {
+                    put("code", "START_PLAYBACK_FAILED")
+                    put("message", err.message ?: "Playback error")
+                },
             )
         }
-
-        val metadataBuilder = MediaMetadata.Builder()
-            .setTitle(req.title)
-            .setSubtitle(req.subtitle)
-        if (req.logo.isNotEmpty()) {
-            runCatching { metadataBuilder.setArtworkUri(Uri.parse(req.logo)) }
-        }
-
-        val mediaItem = MediaItem.Builder()
-            .setUri(Uri.parse(req.url))
-            .setMediaMetadata(metadataBuilder.build())
-            .build()
-
-        val params = controller.trackSelectionParameters
-            .buildUpon()
-            .clearVideoSizeConstraints()
-            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, req.audioOnly)
-            .build()
-        controller.trackSelectionParameters = params
-        controller.setMediaItem(mediaItem)
-        controller.prepare()
-        controller.playWhenReady = true
     }
 
     @PluginMethod
     fun stop(call: PluginCall) {
-        activity.runOnUiThread {
+        activity?.runOnUiThread {
             pendingPlayRequest = null
-            mediaController?.stop()
-            mediaController?.clearMediaItems()
+            activePlayer?.stop()
+            activePlayer?.clearMediaItems()
             mainActivity?.hidePlayerSurface()
             call.resolve(JSObject().put("ok", true))
-        }
+        } ?: call.resolve(JSObject().put("ok", true))
     }
 
     @PluginMethod
     fun pause(call: PluginCall) {
-        activity.runOnUiThread {
-            mediaController?.pause()
+        activity?.runOnUiThread {
+            activePlayer?.pause()
             call.resolve(JSObject().put("ok", true))
-        }
+        } ?: call.resolve(JSObject().put("ok", true))
     }
 
     @PluginMethod
     fun resume(call: PluginCall) {
-        activity.runOnUiThread {
-            mediaController?.play()
+        activity?.runOnUiThread {
+            activePlayer?.play()
             call.resolve(JSObject().put("ok", true))
-        }
+        } ?: call.resolve(JSObject().put("ok", true))
     }
 
     @PluginMethod
     fun togglePlayPause(call: PluginCall) {
-        activity.runOnUiThread {
-            val c = mediaController
+        activity?.runOnUiThread {
+            val c = activePlayer
             if (c != null) {
                 if (c.isPlaying) c.pause() else c.play()
             }
             call.resolve(JSObject().put("ok", true))
-        }
+        } ?: call.resolve(JSObject().put("ok", true))
     }
 
     @PluginMethod
     fun setQuality(call: PluginCall) {
         val height = call.getInt("height", 0) ?: 0
-        activity.runOnUiThread {
-            val c = mediaController
+        activity?.runOnUiThread {
+            val c = activePlayer
             if (c != null) {
                 val builder = c.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
@@ -357,14 +403,14 @@ class NativeMediaPlugin : Plugin() {
                 c.trackSelectionParameters = builder.build()
             }
             call.resolve(JSObject().put("ok", true).put("height", height))
-        }
+        } ?: call.resolve(JSObject().put("ok", true).put("height", height))
     }
 
     @PluginMethod
     fun setAudioOnly(call: PluginCall) {
         val audioOnly = call.getBoolean("audioOnly", false) ?: false
-        activity.runOnUiThread {
-            val c = mediaController
+        activity?.runOnUiThread {
+            val c = activePlayer
             if (c != null) {
                 c.trackSelectionParameters = c.trackSelectionParameters
                     .buildUpon()
@@ -373,32 +419,32 @@ class NativeMediaPlugin : Plugin() {
             }
             mainActivity?.setPlayerSurfaceVisible(!audioOnly)
             call.resolve(JSObject().put("ok", true).put("audioOnly", audioOnly))
-        }
+        } ?: call.resolve(JSObject().put("ok", true).put("audioOnly", audioOnly))
     }
 
     @PluginMethod
     fun setFullscreen(call: PluginCall) {
         val fullscreen = call.getBoolean("fullscreen", false) ?: false
-        activity.runOnUiThread {
+        activity?.runOnUiThread {
             mainActivity?.setNativeFullscreen(fullscreen)
             call.resolve(JSObject().put("ok", true).put("fullscreen", fullscreen))
-        }
+        } ?: call.resolve(JSObject().put("ok", true).put("fullscreen", fullscreen))
     }
 
     @PluginMethod
     fun enterPip(call: PluginCall) {
-        activity.runOnUiThread {
+        activity?.runOnUiThread {
             val entered = mainActivity?.enterNativePip() == true
             call.resolve(JSObject().put("ok", entered))
-        }
+        } ?: call.resolve(JSObject().put("ok", false))
     }
 
     @PluginMethod
     fun setBounds(call: PluginCall) {
-        activity.runOnUiThread {
+        activity?.runOnUiThread {
             applyBounds(call.data)
             call.resolve(JSObject().put("ok", true))
-        }
+        } ?: call.resolve(JSObject().put("ok", true))
     }
 
     private fun applyBounds(data: JSObject) {
