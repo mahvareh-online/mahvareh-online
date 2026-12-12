@@ -414,12 +414,15 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     detectFn.includes('localStorage.getItem(LANG_KEY)'));
 }
 
-// --- Brand name: Mahvareh Online ---
+// --- Brand name: in-app localized (fa ماهواره آنلاین), launcher Mahvareh Online ---
 {
   const manifest = JSON.parse(readFileSync(join(STATIC, 'manifest.webmanifest'), 'utf-8'));
   check('brand: manifest name is Mahvareh Online', manifest.name === 'Mahvareh Online');
   check('brand: manifest short_name is Mahvareh Online', manifest.short_name === 'Mahvareh Online');
-  check('brand: brandTitle is Mahvareh Online in all languages', (appSrc.match(/brandTitle: 'Mahvareh Online'/g) || []).length === 5);
+  check('brand: fa brandTitle is ماهواره آنلاین', appSrc.includes("brandTitle: 'ماهواره آنلاین'"));
+  check('brand: en brandTitle is Mahvareh Online', (appSrc.match(/brandTitle: 'Mahvareh Online'/g) || []).length === 1);
+  check('brand: apple home-screen title is Mahvareh Online (launcher name)',
+    readFileSync(join(STATIC, 'index.html'), 'utf-8').includes('apple-mobile-web-app-title" content="Mahvareh Online"'));
   const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   check('brand: no ماهواره زنده left in the app shell',
     !indexHtml.includes('ماهواره زنده') && !manifest.name.includes('ماهواره زنده')
@@ -526,7 +529,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v17-rename', swSrc.includes("CACHE = 'mahvareh-v17-rename'"));
+  check('PWA: sw cache bumped to mahvareh-v18-brand-fa', swSrc.includes("CACHE = 'mahvareh-v18-brand-fa'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.

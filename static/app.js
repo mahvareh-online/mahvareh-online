@@ -94,7 +94,7 @@ function sendEvent(name) {
 
 const I18N = {
   fa: {
-    brandTitle: 'Mahvareh Online',
+    brandTitle: 'ماهواره آنلاین',
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
     idleText: 'برای تماشا، یه شبکه رو انتخاب کن',
     reportBtn: 'پخش نمی‌شه؟ گزارش بده',
@@ -230,7 +230,7 @@ const I18N = {
     installClose: 'Got it',
   },
   zh: {
-    brandTitle: 'Mahvareh Online',
+    brandTitle: '卫星在线',
     brandSub: '卫星电视频道直播，无需卫星锅',
     idleText: '选择一个频道开始观看',
     reportBtn: '无法播放？请报告',
@@ -298,7 +298,7 @@ const I18N = {
     installClose: '知道了',
   },
   ar: {
-    brandTitle: 'Mahvareh Online',
+    brandTitle: 'البث الفضائي عبر الإنترنت',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     idleText: 'اختر قناة للمشاهدة',
     reportBtn: 'لا يعمل؟ أبلغ عنه',
@@ -366,7 +366,7 @@ const I18N = {
     installClose: 'حسنًا',
   },
   ru: {
-    brandTitle: 'Mahvareh Online',
+    brandTitle: 'Спутник онлайн',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     idleText: 'Выберите канал для просмотра',
     reportBtn: 'Не работает? Сообщить',

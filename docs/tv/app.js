@@ -49,7 +49,7 @@ function sendEvent(name) {
 // TV-only keys (back, hint). Default language is Persian.
 const I18N = {
   fa: {
-    brandTitle: 'Mahvareh Online',
+    brandTitle: 'ماهواره آنلاین',
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
     statusPick: 'یه شبکه رو انتخاب کن',
     favChip: '⭐ علاقه‌مندی‌ها',
@@ -113,7 +113,7 @@ const I18N = {
     searchClear: 'Clear search',
   },
   zh: {
-    brandTitle: 'Mahvareh Online',
+    brandTitle: '卫星在线',
     brandSub: '卫星电视频道直播，无需卫星锅',
     statusPick: '选择一个频道',
     favChip: '⭐ 收藏',
@@ -145,7 +145,7 @@ const I18N = {
     searchClear: '清除搜索',
   },
   ar: {
-    brandTitle: 'Mahvareh Online',
+    brandTitle: 'البث الفضائي عبر الإنترنت',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     statusPick: 'اختر قناة',
     favChip: '⭐ المفضلة',
@@ -177,7 +177,7 @@ const I18N = {
     searchClear: 'مسح البحث',
   },
   ru: {
-    brandTitle: 'Mahvareh Online',
+    brandTitle: 'Спутник онлайн',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     statusPick: 'Выберите канал',
     favChip: '⭐ Избранное',
