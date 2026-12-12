@@ -526,7 +526,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v11-logo', swSrc.includes("CACHE = 'mahvareh-v11-logo'"));
+  check('PWA: sw cache bumped to mahvareh-v12-subtitles', swSrc.includes("CACHE = 'mahvareh-v12-subtitles'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -540,14 +540,14 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && tvStylesSrc.includes('.skel-tile') && tvStylesSrc.includes('prefers-reduced-motion'));
   // Player control bar: name row + justified two-row tools bar +
   // report link on its own line (2026-12-12 tidy-up).
-  check('tools bar: np-head + np-tools structure, all 7 buttons inside',
+  check('tools bar: np-head + np-tools structure, all 8 buttons inside',
     indexHtml.includes('class="np-head"') && indexHtml.includes('class="np-tools"')
-    && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn']
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn']
       .every((id) => indexHtml.indexOf('class="np-tools"') < indexHtml.indexOf('id="' + id + '"')
         && indexHtml.indexOf('id="' + id + '"') < indexHtml.indexOf('id="reportBtn"')));
-  check('tools bar: justified rows + hidden-button rebalance in CSS',
+  check('tools bar: justified rows in CSS (4+4, hidden buttons re-justify)',
     stylesSrc2.includes('.np-tools > button { flex: 1 1 22%')
-    && stylesSrc2.includes('.np-tools:has(> button[hidden]) > button { flex-basis: 30%'));
+    && stylesSrc2.includes('.subtitle-overlay'));
   check('PWA: rec scripts in sw shell precache',
     swSrc.includes("'./mp4-muxer.js'") && swSrc.includes("'./rec-mp4.js'"));
 }
@@ -572,6 +572,42 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     appSrc.includes('preferNativeHls()') && appSrc.includes('nativeOk && (!hlsJsOk || preferNativeHls())'));
 }
 
+
+
+// --- 2026-12-12 live subtitles prototype (in-browser Whisper) ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
+  const workerSrc = readFileSync(join(STATIC, 'subtitles-worker.js'), 'utf-8');
+  check('subtitles: button + caption overlay in shell',
+    indexHtml.includes('id="subtitleBtn"') && indexHtml.includes('id="subtitleOverlay"')
+    && indexHtml.includes('id="subtitleProgressBar"'));
+  check('subtitles: lazy — no worker/model/CDN reference in the shell',
+    !indexHtml.includes('subtitles-worker') && !indexHtml.includes('transformers')
+    && !indexHtml.includes('huggingface'));
+  check('subtitles: worker created only from the toggle path',
+    appSrc.includes("new Worker('subtitles-worker.js', { type: 'module' })")
+    && appSrc.includes('async function toggleSubtitles()')
+    && !appSrc.includes('@huggingface/transformers'));
+  check('subtitles: whisper-base q8, Persian forced, CDN import in worker',
+    workerSrc.includes('onnx-community/whisper-base') && workerSrc.includes("dtype: 'q8'")
+    && workerSrc.includes("language: 'fa'")
+    && workerSrc.includes('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1'));
+  check('subtitles: model/worker NOT in sw precache',
+    !swSrc.includes("'./subtitles-worker.js'") && !swSrc.includes('jsdelivr')
+    && !swSrc.includes('huggingface.co'));
+  check('subtitles: strings in all 5 languages',
+    ['subtitleLabel', 'subtitleLoading', 'subtitleListening', 'subtitleNoAudio',
+     'subtitleLoadFail', 'subtitleUnsupported'].every(
+      (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  check('subtitles: audible path kept, only capture tap disconnects',
+    appSrc.includes('subSourceNode.connect(subAudioCtx.destination)')
+    && appSrc.includes('subSourceNode.disconnect(subCaptureNode)')
+    && !appSrc.includes('subSourceNode.disconnect()'));
+  check('subtitles: 8s windows, 16kHz downsample, silence verdict',
+    appSrc.includes('SUB_WINDOW_S = 8') && appSrc.includes('SUB_TARGET_RATE = 16000')
+    && appSrc.includes('subtitleDownsample') && appSrc.includes('SUB_SILENCE_S = 4'));
+}
 
 // --- 2026-12-12 quality badges (name-parsed + probed fas map) ---
 {

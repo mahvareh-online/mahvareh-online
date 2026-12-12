@@ -398,5 +398,135 @@ check('quality badge: probed map merged (setQualityMap)', (() => {
   return ev('channelQuality({name:"Foo",url:"https://example.com/q.m3u8",feed:"fas"}).label') === '1080p';
 })());
 
+
+// --- 2026-12-12 live subtitles prototype (behavior) ---
+// Fake Worker + Web Audio graph: proves lazy load (nothing exists
+// before the tap), progress %, ready -> capture, 8 s window ->
+// 16 kHz transcribe message, caption render, toggle-off keeping
+// the audible source->destination path, re-enable reusing the
+// same source, and the exact-silence (no-CORS) verdict.
+class FakeAudioNode {
+  constructor(name) { this.name = name; this.connections = []; this.disconnects = []; }
+  connect(n) { this.connections.push(n); return n; }
+  disconnect(n) {
+    this.disconnects.push(n || null);
+    this.connections = n ? this.connections.filter((x) => x !== n) : [];
+  }
+}
+class FakeAudioContext {
+  static instances = [];
+  constructor() {
+    this.sampleRate = 48000;
+    this.state = 'running';
+    this.destination = new FakeAudioNode('destination');
+    this.audioWorklet = { addModule: async () => {} };
+    this.source = null;
+    this.sourceCount = 0;
+    FakeAudioContext.instances.push(this);
+  }
+  createMediaElementSource() {
+    this.sourceCount++;
+    this.source = new FakeAudioNode('source');
+    return this.source;
+  }
+  createGain() { const n = new FakeAudioNode('gain'); n.gain = { value: 1 }; return n; }
+  createScriptProcessor() { return new FakeAudioNode('script'); }
+  async resume() { this.state = 'running'; }
+}
+class FakeAudioWorkletNode extends FakeAudioNode {
+  static instances = [];
+  constructor() {
+    super('worklet');
+    this.port = { onmessage: null };
+    FakeAudioWorkletNode.instances.push(this);
+  }
+}
+class FakeSubtitleWorker {
+  static instances = [];
+  constructor(url, opts) {
+    this.url = url; this.opts = opts; this.messages = []; this.terminated = false;
+    FakeSubtitleWorker.instances.push(this);
+  }
+  postMessage(msg) { this.messages.push(msg); }
+  terminate() { this.terminated = true; }
+}
+sandbox.Worker = FakeSubtitleWorker;
+sandbox.AudioWorkletNode = FakeAudioWorkletNode;
+sandbox.Blob = Blob;
+sandbox.window.AudioContext = FakeAudioContext;
+check('subtitles: lazy — no worker/audio graph before tap',
+  FakeSubtitleWorker.instances.length === 0 && FakeAudioContext.instances.length === 0
+  && ev('subState') === 'off');
+check('subtitles: button label rendered', getEl('subtitleBtn').textContent.includes('زیرنویس زنده'),
+  getEl('subtitleBtn').textContent);
+sandbox.__subch = { id: 'fas|https://example.com/live.m3u8', feed: 'fas', name: 'شبکه تست', url: 'https://example.com/live.m3u8', logo: '', group: '', tvgId: null };
+ev('currentChannel = __subch');
+videoEl.paused = false;
+videoEl.ended = false;
+videoEl.readyState = 4;
+videoEl.currentTime = 0;
+await ev('toggleSubtitles()');
+const subWorker = FakeSubtitleWorker.instances[0];
+const subCtx = FakeAudioContext.instances[0];
+check('subtitles: tap creates module worker + load message',
+  !!subWorker && subWorker.url === 'subtitles-worker.js' && subWorker.opts.type === 'module'
+  && subWorker.messages.some((m) => m.type === 'load') && ev('subState') === 'loading');
+check('subtitles: audible path connected, capture not yet',
+  !!subCtx && subCtx.source.connections.includes(subCtx.destination)
+  && subCtx.source.connections.length === 1 && ev('subCaptureConnected') === false);
+subWorker.onmessage({ data: { type: 'progress', file: 'onnx/encoder_model_quantized.onnx', loaded: 50, total: 100 } });
+check('subtitles: download progress shown (overlay + bar + button)',
+  ev('subProgressPct') === 50 && getEl('subtitleText').textContent.includes('۵۰')
+  && getEl('subtitleProgressBar').style.width === '50%'
+  && getEl('subtitleBtn').textContent.includes('۵۰'),
+  getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').textContent);
+subWorker.onmessage({ data: { type: 'ready' } });
+const captureNode = FakeAudioWorkletNode.instances[0];
+check('subtitles: ready connects capture tap, listening overlay',
+  ev('subState') === 'on' && ev('subCaptureConnected') === true
+  && subCtx.source.connections.includes(captureNode)
+  && getEl('subtitleText').textContent.includes('گوش دادن'));
+const pcm = new Float32Array(8 * 48000);
+for (let i = 0; i < pcm.length; i++) pcm[i] = 0.2 * Math.sin(i / 20);
+sandbox.__pcm = pcm;
+videoEl.currentTime = 8;
+ev('handleSubtitlePcm(__pcm)');
+const transcribeMsg = subWorker.messages.find((m) => m.type === 'transcribe');
+check('subtitles: 8s window downsampled to 16kHz for the worker',
+  !!transcribeMsg && transcribeMsg.audio.length === 128000 && ev('subBusy') === true);
+check('subtitles: downsample unit (48k -> 16k)',
+  ev('subtitleDownsample(new Float32Array(48000).fill(0.1), 48000).length') === 16000);
+subWorker.onmessage({ data: { type: 'result', id: transcribeMsg.id, text: 'این یک زیرنویس آزمایشی است', ms: 10 } });
+check('subtitles: caption rendered in overlay',
+  getEl('subtitleOverlay').hidden === false
+  && getEl('subtitleText').textContent === 'این یک زیرنویس آزمایشی است'
+  && ev('subBusy') === false);
+await ev('toggleSubtitles()');
+check('subtitles: toggle off disconnects capture, keeps audible path + worker',
+  ev('subState') === 'off' && ev('subCaptureConnected') === false
+  && subCtx.source.connections.length === 1
+  && subCtx.source.connections[0] === subCtx.destination
+  && subWorker.terminated === false && getEl('subtitleOverlay').hidden === true);
+await ev('toggleSubtitles()');
+check('subtitles: re-enable reuses same source/context, capture reconnected',
+  ev('subState') === 'on' && FakeAudioContext.instances.length === 1
+  && subCtx.sourceCount === 1 && ev('subCaptureConnected') === true
+  && subCtx.source.connections.includes(captureNode));
+// Exact silence while playing = no-CORS tap: honest message, no hang.
+sandbox.__silence = new Float32Array(4 * 48000);
+videoEl.currentTime = 20;
+ev('handleSubtitlePcm(__silence)');
+check('subtitles: silent tap verdict (no-CORS message, capture stopped)',
+  ev('subState') === 'error' && ev('subCaptureConnected') === false
+  && getEl('subtitleText').textContent.includes('در دسترس نیست')
+  && subCtx.source.connections.length === 1
+  && subCtx.source.connections[0] === subCtx.destination,
+  getEl('subtitleText').textContent);
+await ev('toggleSubtitles()');
+check('subtitles: retry after silence error restarts capture',
+  ev('subState') === 'on' && ev('subCaptureConnected') === true);
+await ev('toggleSubtitles()');
+check('subtitles: final toggle off', ev('subState') === 'off');
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

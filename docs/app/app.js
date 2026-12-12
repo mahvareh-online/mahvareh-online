@@ -126,6 +126,14 @@ const I18N = {
     recStoppedNewChannel: 'ضبط متوقف شد چون کانال عوض شد — بخش ضبط‌شده دانلود شد.',
     recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
     recSegOffset: 'ضبط تکه‌ای ممکنه چند ثانیه با چیزی که می‌بینی اختلاف داشته باشه',
+    subtitleLabel: 'زیرنویس زنده',
+    subtitleLoading: 'در حال دانلود مدل زیرنویس… {pct}٪',
+    subtitleListening: 'در حال گوش دادن…',
+    subtitleNoChannel: 'اول یه شبکه رو پخش کن، بعد زیرنویس زنده رو بزن.',
+    subtitleUnsupported: 'زیرنویس زنده تو این مرورگر پشتیبانی نمی‌شه.',
+    subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
+    subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
+    subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
     radioLabel: '📻 رادیو',
     epgNow: 'الان',
     epgNext: 'بعدی',
@@ -182,6 +190,14 @@ const I18N = {
     recStoppedNewChannel: 'Recording stopped because the channel changed — the recorded part was downloaded.',
     recSegmentMode: 'Recording segments (TS)…',
     recSegOffset: 'Segment recording may be a few seconds ahead of what you see',
+    subtitleLabel: 'Live captions',
+    subtitleLoading: 'Downloading the caption model… {pct}%',
+    subtitleListening: 'Listening…',
+    subtitleNoChannel: 'Play a channel first, then tap Live captions.',
+    subtitleUnsupported: 'Live captions are not supported in this browser.',
+    subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
+    subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
+    subtitleFail: 'Live captions stopped — tap again to restart.',
     radioLabel: '📻 Radio',
     epgNow: 'Now',
     epgNext: 'Next',
@@ -238,6 +254,14 @@ const I18N = {
     recStoppedNewChannel: '频道已切换，录制停止——已录制的部分已下载。',
     recSegmentMode: '正在分段录制 (TS)…',
     recSegOffset: '分段录制可能比您看到的画面快几秒',
+    subtitleLabel: '实时字幕',
+    subtitleLoading: '正在下载字幕模型… {pct}%',
+    subtitleListening: '正在聆听…',
+    subtitleNoChannel: '请先播放一个频道，再点击实时字幕。',
+    subtitleUnsupported: '此浏览器不支持实时字幕。',
+    subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
+    subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
+    subtitleFail: '实时字幕已停止——再次点击重新开始。',
     radioLabel: '📻 广播',
     epgNow: '正在播出',
     epgNext: '接下来',
@@ -294,6 +318,14 @@ const I18N = {
     recStoppedNewChannel: 'توقف التسجيل لأن القناة تغيّرت — تم تنزيل الجزء المسجّل.',
     recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
     recSegOffset: 'قد يكون تسجيل المقاطع متقدماً بضع ثوانٍ عما تشاهده',
+    subtitleLabel: 'ترجمة مباشرة',
+    subtitleLoading: 'جارٍ تنزيل نموذج الترجمة… {pct}٪',
+    subtitleListening: 'جارٍ الاستماع…',
+    subtitleNoChannel: 'شغّل قناة أولاً، ثم اضغط «ترجمة مباشرة».',
+    subtitleUnsupported: 'الترجمة المباشرة غير مدعومة في هذا المتصفح.',
+    subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
+    subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
+    subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
     radioLabel: '📻 راديو',
     epgNow: 'الآن',
     epgNext: 'التالي',
@@ -350,6 +382,14 @@ const I18N = {
     recStoppedNewChannel: 'Запись остановлена: канал сменился — записанная часть скачана.',
     recSegmentMode: 'Запись сегментов (TS)…',
     recSegOffset: 'Запись сегментов может на несколько секунд опережать то, что вы видите',
+    subtitleLabel: 'Живые субтитры',
+    subtitleLoading: 'Загрузка модели субтитров… {pct}%',
+    subtitleListening: 'Слушаю…',
+    subtitleNoChannel: 'Сначала запустите канал, затем нажмите «Живые субтитры».',
+    subtitleUnsupported: 'Живые субтитры не поддерживаются в этом браузере.',
+    subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
+    subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
+    subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
     radioLabel: '📻 Радио',
     epgNow: 'Сейчас',
     epgNext: 'Далее',
@@ -422,6 +462,11 @@ const pipBtn = document.getElementById('pipBtn');
 const sleepBtn = document.getElementById('sleepBtn');
 const shareBtn = document.getElementById('shareBtn');
 const recBtn = document.getElementById('recBtn');
+const subtitleBtn = document.getElementById('subtitleBtn');
+const subtitleOverlay = document.getElementById('subtitleOverlay');
+const subtitleTextEl = document.getElementById('subtitleText');
+const subtitleProgressEl = document.getElementById('subtitleProgress');
+const subtitleProgressBar = document.getElementById('subtitleProgressBar');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
@@ -745,6 +790,7 @@ function applyLang(l) {
   if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
   if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
   if (recBtn) updateRecBtn();
+  updateSubtitleBtn();
   if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
   updateSleepBtn();
   searchEl.placeholder = S('searchPh');
@@ -1076,6 +1122,7 @@ function cycleSleep() {
   sleepTimer = setTimeout(() => {
     clearSleep();
     if (recIsActive()) stopRecording('change');
+    if (subState === 'loading' || subState === 'on') stopSubtitles();
     resetPlayer();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
@@ -1150,6 +1197,518 @@ async function shareCurrentChannel() {
   }
 }
 if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
+
+
+// --- Live subtitles (prototype, 2026-12-12) ---
+// In-browser Whisper (transformers.js) transcribes the playing
+// channel's audio to Persian captions, entirely on the user's
+// device. LAZY BY DESIGN: nothing for this feature loads until
+// the button is tapped — no worker, no transformers.js CDN
+// import, no ~79 MB model download, no Web Audio graph. The
+// worker (subtitles-worker.js) is created on first tap; it pulls
+// transformers.js from jsDelivr and whisper-base (q8) from
+// Hugging Face, both cached by the browser afterwards. Neither
+// is in the service-worker precache.
+//
+// Audio path: createMediaElementSource(video) permanently
+// reroutes the element's audio through the AudioContext, so once
+// created, source -> destination stays connected FOREVER (that is
+// what the user hears). Toggling subtitles off disconnects only
+// the capture tap; disconnecting the source itself would mute
+// the channel. Re-enabling reconnects the same capture node —
+// createMediaElementSource may only be called once per element.
+//
+// Capture: AudioWorklet where available, ScriptProcessor
+// fallback. PCM is mixed to mono, accumulated into ~8 s windows
+// (1 s overlap), downsampled to 16 kHz, and sent to the worker.
+// While inference is busy only the LATEST window is kept, so a
+// slow phone drops stale audio instead of lagging further and
+// further behind. Exact-zero PCM for 4 s while the video is
+// demonstrably playing means the tap is silent — a no-CORS
+// stream (native HLS / direct file) or a channel with no audio
+// track — and the user gets an honest message instead of a
+// hanging "listening" state.
+const SUB_WINDOW_S = 8;
+const SUB_OVERLAP_S = 1;
+const SUB_TARGET_RATE = 16000;
+const SUB_SILENCE_S = 4;
+const SUB_RMS_MIN = 0.0015;
+const SUB_LOAD_IDLE_MS = 90000;
+let subState = 'off'; // 'off' | 'loading' | 'on' | 'error'
+let subWorker = null;
+let subWorkerReady = false;
+let subSession = 0;
+let subJobId = 0;
+let subBusy = false;
+let subPendingAudio = null;
+let subAudioCtx = null;
+let subSourceNode = null;
+let subCaptureNode = null;
+let subMuteGain = null;
+let subCaptureConnected = false;
+let subPcmChunks = [];
+let subPcmLength = 0;
+let subSilenceSamples = 0;
+let subHeardAudio = false;
+let subLastVideoTime = null;
+let subLastAdvanceAt = 0;
+let subCaptionTimer = null;
+let subLoadTimer = null;
+let subProgressFiles = new Map();
+let subProgressPct = 0;
+
+function subtitleSupported() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  return !!(subtitleBtn && typeof Worker !== 'undefined' && AC);
+}
+
+function updateSubtitleBtn() {
+  if (!subtitleBtn) return;
+  const active = subState === 'loading' || subState === 'on';
+  subtitleBtn.textContent = subState === 'loading'
+    ? 'CC ' + num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%')
+    : 'CC ' + S('subtitleLabel');
+  subtitleBtn.setAttribute('aria-label', S('subtitleLabel'));
+  subtitleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  subtitleBtn.classList.toggle('on', active);
+}
+
+function setSubtitleOverlay(text, pct) {
+  if (!subtitleOverlay || !subtitleTextEl) return;
+  if (text == null) {
+    subtitleOverlay.hidden = true;
+    subtitleTextEl.textContent = '';
+    if (subtitleProgressEl) subtitleProgressEl.hidden = true;
+    return;
+  }
+  subtitleOverlay.hidden = false;
+  subtitleTextEl.textContent = text;
+  if (subtitleProgressEl && subtitleProgressBar) {
+    if (typeof pct === 'number') {
+      subtitleProgressEl.hidden = false;
+      subtitleProgressBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    } else {
+      subtitleProgressEl.hidden = true;
+    }
+  }
+}
+
+function subtitleLoadingText() {
+  return S('subtitleLoading').replace('{pct}', num(subProgressPct));
+}
+
+function clearSubtitleTimers() {
+  if (subCaptionTimer) { clearTimeout(subCaptionTimer); subCaptionTimer = null; }
+  if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
+}
+
+function resetSubtitleBuffer() {
+  subPcmChunks = [];
+  subPcmLength = 0;
+  subPendingAudio = null;
+}
+
+function stopSubtitleCapture() {
+  if (subCaptureConnected && subSourceNode && subCaptureNode) {
+    try { subSourceNode.disconnect(subCaptureNode); } catch (e) { /* already disconnected */ }
+    try { subCaptureNode.disconnect(); } catch (e) { /* already disconnected */ }
+  }
+  subCaptureConnected = false;
+  resetSubtitleBuffer();
+  // NOTE: subSourceNode -> destination is intentionally left
+  // connected; it carries the audible channel audio.
+}
+
+function failSubtitles(messageKey, terminateWorker) {
+  subSession++;
+  subState = 'error';
+  subBusy = false;
+  clearSubtitleTimers();
+  stopSubtitleCapture();
+  if (terminateWorker && subWorker) {
+    try { subWorker.terminate(); } catch (e) { /* already gone */ }
+    subWorker = null;
+    subWorkerReady = false;
+  }
+  setSubtitleOverlay(S(messageKey));
+  setStatus(S(messageKey), true);
+  updateSubtitleBtn();
+}
+
+function stopSubtitles() {
+  const wasLoading = subState === 'loading';
+  subSession++;
+  subState = 'off';
+  subBusy = false;
+  clearSubtitleTimers();
+  stopSubtitleCapture();
+  if (wasLoading && subWorker) {
+    // Tapping again during the model download cancels it; a
+    // later tap starts a fresh worker (browser cache keeps any
+    // files that already arrived).
+    try { subWorker.terminate(); } catch (e) { /* already gone */ }
+    subWorker = null;
+    subWorkerReady = false;
+  }
+  setSubtitleOverlay(null);
+  if (currentChannel) setStatus(S('nowPlaying') + currentChannel.name);
+  updateSubtitleBtn();
+}
+
+// Called from play(): captions keep running across channel
+// changes (the audio graph is per-element, not per-channel), but
+// buffered audio and the silence verdict belong to the old
+// channel and must not leak into the new one.
+function onSubtitleChannelChange() {
+  resetSubtitleBuffer();
+  subSilenceSamples = 0;
+  subHeardAudio = false;
+  subLastVideoTime = null;
+  subLastAdvanceAt = Date.now();
+  if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
+  else if (subState === 'error') {
+    subState = 'off';
+    setSubtitleOverlay(null);
+    updateSubtitleBtn();
+  }
+}
+
+function armSubtitleLoadTimer(session) {
+  if (subLoadTimer) clearTimeout(subLoadTimer);
+  subLoadTimer = setTimeout(() => {
+    if (session === subSession && subState === 'loading') {
+      failSubtitles('subtitleLoadFail', true);
+    }
+  }, SUB_LOAD_IDLE_MS);
+}
+
+function handleSubtitleProgress(msg, session) {
+  if (session !== subSession || subState !== 'loading') return;
+  if (msg.file && typeof msg.loaded === 'number' && typeof msg.total === 'number' && msg.total > 0) {
+    subProgressFiles.set(msg.file, { loaded: msg.loaded, total: msg.total });
+    let loaded = 0;
+    let total = 0;
+    subProgressFiles.forEach((f) => { loaded += f.loaded; total += f.total; });
+    if (total > 0) subProgressPct = Math.max(subProgressPct, Math.floor((loaded / total) * 100));
+  } else if (typeof msg.progress === 'number') {
+    subProgressPct = Math.max(subProgressPct, Math.floor(msg.progress));
+  }
+  subProgressPct = Math.min(99, subProgressPct);
+  setSubtitleOverlay(subtitleLoadingText(), subProgressPct);
+  updateSubtitleBtn();
+  armSubtitleLoadTimer(session);
+}
+
+function dispatchSubtitleAudio(audio) {
+  if (!subWorker || !subWorkerReady) return;
+  subBusy = true;
+  const id = ++subJobId;
+  try {
+    subWorker.postMessage({ type: 'transcribe', id, audio }, [audio.buffer]);
+  } catch (e) {
+    subBusy = false;
+    failSubtitles('subtitleFail', true);
+  }
+}
+
+function handleSubtitleResult(msg, session) {
+  subBusy = false;
+  if (session !== subSession || subState !== 'on') return;
+  const text = String(msg.text || '').trim();
+  if (text) {
+    setSubtitleOverlay(text);
+    if (subCaptionTimer) clearTimeout(subCaptionTimer);
+    subCaptionTimer = setTimeout(() => {
+      if (subState === 'on') setSubtitleOverlay(S('subtitleListening'));
+    }, 12000);
+  } else {
+    setSubtitleOverlay(S('subtitleListening'));
+  }
+  if (subPendingAudio) {
+    const next = subPendingAudio;
+    subPendingAudio = null;
+    dispatchSubtitleAudio(next);
+  }
+}
+
+function ensureSubtitleWorker(session) {
+  if (subWorker) return subWorker;
+  const worker = new Worker('subtitles-worker.js', { type: 'module' });
+  subWorker = worker;
+  worker.onmessage = (event) => {
+    const msg = event.data || {};
+    if (msg.type === 'progress') {
+      handleSubtitleProgress(msg, session);
+    } else if (msg.type === 'ready') {
+      subWorkerReady = true;
+      if (session !== subSession || subState !== 'loading') return;
+      if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
+      subState = 'on';
+      subProgressPct = 100;
+      connectSubtitleCapture();
+      setSubtitleOverlay(S('subtitleListening'));
+      updateSubtitleBtn();
+    } else if (msg.type === 'result') {
+      handleSubtitleResult(msg, session);
+    } else if (msg.type === 'error') {
+      if (session !== subSession) return;
+      failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail', true);
+    }
+  };
+  worker.onerror = () => {
+    if (session !== subSession) return;
+    failSubtitles(subWorkerReady ? 'subtitleFail' : 'subtitleLoadFail', true);
+  };
+  return worker;
+}
+
+const SUB_WORKLET_CODE = `
+class MahvarehSubtitleCapture extends AudioWorkletProcessor {
+  process(inputs) {
+    const input = inputs[0];
+    if (input && input.length && input[0] && input[0].length) {
+      const frames = input[0].length;
+      const mono = new Float32Array(frames);
+      for (let ch = 0; ch < input.length; ch++) {
+        const data = input[ch];
+        for (let i = 0; i < frames; i++) mono[i] += data[i] / input.length;
+      }
+      this.port.postMessage(mono, [mono.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor('mahvareh-subtitle-capture', MahvarehSubtitleCapture);
+`;
+
+async function ensureSubtitleAudio() {
+  if (subAudioCtx && subSourceNode && subCaptureNode) {
+    try { await subAudioCtx.resume(); } catch (e) { /* resume retried on tap */ }
+    return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error('Web Audio unavailable');
+  if (!subAudioCtx) subAudioCtx = new AC({ latencyHint: 'interactive' });
+  if (!subSourceNode) {
+    subSourceNode = subAudioCtx.createMediaElementSource(video);
+    // The audible path. Never disconnected after this point.
+    subSourceNode.connect(subAudioCtx.destination);
+  }
+  if (!subMuteGain) {
+    subMuteGain = subAudioCtx.createGain();
+    subMuteGain.gain.value = 0;
+    subMuteGain.connect(subAudioCtx.destination);
+  }
+  if (!subCaptureNode) {
+    let node = null;
+    if (subAudioCtx.audioWorklet && typeof AudioWorkletNode !== 'undefined'
+        && typeof URL !== 'undefined' && URL.createObjectURL) {
+      try {
+        const blobUrl = URL.createObjectURL(new Blob([SUB_WORKLET_CODE], { type: 'application/javascript' }));
+        try {
+          await subAudioCtx.audioWorklet.addModule(blobUrl);
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+        node = new AudioWorkletNode(subAudioCtx, 'mahvareh-subtitle-capture', {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [1],
+        });
+        node.port.onmessage = (event) => handleSubtitlePcm(event.data);
+      } catch (e) {
+        node = null; // fall through to ScriptProcessor
+      }
+    }
+    if (!node) {
+      if (typeof subAudioCtx.createScriptProcessor !== 'function') {
+        throw new Error('audio capture unavailable');
+      }
+      node = subAudioCtx.createScriptProcessor(8192, 2, 1);
+      node.onaudioprocess = (event) => {
+        const input = event.inputBuffer;
+        const frames = input.length;
+        const channels = input.numberOfChannels || 1;
+        const mono = new Float32Array(frames);
+        for (let ch = 0; ch < channels; ch++) {
+          const data = input.getChannelData(ch);
+          for (let i = 0; i < frames; i++) mono[i] += data[i] / channels;
+        }
+        handleSubtitlePcm(mono);
+      };
+    }
+    subCaptureNode = node;
+  }
+  try { await subAudioCtx.resume(); } catch (e) { /* checked by caller via state */ }
+}
+
+function connectSubtitleCapture() {
+  if (!subSourceNode || !subCaptureNode || !subMuteGain || subCaptureConnected) return;
+  resetSubtitleBuffer();
+  subSilenceSamples = 0;
+  subHeardAudio = false;
+  subLastVideoTime = null;
+  subLastAdvanceAt = Date.now();
+  subSourceNode.connect(subCaptureNode);
+  subCaptureNode.connect(subMuteGain);
+  subCaptureConnected = true;
+}
+
+// Box-average resample mono PCM to 16 kHz and gently normalize
+// quiet streams (gain capped so noise is not blown up).
+function subtitleDownsample(input, inputRate) {
+  if (!input || !input.length || !inputRate) return new Float32Array(0);
+  const ratio = inputRate / SUB_TARGET_RATE;
+  const outLength = Math.max(1, Math.floor(input.length / ratio));
+  const out = new Float32Array(outLength);
+  let peak = 0;
+  for (let i = 0; i < outLength; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(input.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    for (let j = start; j < end; j++) sum += input[j];
+    const v = sum / (end - start);
+    out[i] = v;
+    const a = Math.abs(v);
+    if (a > peak) peak = a;
+  }
+  if (peak > 0 && peak < 0.8) {
+    const gain = Math.min(4, 0.8 / peak);
+    for (let i = 0; i < out.length; i++) out[i] *= gain;
+  }
+  return out;
+}
+
+function subtitleTakeWindow(windowSamples, dropSamples) {
+  const win = new Float32Array(windowSamples);
+  let written = 0;
+  let toDrop = dropSamples;
+  const kept = [];
+  let keptLength = 0;
+  for (const chunk of subPcmChunks) {
+    if (written < windowSamples) {
+      const take = Math.min(chunk.length, windowSamples - written);
+      win.set(chunk.subarray(0, take), written);
+      written += take;
+    }
+    // Everything past the drop point (the overlap tail plus any
+    // overshoot) stays buffered for the next window.
+    if (toDrop > 0) {
+      const skipped = Math.min(chunk.length, toDrop);
+      toDrop -= skipped;
+      if (skipped < chunk.length) {
+        const rest = chunk.slice(skipped);
+        kept.push(rest);
+        keptLength += rest.length;
+      }
+    } else {
+      kept.push(chunk);
+      keptLength += chunk.length;
+    }
+  }
+  subPcmChunks = kept;
+  subPcmLength = keptLength;
+  return win;
+}
+
+function handleSubtitlePcm(chunk) {
+  if (subState !== 'on' || !subAudioCtx || !chunk || !chunk.length) return;
+  const rate = subAudioCtx.sampleRate || 48000;
+  let peak = 0;
+  for (let i = 0; i < chunk.length; i++) {
+    const a = Math.abs(chunk[i]);
+    if (a > peak) peak = a;
+  }
+  const now = Date.now();
+  if (typeof video.currentTime === 'number') {
+    if (subLastVideoTime === null || video.currentTime > subLastVideoTime + 0.05) {
+      subLastVideoTime = video.currentTime;
+      subLastAdvanceAt = now;
+    }
+  }
+  const playing = !!currentChannel && !video.paused && !video.ended
+    && (typeof video.readyState !== 'number' || video.readyState >= 2)
+    && now - subLastAdvanceAt < 1500;
+  if (peak > 1e-7) {
+    subHeardAudio = true;
+    subSilenceSamples = 0;
+  } else if (playing && !subHeardAudio) {
+    subSilenceSamples += chunk.length;
+    if (subSilenceSamples >= SUB_SILENCE_S * rate) {
+      failSubtitles('subtitleNoAudio', false);
+      return;
+    }
+  }
+  subPcmChunks.push(chunk);
+  subPcmLength += chunk.length;
+  const windowSamples = Math.floor(SUB_WINDOW_S * rate);
+  const dropSamples = Math.floor((SUB_WINDOW_S - SUB_OVERLAP_S) * rate);
+  while (subPcmLength >= windowSamples && subState === 'on') {
+    const win = subtitleTakeWindow(windowSamples, dropSamples);
+    let sumSq = 0;
+    for (let i = 0; i < win.length; i++) sumSq += win[i] * win[i];
+    const rms = Math.sqrt(sumSq / win.length);
+    if (rms < SUB_RMS_MIN) continue; // silence/music bed: don't burn inference
+    const audio = subtitleDownsample(win, rate);
+    if (subBusy) subPendingAudio = audio; // latest only
+    else dispatchSubtitleAudio(audio);
+  }
+}
+
+async function toggleSubtitles() {
+  if (subState === 'loading' || subState === 'on') {
+    stopSubtitles();
+    return;
+  }
+  if (!currentChannel || video.paused) {
+    setStatus(S('subtitleNoChannel'), true);
+    return;
+  }
+  if (!subtitleSupported()) {
+    failSubtitles('subtitleUnsupported', false);
+    return;
+  }
+  const session = ++subSession;
+  subState = 'loading';
+  subProgressPct = subWorkerReady ? 100 : 0;
+  subProgressFiles = new Map();
+  setSubtitleOverlay(subWorkerReady ? S('subtitleListening') : subtitleLoadingText(),
+    subWorkerReady ? null : 0);
+  updateSubtitleBtn();
+  try {
+    // Create/resume the audio graph inside the tap gesture so the
+    // context is allowed to run; the capture tap itself connects
+    // only once the model is ready.
+    await ensureSubtitleAudio();
+    if (session !== subSession || subState !== 'loading') return;
+    if (subAudioCtx && subAudioCtx.state && subAudioCtx.state !== 'running') {
+      try { await subAudioCtx.resume(); } catch (e) { /* fall through */ }
+    }
+    if (session !== subSession || subState !== 'loading') return;
+    if (subWorkerReady && subWorker) {
+      subState = 'on';
+      connectSubtitleCapture();
+      setSubtitleOverlay(S('subtitleListening'));
+      updateSubtitleBtn();
+      return;
+    }
+    const worker = ensureSubtitleWorker(session);
+    armSubtitleLoadTimer(session);
+    worker.postMessage({ type: 'load' });
+  } catch (e) {
+    if (session === subSession) failSubtitles('subtitleUnsupported', false);
+  }
+}
+if (subtitleBtn) subtitleBtn.addEventListener('click', () => { toggleSubtitles(); });
+// Once the media-element source exists, the audible channel audio
+// flows through this context even with subtitles off. If the OS
+// suspends it (call, backgrounding), resume on playback so the
+// channel never stays muted because of the subtitle graph.
+video.addEventListener('playing', () => {
+  if (subAudioCtx && subAudioCtx.state && subAudioCtx.state !== 'running') {
+    subAudioCtx.resume().catch(() => {});
+  }
+});
 
 // --- Recording the playing channel ---
 // Records whatever is playing in <video> via video.captureStream()
@@ -2639,6 +3198,7 @@ function cycleQuality() {
   if (qualityLevels.length <= 1 || !currentChannel) return;
   // Changing the stream variant ends any in-progress recording.
   if (recIsActive()) stopRecording('change');
+  onSubtitleChannelChange();
   if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
@@ -2656,6 +3216,7 @@ function play(c, keepTried) {
   // A new channel ends any in-progress recording (its part is downloaded).
   if (recIsActive()) stopRecording('change');
   currentChannel = c;
+  onSubtitleChannelChange();
   // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
   // keeps the tried list so it never replays a dead stream.
   if (keepTried) triedUrls.add(c.url);
@@ -2688,6 +3249,7 @@ function play(c, keepTried) {
   const fail = (msg) => {
     if (seq !== playSeq) return;
     if (recIsActive()) stopRecording('error');
+    if (subState === 'loading' || subState === 'on') stopSubtitles();
     if (pseudoFs) exitPseudoFullscreen();
     hideAudioOverlay();
     idleOverlay.hidden = false;
