@@ -116,6 +116,16 @@ const I18N = {
     sleepDone: 'تایمر خواب تموم شد — پخش متوقف شد.',
     shareLabel: 'اشتراک‌گذاری',
     linkCopied: 'لینک کانال کپی شد.',
+    recLabel: 'ضبط',
+    recStop: 'توقف ضبط',
+    recRecording: 'در حال ضبط',
+    recSaved: 'ضبط ذخیره شد.',
+    recFail: 'ضبط ممکن نشد — این مرورگر یا این شبکه ضبط رو پشتیبانی نمی‌کنه.',
+    recNotSupported: 'ضبط تو این مرورگر پشتیبانی نمی‌شه.',
+    recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
+    recStoppedNewChannel: 'ضبط متوقف شد چون کانال عوض شد — بخش ضبط‌شده دانلود شد.',
+    recSegmentMode: 'در حال ضبط تکه‌ای (TS)…',
+    recSegOffset: 'ضبط تکه‌ای ممکنه چند ثانیه با چیزی که می‌بینی اختلاف داشته باشه',
     radioLabel: '📻 رادیو',
     epgNow: 'الان',
     epgNext: 'بعدی',
@@ -162,6 +172,16 @@ const I18N = {
     sleepDone: 'Sleep timer finished — playback stopped.',
     shareLabel: 'Share',
     linkCopied: 'Channel link copied.',
+    recLabel: 'Record',
+    recStop: 'Stop recording',
+    recRecording: 'Recording',
+    recSaved: 'Recording saved.',
+    recFail: 'Recording failed — this browser or channel does not support recording.',
+    recNotSupported: 'Recording is not supported in this browser.',
+    recNoChannel: 'Play a channel first, then tap Record.',
+    recStoppedNewChannel: 'Recording stopped because the channel changed — the recorded part was downloaded.',
+    recSegmentMode: 'Recording segments (TS)…',
+    recSegOffset: 'Segment recording may be a few seconds ahead of what you see',
     radioLabel: '📻 Radio',
     epgNow: 'Now',
     epgNext: 'Next',
@@ -208,6 +228,16 @@ const I18N = {
     sleepDone: '睡眠定时结束——已停止播放。',
     shareLabel: '分享',
     linkCopied: '频道链接已复制。',
+    recLabel: '录制',
+    recStop: '停止录制',
+    recRecording: '正在录制',
+    recSaved: '录制已保存。',
+    recFail: '无法录制——此浏览器或频道不支持录制。',
+    recNotSupported: '此浏览器不支持录制。',
+    recNoChannel: '请先播放一个频道，再点击录制。',
+    recStoppedNewChannel: '频道已切换，录制停止——已录制的部分已下载。',
+    recSegmentMode: '正在分段录制 (TS)…',
+    recSegOffset: '分段录制可能比您看到的画面快几秒',
     radioLabel: '📻 广播',
     epgNow: '正在播出',
     epgNext: '接下来',
@@ -254,6 +284,16 @@ const I18N = {
     sleepDone: 'انتهى مؤقت النوم — توقف التشغيل.',
     shareLabel: 'مشاركة',
     linkCopied: 'تم نسخ رابط القناة.',
+    recLabel: 'تسجيل',
+    recStop: 'إيقاف التسجيل',
+    recRecording: 'جارٍ التسجيل',
+    recSaved: 'تم حفظ التسجيل.',
+    recFail: 'تعذّر التسجيل — هذا المتصفح أو هذه القناة لا يدعم التسجيل.',
+    recNotSupported: 'التسجيل غير مدعوم في هذا المتصفح.',
+    recNoChannel: 'شغّل قناة أولاً، ثم اضغط «تسجيل».',
+    recStoppedNewChannel: 'توقف التسجيل لأن القناة تغيّرت — تم تنزيل الجزء المسجّل.',
+    recSegmentMode: 'جارٍ تسجيل المقاطع (TS)…',
+    recSegOffset: 'قد يكون تسجيل المقاطع متقدماً بضع ثوانٍ عما تشاهده',
     radioLabel: '📻 راديو',
     epgNow: 'الآن',
     epgNext: 'التالي',
@@ -300,6 +340,16 @@ const I18N = {
     sleepDone: 'Таймер сна завершён — воспроизведение остановлено.',
     shareLabel: 'Поделиться',
     linkCopied: 'Ссылка на канал скопирована.',
+    recLabel: 'Запись',
+    recStop: 'Остановить запись',
+    recRecording: 'Идёт запись',
+    recSaved: 'Запись сохранена.',
+    recFail: 'Запись не удалась — этот браузер или канал не поддерживает запись.',
+    recNotSupported: 'Запись не поддерживается в этом браузере.',
+    recNoChannel: 'Сначала запустите канал, затем нажмите «Запись».',
+    recStoppedNewChannel: 'Запись остановлена: канал сменился — записанная часть скачана.',
+    recSegmentMode: 'Запись сегментов (TS)…',
+    recSegOffset: 'Запись сегментов может на несколько секунд опережать то, что вы видите',
     radioLabel: '📻 Радио',
     epgNow: 'Сейчас',
     epgNext: 'Далее',
@@ -371,6 +421,7 @@ const audioBtn = document.getElementById('audioBtn');
 const pipBtn = document.getElementById('pipBtn');
 const sleepBtn = document.getElementById('sleepBtn');
 const shareBtn = document.getElementById('shareBtn');
+const recBtn = document.getElementById('recBtn');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
@@ -677,6 +728,7 @@ function applyLang(l) {
   if (audioBtn) { audioBtn.textContent = '🎧 ' + S('audioOnly'); audioBtn.setAttribute('aria-label', S('audioOnly')); }
   if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
   if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
+  if (recBtn) updateRecBtn();
   if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
   updateSleepBtn();
   searchEl.placeholder = S('searchPh');
@@ -947,6 +999,7 @@ function cycleSleep() {
   sleepTicker = setInterval(updateSleepBtn, 1000);
   sleepTimer = setTimeout(() => {
     clearSleep();
+    if (recIsActive()) stopRecording('change');
     resetPlayer();
     idleOverlay.hidden = false;
     fsBtn.hidden = true;
@@ -1021,6 +1074,1036 @@ async function shareCurrentChannel() {
   }
 }
 if (shareBtn) shareBtn.addEventListener('click', shareCurrentChannel);
+
+// --- Recording the playing channel ---
+// Records whatever is playing in <video> via video.captureStream()
+// + MediaRecorder — so it works for HLS (hls.js) and direct streams
+// alike, with no server and no new dependency. The file is .webm
+// (or .mp4 where the browser only offers that) and is downloaded
+// when recording stops. Long recordings are split into parts
+// (~250 MB or 15 min per part) so a long session does not grow one
+// huge in-memory blob. Recording stops automatically when the
+// channel changes, the quality changes, the sleep timer fires, the
+// video errors, or a capture track ends. The tab must stay open and
+// the channel must keep playing — closing the tab ends the recording.
+// Known limits: iOS Safari / native-HLS streams and some no-CORS
+// channels may record silence/black or refuse to start; in that case
+// the user gets a clear status message and playback is untouched.
+// v2 fallback: when v1 fails to start (no tracks, MediaRecorder
+// constructor/start throws, or it errors immediately with no data),
+// HLS channels fall back to segment recording — the .m3u8 playlist
+// is polled and each new .ts segment is fetched (CORS * required)
+// and concatenated into a .ts file (plays in VLC). Encrypted
+// (EXT-X-KEY) or non-.ts streams cannot use the fallback.
+// v3: the fallback first captures the fragments hls.js actually
+// loads (FRAG_LOADED, in playback order, from the fragment playing
+// at record start) so the .ts matches what the user sees. Only if
+// no fragment arrives in 10s, or there is no hls.js instance, does
+// it poll the live-edge playlist — with an explicit offset warning
+// (recSegOffset), because that file can run ahead of the picture.
+// v4: v3 still shifted, because hls.js downloads fragments up to
+// ~30s (maxBufferLength) BEFORE they are shown, and the fragment
+// playing at record start was already buffered, so FRAG_LOADED never
+// fires for it at all. So v4 (a) backfills the already-buffered
+// fragments from hls.levels[].details.fragments at record start
+// (fetched by URL, same CORS requirement as polling), and (b) holds
+// every fragment in a pending queue and commits it to the file ONLY
+// when video.currentTime reaches its start — i.e. when the user
+// actually starts seeing it. On stop, only released fragments are
+// kept (plus the fragment playing at stop, so a very short recording
+// is not empty); buffered-ahead fragments the user never saw are
+// discarded. If timeline mapping is unavailable for a fragment, it
+// is released after the live delay measured at record start
+// (liveSyncPosition / seekable end minus currentTime).
+const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+const REC_PART_MAX_BYTES = 250 * 1024 * 1024;
+const REC_PART_MAX_MS = 15 * 60 * 1000;
+const REC_TIMESLICE_MS = 5000;
+let recRecorder = null;
+let recStream = null;
+let recChunks = [];
+let recBytes = 0;
+let recPart = 0;
+let recStartedAt = 0;
+let recPartStartedAt = 0;
+let recTimer = null;
+let recChannel = null;
+let recMime = '';
+let recExt = 'webm';
+let recStopReason = '';
+// v2 segment-recording state. recSegActive is true while the
+// fallback is running (or starting); recSegSeq invalidates in-flight
+// fetches when recording stops or a new attempt starts.
+let recSegActive = false;
+let recSegSeq = 0;
+let recSegTimer = null;
+let recSegSeen = null; // Set of absolute segment URLs already fetched
+let recSegFailCount = 0;
+let recV1GotData = false;
+let recSegTried = false;
+let recSuppressFinish = false;
+// v3: FRAG_LOADED capture state. When hls.js is the player, the
+// fallback first tries to collect exactly the fragments hls.js
+// loads for playback (in playback order, from the fragment playing
+// at record start onward) instead of polling the live-edge playlist,
+// which lags/leads what the user sees by ~30-60s. recFragMode is
+// true only while that capture is the active source; recSegPolling
+// is true once the polling path has started, so the two never run
+// together and no segment is counted twice.
+let recFragHls = null;
+let recFragHandler = null;
+let recFragTimer = null;
+let recFragMode = false;
+let recFragGotData = false;
+let recFragLastSn = -1;
+let recSegPolling = false;
+let recSegUrl = '';
+// v4: time-gated release. recFragPending holds fragments that have
+// been loaded (via FRAG_LOADED or the start-of-recording backfill)
+// but not yet shown to the user, in playback order. A fragment is
+// committed to recChunks only when the player starts playing it
+// (video.currentTime >= frag.start). recFragReleaseTimer ticks every
+// 500ms to release due fragments. recLiveDelayMs is the live delay
+// (live edge minus currentTime) measured at record start, used as
+// the fallback release delay when a fragment has no usable start.
+let recFragPending = [];
+let recFragReleaseTimer = null;
+let recLiveDelayMs = null;
+// v7: precise window. recFragT0 is the picture position when Record
+// was pressed. A boundary fragment is kept only if at least half of
+// it lies inside [Record, Stop], so the file starts/ends within half
+// a segment (~2s on 4s segments) of what the user actually watched,
+// instead of up to a whole extra segment on each side.
+let recFragT0 = null;
+let recFragLastCommit = null; // { chunk, start, duration } of the newest committed fragment
+function recFragCommit(p) {
+  try {
+    if (recFragT0 !== null && typeof p.start === 'number' && typeof p.duration === 'number' && p.duration > 0) {
+      const inside = (p.start + p.duration) - recFragT0;
+      if (inside < p.duration / 2) return; // mostly before Record was pressed
+    }
+  } catch (e) { /* timing unknown: keep it */ }
+  recSegAddChunk(p.chunk);
+  recFragLastCommit = { chunk: p.chunk, start: p.start, duration: p.duration };
+}
+// v4: v1 retry state. recV1Retried is set once a recording attempt
+// has used its single captureStream retry (see startRecording).
+let recV1RetryTimer = null;
+let recV1Retried = false;
+// The URL most recently handed to loadStream (master URL, or the
+// chosen quality variant) — the fallback records this exact stream.
+let currentStreamUrl = '';
+
+function recSupported() {
+  return typeof MediaRecorder !== 'undefined'
+    && (typeof video.captureStream === 'function' || typeof video.mozCaptureStream === 'function');
+}
+function recFmtSize(bytes) { return (bytes / 1048576).toFixed(1) + ' MB'; }
+function recFmtTime(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function recFileBase() {
+  const raw = (recChannel && recChannel.name ? recChannel.name : 'channel');
+  const name = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'channel';
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return name + '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
+}
+function recIsActive() { return !!recRecorder || recSegActive; }
+function updateRecBtn() {
+  if (!recBtn) return;
+  if (recIsActive()) {
+    recBtn.textContent = '● ' + recFmtTime(Date.now() - recStartedAt) + ' · ' + recFmtSize(recBytes);
+    recBtn.setAttribute('aria-label', S('recStop'));
+    recBtn.classList.add('on');
+    recBtn.classList.add('rec-on');
+  } else {
+    recBtn.textContent = '● ' + S('recLabel');
+    recBtn.setAttribute('aria-label', S('recLabel'));
+    recBtn.classList.remove('on');
+    recBtn.classList.remove('rec-on');
+  }
+}
+// v8: MediaRecorder writes WebM with no Duration in its header
+// (it streams, so it can't know the length up front). Phone galleries
+// read that as 00:00 and close the video at once. Before saving, add
+// the real duration to the WebM Info element. Any parse problem
+// returns null and the original file is saved unchanged.
+function recWebmReadVint(u8, pos, keepMarker) {
+  const b = u8[pos];
+  if (b === undefined) return null;
+  let len = 1, mask = 0x80;
+  while (len <= 8 && !(b & mask)) { len++; mask >>= 1; }
+  if (len > 8 || pos + len > u8.length) return null;
+  let val = keepMarker ? b : (b & (mask - 1));
+  let allOnes = (b & (mask - 1)) === (mask - 1);
+  for (let i = 1; i < len; i++) {
+    val = val * 256 + u8[pos + i];
+    if (u8[pos + i] !== 0xff) allOnes = false;
+  }
+  return { len, val, unknown: !keepMarker && allOnes };
+}
+function recWebmFixDuration(buf, durationMs) {
+  try {
+    const u8 = new Uint8Array(buf);
+    let p = 0;
+    const ebml = recWebmReadVint(u8, p, true);
+    if (!ebml || ebml.val !== 0x1A45DFA3) return null;
+    p += ebml.len;
+    const ebmlSize = recWebmReadVint(u8, p, false);
+    if (!ebmlSize) return null;
+    p += ebmlSize.len + ebmlSize.val;
+    const seg = recWebmReadVint(u8, p, true);
+    if (!seg || seg.val !== 0x18538067) return null;
+    p += seg.len;
+    const segSize = recWebmReadVint(u8, p, false);
+    if (!segSize) return null;
+    p += segSize.len;
+    // Walk the Segment's children until Info.
+    for (let guard = 0; guard < 16 && p < u8.length; guard++) {
+      const idStart = p;
+      const id = recWebmReadVint(u8, p, true);
+      if (!id) return null;
+      p += id.len;
+      const sz = recWebmReadVint(u8, p, false);
+      if (!sz || sz.unknown) return null;
+      p += sz.len;
+      const bodyStart = p, bodyEnd = p + sz.val;
+      if (bodyEnd > u8.length) return null;
+      if (id.val === 0x1F43B675) return null; // reached a Cluster: no Info
+      if (id.val !== 0x1549A966) { p = bodyEnd; continue; }
+      // Inside Info: find TimecodeScale and Duration.
+      let scale = 1000000, q = bodyStart, durPos = -1, durLen = 0;
+      while (q < bodyEnd) {
+        const cid = recWebmReadVint(u8, q, true); if (!cid) return null;
+        const csz = recWebmReadVint(u8, q + cid.len, false); if (!csz) return null;
+        const cb = q + cid.len + csz.len;
+        if (cid.val === 0x2AD7B1) { let v = 0; for (let i = 0; i < csz.val; i++) v = v * 256 + u8[cb + i]; if (v > 0) scale = v; }
+        if (cid.val === 0x4489) { durPos = cb; durLen = csz.val; }
+        q = cb + csz.val;
+      }
+      const dur = durationMs * 1e6 / scale;
+      if (durPos >= 0 && (durLen === 8 || durLen === 4)) {
+        const out = u8.slice(0);
+        const dv = new DataView(out.buffer);
+        if (durLen === 8) dv.setFloat64(durPos, dur); else dv.setFloat32(durPos, dur);
+        return out;
+      }
+      // No Duration: rebuild Info with an 8-byte float Duration added.
+      const newBodyLen = sz.val + 11;
+      const head = new Uint8Array(4 + 8);
+      head.set([0x15, 0x49, 0xA9, 0x66], 0);
+      head[4] = 0x01; // 8-byte size vint
+      let n = newBodyLen;
+      for (let i = 11; i >= 5; i--) { head[i] = n % 256; n = Math.floor(n / 256); }
+      const durEl = new Uint8Array(11);
+      durEl.set([0x44, 0x89, 0x88], 0);
+      new DataView(durEl.buffer).setFloat64(3, dur);
+      const out = new Uint8Array(idStart + head.length + sz.val + durEl.length + (u8.length - bodyEnd));
+      out.set(u8.subarray(0, idStart), 0);
+      let o = idStart;
+      out.set(head, o); o += head.length;
+      out.set(u8.subarray(bodyStart, bodyEnd), o); o += sz.val;
+      out.set(durEl, o); o += durEl.length;
+      out.set(u8.subarray(bodyEnd), o);
+      return out;
+    }
+    return null;
+  } catch (e) { return null; }
+}
+function recSaveBlob(blob, name) {
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* already revoked */ } }, 60000);
+  } catch (e) { /* download failed — recording itself already ended */ }
+}
+function recDownloadPart() {
+  if (!recChunks.length) return;
+  const part = recPart;
+  const name = recFileBase() + '-part' + part + '.' + recExt;
+  const mime = recMime || 'video/webm';
+  const durationMs = Math.max(0, Date.now() - (recPartStartedAt || Date.now()));
+  try {
+    if (recExt === 'ts' && typeof window.recTsToMp4 === 'function') {
+      const parts = recChunks;
+      const tsName = name;
+      const mp4Name = name.replace(/\.ts$/, '.mp4');
+      setTimeout(() => {
+        let mp4 = null;
+        try { mp4 = window.recTsToMp4(parts); } catch (e) { mp4 = null; }
+        if (mp4 && mp4.length) recSaveBlob(new Blob([mp4], { type: 'video/mp4' }), mp4Name);
+        else recSaveBlob(new Blob(parts, { type: mime }), tsName);
+      }, 30);
+      recChunks = [];
+      recBytes = 0;
+      return;
+    }
+    const blob = new Blob(recChunks, { type: mime });
+    if (recExt === 'webm' && durationMs > 0 && typeof blob.arrayBuffer === 'function') {
+      blob.arrayBuffer().then((buf) => {
+        const fixed = recWebmFixDuration(buf, durationMs);
+        recSaveBlob(fixed ? new Blob([fixed], { type: mime }) : blob, name);
+      }).catch(() => recSaveBlob(blob, name));
+    } else {
+      recSaveBlob(blob, name);
+    }
+  } catch (e) { /* download failed — recording itself already ended */ }
+  recChunks = [];
+  recBytes = 0;
+}
+function recFinishStop() {
+  // Runs from MediaRecorder.onstop (after the final chunk arrives).
+  recDownloadPart();
+  recStream = null;
+  recChannel = null;
+  const reason = recStopReason;
+  recStopReason = '';
+  updateRecBtn();
+  if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'error') setStatus(S('recFail'), true);
+}
+function recSegAddChunk(chunk) {
+  // Shared by the v3 FRAG_LOADED path and the polling path: append
+  // one segment, update size, and split into a new part at the
+  // same ~250 MB / 15 min limits as v1.
+  try {
+    const size = (chunk && typeof chunk.byteLength === 'number') ? chunk.byteLength
+      : (chunk && typeof chunk.size === 'number') ? chunk.size : 0;
+    recChunks.push(chunk);
+    recBytes += size;
+    if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+      recDownloadPart();
+      recPart += 1;
+      recPartStartedAt = Date.now();
+    }
+    updateRecBtn();
+  } catch (e) { /* a bad chunk must never break playback */ }
+}
+function recDetachFrag() {
+  // Detach the FRAG_LOADED listener (if any) so later playback is
+  // unaffected. Also stops the v4 release ticker and discards the
+  // pending queue: unreleased fragments were never shown to the user,
+  // so they must not leak into a later recording. Never throws into
+  // playback or recording teardown.
+  if (recFragReleaseTimer) { try { clearInterval(recFragReleaseTimer); } catch (e) { /* already cleared */ } recFragReleaseTimer = null; }
+  recFragPending = [];
+  if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
+  if (recFragHls && recFragHandler) {
+    try {
+      if (typeof recFragHls.off === 'function') {
+        const ev = (window.Hls && window.Hls.Events && window.Hls.Events.FRAG_LOADED) || 'hlsFragLoaded';
+        recFragHls.off(ev, recFragHandler);
+      }
+    } catch (e) { /* instance already destroyed */ }
+  }
+  recFragHls = null;
+  recFragHandler = null;
+  recFragMode = false;
+}
+function recStopSegment(reason) {
+  // Synchronous stop for v2/v3/v4 segment recording: cancel the poll
+  // loop, detach the FRAG_LOADED listener, download whatever was
+  // collected, and report like v1.
+  if (!recSegActive) return;
+  // v4: flush first, while the listener/queue still exist — only
+  // fragments already released (i.e. actually seen) are kept, plus
+  // the fragment playing at stop time so a very short recording is
+  // not empty. Buffered-ahead fragments are discarded by detach.
+  if (recFragMode) recFragFlushOnStop();
+  recDetachFrag();
+  recSegActive = false;
+  recSegPolling = false;
+  recSegSeq++;
+  if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+  recDownloadPart();
+  recChannel = null;
+  updateRecBtn();
+  if (reason === 'change') setStatus(S('recStoppedNewChannel'));
+  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'error') setStatus(S('recFail'), true);
+}
+function stopRecording(reason) {
+  if (recSegActive) { recStopSegment(reason || 'stop'); return; }
+  // v4: cancel a pending v1 captureStream retry so it cannot start
+  // a recording after the user stopped / changed channel.
+  if (recV1RetryTimer) { try { clearTimeout(recV1RetryTimer); } catch (e) { /* already fired */ } recV1RetryTimer = null; }
+  recV1Retried = false;
+  if (!recRecorder) return;
+  const r = recRecorder;
+  recRecorder = null;
+  recStopReason = reason || 'stop';
+  if (recTimer) { clearInterval(recTimer); recTimer = null; }
+  try {
+    if (r.state === 'inactive') { recFinishStop(); return; }
+    r.stop();
+  } catch (e) { recFinishStop(); }
+}
+function recFailOrSegmentFallback() {
+  // v1 could not start. For HLS, try the v2 segment fallback; for
+  // anything else (or a browser with no MediaRecorder at all on a
+  // non-HLS stream) keep the original message.
+  const url = currentStreamUrl || (currentChannel && currentChannel.url) || '';
+  if (url.toLowerCase().includes('.m3u8')) { startSegmentRecording(url); return; }
+  if (!recSupported()) setStatus(S('recNotSupported'), true);
+  else setStatus(S('recFail'), true);
+}
+// v9: on Android/Chrome (hls.js playing an MPEG-TS stream) record the
+// broadcast's own fragments and save them as a standard MP4 (see
+// rec-mp4.js): original quality, plays and seeks in the phone gallery.
+// Browser WebM from MediaRecorder shows 00:00 / won't play in MIUI's
+// gallery. If the stream turns out to be fMP4 or encrypted, fall back
+// to MediaRecorder before anything was collected.
+let recSegFirst = false;
+function recMp4Capable() {
+  try {
+    return typeof window.recTsToMp4 === 'function' && !!window.Mp4Muxer
+      && typeof hls !== 'undefined' && !!hls && !preferNativeHls();
+  } catch (e) { return false; }
+}
+function recSegAbortToV1() {
+  recDetachFrag();
+  recSegActive = false;
+  recSegPolling = false;
+  recSegSeq++;
+  if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+  recChunks = [];
+  recBytes = 0;
+  recChannel = null;
+  recSegFirst = false;
+  setTimeout(() => { if (!recIsActive()) startRecordingV1(); }, 0);
+}
+function startRecording() {
+  if (recIsActive()) { stopRecording('stop'); return; }
+  if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
+  const url = currentStreamUrl || (currentChannel && currentChannel.url) || '';
+  recSegFirst = false;
+  if (url.toLowerCase().includes('.m3u8') && recMp4Capable()) {
+    recSegFirst = true;
+    recSegTried = false;
+    recSuppressFinish = false;
+    startSegmentRecording(url);
+    return;
+  }
+  startRecordingV1();
+}
+function startRecordingV1() {
+  if (recIsActive()) return;
+  if (!currentChannel || video.paused) { setStatus(S('recNoChannel'), true); return; }
+  recV1GotData = false;
+  recSegTried = false;
+  recSuppressFinish = false;
+  if (!recSupported()) { recFailOrSegmentFallback(); return; }
+  let stream = null;
+  try { stream = video.captureStream ? video.captureStream() : video.mozCaptureStream(); } catch (e) { stream = null; }
+  if (!stream || !stream.getTracks || stream.getTracks().length === 0) {
+    // v4: on Chrome/Android the capture tracks sometimes appear only
+    // once the first frame has rendered — retry once after 1.5s
+    // before giving up to the segment fallback. The retry is bound
+    // to the same channel and only fires while nothing is recording.
+    if (!recV1Retried) {
+      recV1Retried = true;
+      const ch = currentChannel;
+      recV1RetryTimer = setTimeout(() => {
+        recV1RetryTimer = null;
+        if (recIsActive() || currentChannel !== ch || !currentChannel || video.paused) return;
+        startRecordingV1();
+      }, 1500);
+      return;
+    }
+    recFailOrSegmentFallback(); return;
+  }
+  let mime = '';
+  try {
+    for (const m of REC_MIME_CANDIDATES) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; break; }
+    }
+  } catch (e) { mime = ''; }
+  let recorder = null;
+  try { recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { recFailOrSegmentFallback(); return; }
+  recMime = recorder.mimeType || mime || 'video/webm';
+  recExt = recMime.indexOf('video/mp4') === 0 ? 'mp4' : 'webm';
+  recStream = stream;
+  recChannel = currentChannel;
+  recChunks = [];
+  recBytes = 0;
+  recPart = 1;
+  recStartedAt = Date.now();
+  recPartStartedAt = recStartedAt;
+  recorder.ondataavailable = (e) => {
+    if (e && e.data && e.data.size) {
+      recV1GotData = true;
+      recChunks.push(e.data);
+      recBytes += e.data.size;
+      if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+        recDownloadPart();
+        recPart += 1;
+        recPartStartedAt = Date.now();
+      }
+    }
+    updateRecBtn();
+  };
+  // If v1 dies immediately with no data at all, it never really
+  // recorded — switch to the segment fallback instead of failing.
+  // Once real data arrived, an error is a genuine failure.
+  // v4: the same applies if the recorder runs but silently delivers
+  // no data at all (black/silent capture on some Android builds) —
+  // the 1s watchdog below calls this after 10s with no data.
+  const recV1EarlyFail = () => {
+    if (!recRecorder || recV1GotData || recSegTried) return false;
+    if (Date.now() - recStartedAt > 15000) return false;
+    recSegTried = true;
+    recSuppressFinish = true;
+    const r = recRecorder;
+    recRecorder = null;
+    if (recTimer) { clearInterval(recTimer); recTimer = null; }
+    try { r.stop(); } catch (e) { /* already stopped */ }
+    recFailOrSegmentFallback();
+    return true;
+  };
+  recorder.onerror = () => { if (recRecorder && !recV1EarlyFail()) stopRecording('error'); };
+  recorder.onstop = () => {
+    if (recSuppressFinish) { recSuppressFinish = false; return; }
+    recFinishStop();
+  };
+  stream.getTracks().forEach((t) => {
+    try { t.onended = () => { if (recRecorder && !recV1EarlyFail()) stopRecording('error'); }; } catch (e) { /* track has no onended */ }
+  });
+  try { recorder.start(REC_TIMESLICE_MS); } catch (e) { recFailOrSegmentFallback(); return; }
+  recRecorder = recorder;
+  recV1Retried = false; // a fresh attempt may use its retry again
+  // v4 watchdog: a recorder that runs but never delivers a chunk
+  // (silent black capture) must fall back to segments, not sit
+  // forever producing an empty file.
+  recTimer = setInterval(() => {
+    updateRecBtn();
+    if (!recV1GotData && Date.now() - recStartedAt > 10000) recV1EarlyFail();
+  }, 1000);
+  updateRecBtn();
+  setStatus(S('recRecording') + ' — ' + (recChannel ? recChannel.name : ''));
+}
+// --- v2: HLS segment recording (fallback) ---
+// Fetches the .m3u8 playlist directly and downloads each new .ts
+// segment in order. This needs no captureStream/MediaRecorder, so it
+// works where v1 refuses to start — as long as the playlist and its
+// segments allow cross-origin fetch (CORS *). Encrypted streams
+// (EXT-X-KEY) and fMP4/.m4s streams cannot be recorded this way.
+function recResolveUrl(uri, base) {
+  try { return new URL(uri, base).href; } catch (e) { return uri; }
+}
+async function recFetchText(url) {
+  const res = await fetch(url);
+  if (!res || !res.ok) throw new Error('playlist fetch failed: ' + (res && res.status));
+  return await res.text();
+}
+function recPickVariant(masterText, masterUrl) {
+  const lines = masterText.split(/\r?\n/);
+  let best = null;
+  let bestBw = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = (lines[i] || '').trim();
+    if (line.indexOf('#EXT-X-STREAM-INF') !== 0) continue;
+    const bwMatch = line.match(/BANDWIDTH=(\d+)/);
+    const bw = bwMatch ? parseInt(bwMatch[1], 10) : 0;
+    let j = i + 1;
+    while (j < lines.length && ((lines[j] || '').trim() === '' || (lines[j] || '').trim().charAt(0) === '#')) j++;
+    const uri = j < lines.length ? (lines[j] || '').trim() : '';
+    if (!uri) continue;
+    if (bw >= bestBw) { bestBw = bw; best = recResolveUrl(uri, masterUrl); }
+  }
+  return best;
+}
+function recParseMedia(text, baseUrl) {
+  if (text.indexOf('#EXT-X-KEY') !== -1) return { encrypted: true, segments: [], target: 6 };
+  if (text.indexOf('#EXT-X-MAP') !== -1) return { fmp4: true, segments: [], target: 6 };
+  const targetMatch = text.match(/#EXT-X-TARGETDURATION:\s*(\d+)/);
+  const target = targetMatch ? parseInt(targetMatch[1], 10) : 6;
+  const segments = [];
+  text.split(/\r?\n/).forEach((raw) => {
+    const line = (raw || '').trim();
+    if (!line || line.charAt(0) === '#') return;
+    segments.push(recResolveUrl(line, baseUrl));
+  });
+  return { encrypted: false, fmp4: false, segments, target: target || 6 };
+}
+async function recSegFetchNew(mediaUrl, seq) {
+  // One poll: re-fetch the media playlist and download every .ts
+  // segment we have not seen yet, in playlist order.
+  const text = await recFetchText(mediaUrl);
+  if (seq !== recSegSeq || !recSegActive) return;
+  const parsed = recParseMedia(text, mediaUrl);
+  if (parsed.encrypted || parsed.fmp4) throw new Error('segment recording unsupported for this stream');
+  // v4 DVR safety: only ever take segments from the playlist tail
+  // (~30s of video). A DVR playlist (e.g. Russia Today: ~10,800
+  // segments / 12 hours) lists hours of old segments — taking
+  // "everything unseen" would download the whole window and the
+  // file would contain content from hours before the user pressed
+  // Record. The tail slides forward with the playlist, so polling
+  // still catches every new segment.
+  const tail = parsed.segments.filter((u) => u.toLowerCase().indexOf('.ts') !== -1).slice(-recSegTailCount(parsed.target));
+  const fresh = tail.filter((u) => !recSegSeen.has(u));
+  for (const u of fresh) {
+    if (seq !== recSegSeq || !recSegActive) return;
+    const res = await fetch(u);
+    if (!res || !res.ok) continue; // skip one bad segment, keep the rest
+    const buf = await res.arrayBuffer();
+    if (seq !== recSegSeq || !recSegActive) return;
+    if (!buf || !buf.byteLength) continue;
+    recSegSeen.add(u);
+    recChunks.push(buf);
+    recBytes += buf.byteLength;
+    if (recBytes >= REC_PART_MAX_BYTES || Date.now() - recPartStartedAt >= REC_PART_MAX_MS) {
+      recDownloadPart();
+      recPart += 1;
+      recPartStartedAt = Date.now();
+    }
+    updateRecBtn();
+  }
+  return parsed.target;
+}
+function recSegSchedule(mediaUrl, seq, delayMs) {
+  if (seq !== recSegSeq || !recSegActive) return;
+  if (recSegTimer) clearTimeout(recSegTimer);
+  recSegTimer = setTimeout(async () => {
+    if (seq !== recSegSeq || !recSegActive) return;
+    try {
+      recSegFailCount = 0;
+      const target = await recSegFetchNew(mediaUrl, seq);
+      if (seq !== recSegSeq || !recSegActive) return;
+      recSegSchedule(mediaUrl, seq, Math.max(2000, (target || 6) * 1000));
+    } catch (e) {
+      // A few bad polls (flaky network) are tolerated; persistent
+      // failure means the stream is gone — stop with an error.
+      recSegFailCount++;
+      if (recSegFailCount >= 3) { if (recSegActive) recStopSegment('error'); return; }
+      recSegSchedule(mediaUrl, seq, 3000);
+    }
+  }, delayMs);
+}
+// --- v4: time-gated fragment release + backfill ---
+// hls.js downloads fragments up to ~30s (maxBufferLength) BEFORE
+// they are shown, so committing a fragment when it loads puts the
+// file ~a buffer ahead of the picture. These helpers hold fragments
+// in recFragPending and release each one only when the player
+// actually starts playing it (video.currentTime >= frag.start).
+function recFragNow() {
+  try {
+    return (video && typeof video.currentTime === 'number' && !isNaN(video.currentTime)) ? video.currentTime : null;
+  } catch (e) { return null; }
+}
+function recFragLiveDelayMs() {
+  // Live edge minus picture position, in ms, or null if unknowable.
+  // Guarded: hls.liveSyncPosition and video.seekable may not exist.
+  try {
+    const t = recFragNow();
+    if (t === null) return null;
+    let edge = null;
+    try { if (typeof hls !== 'undefined' && hls && typeof hls.liveSyncPosition === 'number' && !isNaN(hls.liveSyncPosition)) edge = hls.liveSyncPosition; } catch (e) { edge = null; }
+    if (edge === null) {
+      try {
+        if (video && video.seekable && video.seekable.length) {
+          const e2 = video.seekable.end(video.seekable.length - 1);
+          if (typeof e2 === 'number' && !isNaN(e2)) edge = e2;
+        }
+      } catch (e) { edge = null; }
+    }
+    if (edge === null) return null;
+    const d = (edge - t) * 1000;
+    return (d > 0 && d < 120000) ? d : null;
+  } catch (e) { return null; }
+}
+function recFragQueue(chunk, sn, start, duration) {
+  // Insert one loaded fragment into the pending queue, kept sorted
+  // by playback start (then sn) so release is always in order even
+  // when the backfill and FRAG_LOADED interleave.
+  const releaseAt = (start === null && recLiveDelayMs !== null) ? Date.now() + recLiveDelayMs : null;
+  recFragPending.push({ chunk, sn, start, duration, releaseAt });
+  recFragPending.sort((a, b) => {
+    const sa = (typeof a.start === 'number') ? a.start : 1e9;
+    const sb = (typeof b.start === 'number') ? b.start : 1e9;
+    if (sa !== sb) return sa - sb;
+    const na = (typeof a.sn === 'number') ? a.sn : 1e9;
+    const nb = (typeof b.sn === 'number') ? b.sn : 1e9;
+    return na - nb;
+  });
+}
+function recFragReleaseDue() {
+  // Commit every pending fragment whose playback time has arrived.
+  // The queue is sorted, so stop at the first one not yet due.
+  try {
+    if (!recSegActive || !recFragMode || !recFragPending.length) return;
+    const t = recFragNow();
+    const now = Date.now();
+    let i = 0;
+    while (i < recFragPending.length) {
+      const p = recFragPending[i];
+      let due = false;
+      if (t !== null && typeof p.start === 'number') due = t >= p.start - 0.25;
+      else if (typeof p.releaseAt === 'number') due = now >= p.releaseAt;
+      else due = true; // no timing info at all: release, don't stall forever
+      if (!due) break;
+      recFragCommit(p);
+      i++;
+    }
+    if (i) recFragPending.splice(0, i);
+  } catch (e) { /* release must never break playback */ }
+}
+function recFragFlushOnStop() {
+  // On stop, keep only what was actually seen. If nothing was
+  // released yet (very short recording), commit the fragment playing
+  // at stop time — or, if its start is unknown, the earliest queued
+  // one — so the file is not empty. Buffered-ahead fragments stay
+  // in the queue and are discarded by recDetachFrag.
+  try {
+    if (!recFragMode || !recFragPending.length) return;
+    recFragReleaseDue();
+    // Keep every queued fragment that had started playing by the
+    // moment Stop was pressed (start < now). The release ticker runs
+    // every 500ms, so the fragment on screen at stop is often still
+    // queued — dropping it cut the last few seconds off the file.
+    const tStop = recFragNow();
+    if (tStop !== null) {
+      let k = 0;
+      while (k < recFragPending.length) {
+        const p = recFragPending[k];
+        if (typeof p.start === 'number' && p.start < tStop) {
+          // the on-screen fragment at Stop: keep it only if at least
+          // half of it was actually watched
+          const half = (typeof p.duration === 'number' && p.duration > 0) ? p.duration / 2 : 0;
+          if (tStop - p.start >= half) recFragCommit(p);
+          recFragPending.splice(k, 1);
+          continue;
+        }
+        k++;
+      }
+      // The ticker may already have committed the fragment on screen
+      // at Stop; drop it again if less than half of it was watched
+      // (never leave the file empty).
+      const lc = recFragLastCommit;
+      if (lc && recChunks.length > 1 && recChunks[recChunks.length - 1] === lc.chunk
+        && typeof lc.start === 'number' && typeof lc.duration === 'number' && lc.duration > 0
+        && tStop - lc.start < lc.duration / 2) {
+        recChunks.pop();
+        try { recBytes -= lc.chunk.byteLength || 0; } catch (e) { /* size unknown */ }
+      }
+    }
+    if (recChunks.length) return;
+    const t = recFragNow();
+    let idx = -1;
+    if (t !== null) {
+      for (let i = 0; i < recFragPending.length; i++) {
+        const p = recFragPending[i];
+        if (typeof p.start === 'number' && typeof p.duration === 'number' && t >= p.start && t < p.start + p.duration) { idx = i; break; }
+      }
+    }
+    if (idx < 0) idx = 0;
+    recSegAddChunk(recFragPending[idx].chunk);
+    recFragPending.splice(idx, 1);
+  } catch (e) { /* stop must never fail */ }
+}
+async function recFragBackfill(seq) {
+  // v4: the fragment playing at record start was already buffered
+  // BEFORE Record was pressed, so FRAG_LOADED never fires for it —
+  // without this, the file would start ~a buffer (~30s) into the
+  // recording. Enumerate the fragments hls.js currently holds
+  // (hls.levels[].details.fragments, guarded — this is internal
+  // hls.js state and may be absent) and fetch the ones not yet
+  // fully played, by URL (same CORS requirement as polling).
+  // Best-effort: any failure just means those fragments are missed.
+  try {
+    if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+    let frags = null;
+    try {
+      const lv = (typeof hls !== 'undefined' && hls && hls.levels) ? hls.levels : null;
+      if (!lv || !lv.length) return;
+      let idx = -1;
+      try { if (typeof hls.currentLevel === 'number' && hls.currentLevel >= 0 && hls.currentLevel < lv.length) idx = hls.currentLevel; } catch (e) { idx = -1; }
+      const order = idx >= 0 ? [idx].concat(lv.map((_, i) => i).filter((i) => i !== idx)) : lv.map((_, i) => i);
+      for (const i of order) {
+        const det = lv[i] && lv[i].details;
+        if (det && det.fragments && det.fragments.length) { frags = det.fragments; break; }
+      }
+    } catch (e) { return; }
+    if (!frags) return;
+    const t = recFragNow();
+    for (const f of frags) {
+      if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+      try {
+        if (!f || (f.type && f.type !== 'main')) continue;
+        const u = f.url || '';
+        if (!u || u.toLowerCase().indexOf('.m4s') !== -1) continue;
+        if (f.decryptdata && f.decryptdata.uri) continue;
+        const start = (typeof f.start === 'number') ? f.start : null;
+        const dur = (typeof f.duration === 'number') ? f.duration : null;
+        if (t !== null && start !== null && dur !== null && start + dur <= t) continue;
+        const sn = (typeof f.sn === 'number') ? f.sn : null;
+        const key = u || ('sn:' + sn + ':' + start);
+        if (recSegSeen.has(key)) continue;
+        const res = await fetch(u);
+        if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+        if (!res || !res.ok) continue;
+        const buf = await res.arrayBuffer();
+        if (!buf || !buf.byteLength) continue;
+        if (recSegSeen.has(key)) continue;
+        recSegSeen.add(key);
+        if (sn !== null && sn > recFragLastSn) recFragLastSn = sn;
+        recFragQueue(buf, sn, start, dur);
+        recFragGotData = true;
+        if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
+      } catch (e) { /* one bad backfill segment must not stop the rest */ }
+    }
+  } catch (e) { /* backfill is best-effort */ }
+}
+// How many playlist-tail segments the polling fallback may take at
+// once — enough for ~30s of video, never the whole playlist. DVR
+// playlists (e.g. Russia Today's, ~10,800 segments / 12 hours)
+// would otherwise be downloaded in full and the file would contain
+// hours of content the user never saw.
+function recSegTailCount(target) {
+  const n = Math.round(30 / (target || 6));
+  return Math.min(10, Math.max(3, n));
+}
+
+async function startSegmentRecording(url) {
+  // Entry point for the v2/v3 fallback. Non-HLS callers must not
+  // reach here (recFailOrSegmentFallback guards that).
+  // v3: prefer FRAG_LOADED capture when hls.js is the player, so
+  // the file contains the fragments the player actually plays, in
+  // playback order, from the fragment playing at record start
+  // onward — not the live-edge playlist, which is ~30-60s ahead of
+  // what the user sees. Only if no fragment arrives within 10s
+  // (or there is no hls.js instance) do we fall back to polling,
+  // with an explicit offset warning (recSegOffset).
+  // v4: hold loaded fragments in a pending queue and commit each
+  // only when the player starts playing it (time-gated release),
+  // backfill the fragments already buffered at record start, and
+  // cap polling to the playlist tail — a DVR playlist (Russia
+  // Today: ~10,800 segments / 12h) must never be downloaded whole.
+  if (recIsActive()) return;
+  recSegSeq++;
+  const seq = recSegSeq;
+  recSegActive = true;
+  recSegTried = true;
+  recSegSeen = new Set();
+  recSegFailCount = 0;
+  recSegPolling = false;
+  recSegUrl = url;
+  recFragGotData = false;
+  recFragLastSn = -1;
+  recFragMode = false;
+  recFragHls = null;
+  recFragHandler = null;
+  recFragPending = [];
+  recLiveDelayMs = null;
+  recMime = 'video/mp2t';
+  recExt = 'ts';
+  recChannel = currentChannel;
+  recChunks = [];
+  recBytes = 0;
+  recPart = 1;
+  recStartedAt = Date.now();
+  recPartStartedAt = recStartedAt;
+  updateRecBtn();
+  setStatus(S('recSegmentMode') + ' — ' + (recChannel ? recChannel.name : ''));
+  let fragHls = null;
+  try {
+    fragHls = (typeof hls !== 'undefined' && hls && typeof hls.on === 'function'
+      && window.Hls && window.Hls.Events && window.Hls.Events.FRAG_LOADED) ? hls : null;
+  } catch (e) { fragHls = null; }
+  if (fragHls) {
+    recFragHls = fragHls;
+    recFragMode = true;
+    recFragHandler = (_event, data) => {
+      try {
+        if (!recSegActive || !recFragMode || seq !== recSegSeq) return;
+        const d = data || {};
+        const frag = d.frag || {};
+        // Only main video fragments: audio/subtitle fragments would
+        // corrupt the concatenated .ts.
+        if (frag.type && frag.type !== 'main') return;
+        const fragUrl = frag.url || '';
+        // fMP4 (.m4s) and encrypted fragments cannot go in a .ts.
+        if ((fragUrl && fragUrl.toLowerCase().indexOf('.m4s') !== -1) || (frag.decryptdata && frag.decryptdata.uri)) {
+          if (recSegFirst && !recChunks.length) { recSegAbortToV1(); return; }
+          recStopSegment('error'); return;
+        }
+        const sn = (typeof frag.sn === 'number') ? frag.sn : null;
+        if (sn !== null && sn <= recFragLastSn) return; // already collected / played
+        // Skip fragments that finished playing before record start.
+        // Keep the fragment playing now (start <= now < end) and
+        // every fragment the player loads after it.
+        let t = null;
+        try { t = (video && typeof video.currentTime === 'number' && !isNaN(video.currentTime)) ? video.currentTime : null; } catch (e) { t = null; }
+        if (t !== null && typeof frag.start === 'number' && typeof frag.duration === 'number') {
+          if (frag.start + frag.duration <= t) return;
+        }
+        const payload = d.payload;
+        // Duck-typed, not instanceof: hls.js may hand over a buffer
+        // from another realm (worker/transmuxer), where instanceof
+        // ArrayBuffer/Blob fails even though the payload is usable.
+        // Blob accepts any ArrayBuffer / ArrayBufferView / Blob part.
+        let chunk = null;
+        if (payload && typeof payload === 'object') {
+          if (typeof payload.byteLength === 'number' && payload.byteLength > 0) chunk = payload;
+          else if (typeof payload.size === 'number' && payload.size > 0 && typeof payload.arrayBuffer === 'function') chunk = payload;
+        }
+        // v7: copy the bytes NOW. hls.js hands this same ArrayBuffer
+        // to its transmux worker as a transferable right after this
+        // event, which detaches it (byteLength becomes 0) — every
+        // fragment loaded after Record was pressed used to end up as
+        // an empty chunk, so files were seconds short. If the copy
+        // fails or comes back empty, re-fetch the fragment by URL
+        // (normally served from the browser cache).
+        if (chunk && typeof chunk.byteLength === 'number') {
+          try { chunk = chunk.slice(0); } catch (e) { chunk = null; }
+          if (chunk && !chunk.byteLength) chunk = null;
+        }
+        const key = fragUrl || ('sn:' + sn + ':' + frag.start);
+        if (recSegSeen.has(key)) return;
+        recSegSeen.add(key);
+        if (sn !== null && sn > recFragLastSn) recFragLastSn = sn;
+        recFragGotData = true;
+        if (recFragTimer) { try { clearTimeout(recFragTimer); } catch (e) { /* already fired */ } recFragTimer = null; }
+        const fStart = (typeof frag.start === 'number') ? frag.start : null;
+        const fDur = (typeof frag.duration === 'number') ? frag.duration : null;
+        if (chunk) {
+          // v4: do NOT commit yet — hold until the player actually
+          // starts playing this fragment (recFragReleaseDue, 500ms).
+          recFragQueue(chunk, sn, fStart, fDur);
+        } else if (fragUrl) {
+          fetch(fragUrl).then((res) => (res && res.ok) ? res.arrayBuffer() : null).then((buf) => {
+            if (!buf || !buf.byteLength || !recSegActive || !recFragMode || seq !== recSegSeq) return;
+            recFragQueue(buf, sn, fStart, fDur);
+          }).catch(() => { /* one missed fragment must not stop recording */ });
+        }
+      } catch (e) { /* a bad fragment must never break playback */ }
+    };
+    try {
+      fragHls.on(window.Hls.Events.FRAG_LOADED, recFragHandler);
+    } catch (e) {
+      recDetachFrag();
+      startSegmentPolling(url, seq);
+      return;
+    }
+    // v4: measure the live delay once, start the release ticker,
+    // and backfill the fragments hls.js already buffered before
+    // Record was pressed (FRAG_LOADED never fires for those).
+    recLiveDelayMs = recFragLiveDelayMs();
+    recFragT0 = recFragNow();
+    recFragLastCommit = null;
+    recFragReleaseTimer = setInterval(() => { try { recFragReleaseDue(); } catch (e) { /* never break playback */ } }, 500);
+    recFragBackfill(seq);
+    // No fragment within ~10s (player stalled, or hls.js already
+    // buffered everything it needs): do NOT blindly fall back to
+    // polling — on DVR playlists (e.g. Russia Today, ~12h of
+    // segments) polling used to dump the whole window into the
+    // file. If the player is actually playing with buffered data,
+    // the buffer is simply full and the next fragment loads only
+    // when playback advances — stay in frag mode and wait longer
+    // (up to ~30s). Only when the player is NOT playing do we try
+    // polling (now capped to the playlist tail), and if even that
+    // wait produces nothing, fail cleanly instead of guessing.
+    let recFragWaits = 0;
+    const recFragWait = () => {
+      if (!recSegActive || seq !== recSegSeq || !recFragMode) return;
+      if (recFragGotData) return;
+      let playing = false;
+      try {
+        playing = !!video && !video.paused && video.readyState >= 2
+          && video.buffered && video.buffered.length > 0;
+      } catch (e) { playing = false; }
+      if (playing && recFragWaits < 2) {
+        recFragWaits++;
+        recFragTimer = setTimeout(recFragWait, 10000);
+        return;
+      }
+      if (playing) {
+        // Player is fine but hls.js gave us nothing to record in
+        // ~30s — fail cleanly rather than record the wrong content.
+        recStopSegment('error');
+        return;
+      }
+      recDetachFrag();
+      startSegmentPolling(url, seq);
+    };
+    recFragTimer = setTimeout(recFragWait, 10000);
+    return;
+  }
+  // No hls.js instance (native HLS / direct): polling is the only
+  // segment source available.
+  startSegmentPolling(url, seq);
+}
+async function startSegmentPolling(url, seq) {
+  // v2 polling path, used only when FRAG_LOADED capture is not
+  // available or produced nothing in 10s. Downloads the live-edge
+  // playlist segments, so the file can be a few seconds ahead of
+  // what the user sees — the status says so (recSegOffset).
+  if (!recSegActive || seq !== recSegSeq) return;
+  recSegPolling = true;
+  recSegSeen = new Set();
+  recSegFailCount = 0;
+  setStatus(S('recSegmentMode') + ' — ' + (recChannel ? recChannel.name : '') + ' · ' + S('recSegOffset'));
+  try {
+    let playlistUrl = url;
+    let text = await recFetchText(url);
+    if (seq !== recSegSeq || !recSegActive) return;
+    if (text.indexOf('#EXT-X-STREAM-INF') !== -1) {
+      const variant = recPickVariant(text, url);
+      if (!variant) throw new Error('no variant in master playlist');
+      playlistUrl = variant;
+      text = await recFetchText(variant);
+      if (seq !== recSegSeq || !recSegActive) return;
+    }
+    const parsed = recParseMedia(text, playlistUrl);
+    if (parsed.encrypted || parsed.fmp4) throw new Error('segment recording unsupported for this stream');
+    const mediaSegs = parsed.segments.filter((u) => u.toLowerCase().indexOf('.ts') !== -1);
+    if (!mediaSegs.length) throw new Error('no .ts segments in playlist');
+    // v4 DVR safety: download ONLY the tail of the playlist (~30s),
+    // never the whole list. Russia Today's media playlist holds
+    // ~10,800 segments (12 hours of DVR); downloading all of them
+    // used to produce a file of completely different content.
+    for (const u of mediaSegs.slice(-recSegTailCount(parsed.target))) {
+      if (seq !== recSegSeq || !recSegActive) return;
+      const res = await fetch(u);
+      if (!res || !res.ok) continue;
+      const buf = await res.arrayBuffer();
+      if (seq !== recSegSeq || !recSegActive) return;
+      if (!buf || !buf.byteLength) continue;
+      recSegSeen.add(u);
+      recChunks.push(buf);
+      recBytes += buf.byteLength;
+      updateRecBtn();
+    }
+    if (!recChunks.length) throw new Error('no segments downloaded');
+    recSegSchedule(playlistUrl, seq, Math.max(2000, (parsed.target || 6) * 1000));
+  } catch (e) {
+    if (seq !== recSegSeq) return; // stopped meanwhile — stay quiet
+    recDetachFrag();
+    recSegActive = false;
+    recSegPolling = false;
+    recSegSeq++;
+    if (recSegTimer) { clearTimeout(recSegTimer); recSegTimer = null; }
+    recChunks = [];
+    recBytes = 0;
+    recChannel = null;
+    updateRecBtn();
+    setStatus(S('recFail'), true);
+  }
+}
+if (recBtn) recBtn.addEventListener('click', () => {
+  if (recIsActive()) stopRecording('stop');
+  else startRecording();
+});
+window.addEventListener('beforeunload', (e) => {
+  if (recIsActive()) { e.preventDefault(); e.returnValue = ''; }
+});
 
 let deepLinkChannel = null;
 try {
@@ -1408,10 +2491,32 @@ let currentFail = null;
 // hls.js elsewhere, direct otherwise. Shared by play() (the master
 // URL) and cycleQuality() (a variant URL, or the master URL for
 // Auto), so there is ONE code path for both players.
+function preferNativeHls() {
+  // iPhone / iPad (incl. iPadOS desktop UA) and desktop Safari:
+  // native HLS needs no CORS, so keep it first there.
+  try {
+    const ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true;
+    if (/Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Android/.test(ua)) return true;
+  } catch (e) { /* no navigator */ }
+  return false;
+}
 function loadStream(url, seq) {
+  currentStreamUrl = url;
   const isHls = url.toLowerCase().includes('.m3u8');
   const failShort = () => { if (currentFail) currentFail(S('playFailShort')); };
-  if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
+  // Native HLS only where hls.js cannot run, or on Apple devices
+  // (iOS Safari / WKWebView). Android Chrome and recent desktop Chrome
+  // also answer canPlayType('…mpegurl') with "maybe", but native HLS
+  // there gives the recorder no hls.js fragments to anchor on and a
+  // capture stream that is often blocked — the recording then came
+  // from the live edge, ~15-30s away from the picture. hls.js first
+  // on those browsers; if hls.js cannot load the stream (no CORS)
+  // the ERROR handler below falls back to native playback.
+  const nativeOk = isHls && !!video.canPlayType('application/vnd.apple.mpegurl');
+  const hlsJsOk = isHls && window.Hls && window.Hls.isSupported();
+  if (nativeOk && (!hlsJsOk || preferNativeHls())) {
     // iOS Safari / WKWebView: native HLS needs NO CORS header, so
     // streams without Access-Control-Allow-Origin (e.g. GEM on
     // abntv.live) play here while hls.js would refuse them. Native
@@ -1419,7 +2524,7 @@ function loadStream(url, seq) {
     video.src = url;
     video.load();
     video.play().catch(failShort);
-  } else if (isHls && window.Hls && window.Hls.isSupported()) {
+  } else if (hlsJsOk) {
     hls = new window.Hls({ maxBufferLength: 30 });
     const inst = hls;
     hls.loadSource(url);
@@ -1430,6 +2535,17 @@ function loadStream(url, seq) {
     });
     hls.on(window.Hls.Events.ERROR, (_e, data) => {
       if (data.fatal && seq === playSeq) {
+        // hls.js could not load it (typically a stream without CORS)
+        // but the browser can play HLS natively: try that once.
+        if (nativeOk && !inst._nativeTried && (!data.type || data.type === window.Hls.ErrorTypes.NETWORK_ERROR)) {
+          inst._nativeTried = true;
+          try { inst.destroy(); } catch (e) { /* already dead */ }
+          if (hls === inst) hls = null;
+          video.src = url;
+          video.load();
+          video.play().catch(failShort);
+          return;
+        }
         if (currentFail) currentFail(S('playFail'));
         // Don't leave a dead instance attached to the video element.
         try { inst.destroy(); } catch (e) { /* already dead */ }
@@ -1445,6 +2561,8 @@ function loadStream(url, seq) {
 
 function cycleQuality() {
   if (qualityLevels.length <= 1 || !currentChannel) return;
+  // Changing the stream variant ends any in-progress recording.
+  if (recIsActive()) stopRecording('change');
   if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
@@ -1459,6 +2577,8 @@ function cycleQuality() {
 
 function play(c, keepTried) {
   const seq = ++playSeq;
+  // A new channel ends any in-progress recording (its part is downloaded).
+  if (recIsActive()) stopRecording('change');
   currentChannel = c;
   // Fresh tap on a channel starts a new attempt set; «منبع دیگه»
   // keeps the tried list so it never replays a dead stream.
@@ -1491,6 +2611,7 @@ function play(c, keepTried) {
   // previous stream must not blank the current one.
   const fail = (msg) => {
     if (seq !== playSeq) return;
+    if (recIsActive()) stopRecording('error');
     if (pseudoFs) exitPseudoFullscreen();
     hideAudioOverlay();
     idleOverlay.hidden = false;
