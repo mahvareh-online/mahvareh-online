@@ -5,7 +5,7 @@
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>
     <icon src="icon.png"/>
-    <name>ماهواره آنلاین</name>
+    <name>Mahvareh Online</name>
     <description>پخش زنده‌ی شبکه‌های ماهواره‌ای — بدون دیش، فقط با اینترنت.</description>
     <access origin="*" subdomains="true"/>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>

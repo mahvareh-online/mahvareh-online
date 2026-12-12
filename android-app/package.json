@@ -2,7 +2,7 @@
   "name": "mahvareh-online-android",
   "version": "1.0.0",
   "private": true,
-  "description": "ماهواره آنلاین — Capacitor Android (phone + Android TV) shell around the web UI",
+  "description": "Mahvareh Online — Capacitor Android (phone + Android TV) shell around the web UI",
   "scripts": {
     "sync-www": "node scripts/sync-www.mjs",
     "patch-android": "node scripts/patch-android.mjs",

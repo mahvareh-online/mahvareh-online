@@ -1,4 +1,4 @@
-# ماهواره آنلاین — Samsung Tizen TV
+# Mahvareh Online — Samsung Tizen TV
 
 نسخه‌ی وب تلویزیون (`../static/tv`) به‌صورت وب‌اپ Tizen: `config.xml` +
 فایل‌های رابط TV. با `node sync.mjs` از روی `static/` بازتولید می‌شود.

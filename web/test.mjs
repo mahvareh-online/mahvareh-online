@@ -414,12 +414,12 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     detectFn.includes('localStorage.getItem(LANG_KEY)'));
 }
 
-// --- Brand name: ماهواره آنلاین ---
+// --- Brand name: Mahvareh Online ---
 {
   const manifest = JSON.parse(readFileSync(join(STATIC, 'manifest.webmanifest'), 'utf-8'));
-  check('brand: manifest name is ماهواره آنلاین', manifest.name === 'ماهواره آنلاین');
-  check('brand: manifest short_name is ماهواره آنلاین', manifest.short_name === 'ماهواره آنلاین');
-  check('brand: fa brandTitle is ماهواره آنلاین', appSrc.includes("brandTitle: 'ماهواره آنلاین'"));
+  check('brand: manifest name is Mahvareh Online', manifest.name === 'Mahvareh Online');
+  check('brand: manifest short_name is Mahvareh Online', manifest.short_name === 'Mahvareh Online');
+  check('brand: brandTitle is Mahvareh Online in all languages', (appSrc.match(/brandTitle: 'Mahvareh Online'/g) || []).length === 5);
   const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   check('brand: no ماهواره زنده left in the app shell',
     !indexHtml.includes('ماهواره زنده') && !manifest.name.includes('ماهواره زنده')
@@ -526,7 +526,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v16-sticky-error', swSrc.includes("CACHE = 'mahvareh-v16-sticky-error'"));
+  check('PWA: sw cache bumped to mahvareh-v17-rename', swSrc.includes("CACHE = 'mahvareh-v17-rename'"));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.

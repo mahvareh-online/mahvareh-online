@@ -1,4 +1,4 @@
-// ماهواره آنلاین — TV version (smart TVs, D-pad / remote only).
+// Mahvareh Online — TV version (smart TVs, D-pad / remote only).
 // Fully static, no backend, no Telegram. Same data as the phone app:
 // data.js (FEEDS + parseM3u + buildFeedRows + filters) is shared, and
 // the playlists are fetched directly in the browser (iptv-org,
@@ -49,7 +49,7 @@ function sendEvent(name) {
 // TV-only keys (back, hint). Default language is Persian.
 const I18N = {
   fa: {
-    brandTitle: 'ماهواره آنلاین',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
     statusPick: 'یه شبکه رو انتخاب کن',
     favChip: '⭐ علاقه‌مندی‌ها',
@@ -81,7 +81,7 @@ const I18N = {
     searchClear: 'پاک کردن جستجو',
   },
   en: {
-    brandTitle: 'Watch Satellite TV',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'Live satellite TV channels, no dish',
     statusPick: 'Pick a channel',
     favChip: '⭐ Favorites',
@@ -113,7 +113,7 @@ const I18N = {
     searchClear: 'Clear search',
   },
   zh: {
-    brandTitle: '卫星直播',
+    brandTitle: 'Mahvareh Online',
     brandSub: '卫星电视频道直播，无需卫星锅',
     statusPick: '选择一个频道',
     favChip: '⭐ 收藏',
@@ -145,7 +145,7 @@ const I18N = {
     searchClear: '清除搜索',
   },
   ar: {
-    brandTitle: 'البث الفضائي المباشر',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     statusPick: 'اختر قناة',
     favChip: '⭐ المفضلة',
@@ -177,7 +177,7 @@ const I18N = {
     searchClear: 'مسح البحث',
   },
   ru: {
-    brandTitle: 'Спутниковое ТВ',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     statusPick: 'Выберите канал',
     favChip: '⭐ Избранное',

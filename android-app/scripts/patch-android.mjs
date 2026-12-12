@@ -44,8 +44,8 @@ writeFileSync(manifestPath, m);
 const stringsPath = join(main, 'res', 'values', 'strings.xml');
 if (existsSync(stringsPath)) {
   let s = readFileSync(stringsPath, 'utf8');
-  s = s.replace(/(<string name="app_name">)[^<]*(<\/string>)/, '$1ماهواره آنلاین$2');
-  s = s.replace(/(<string name="title_activity_main">)[^<]*(<\/string>)/, '$1ماهواره آنلاین$2');
+  s = s.replace(/(<string name="app_name">)[^<]*(<\/string>)/, '$1Mahvareh Online$2');
+  s = s.replace(/(<string name="title_activity_main">)[^<]*(<\/string>)/, '$1Mahvareh Online$2');
   writeFileSync(stringsPath, s);
 }
 

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.mahvareh.watchtv',
-  appName: 'ماهواره آنلاین',
+  appName: 'Mahvareh Online',
   webDir: 'www',
   server: {
     // Keep the WebView on the bundled UI; stream/playlist traffic goes

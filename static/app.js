@@ -1,4 +1,4 @@
-// Watch Satellite TV — FULLY STATIC front-end (2026-12-01).
+// Mahvareh Online — FULLY STATIC front-end (2026-12-01).
 // No backend, no /api/*, no Telegram Serverless, no initData, no auth.
 // The app fetches the public playlists DIRECTLY in the browser and
 // parses them client-side (data.js: FEEDS + parseM3u + filters). Both
@@ -94,7 +94,7 @@ function sendEvent(name) {
 
 const I18N = {
   fa: {
-    brandTitle: 'ماهواره آنلاین',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
     idleText: 'برای تماشا، یه شبکه رو انتخاب کن',
     reportBtn: 'پخش نمی‌شه؟ گزارش بده',
@@ -157,12 +157,12 @@ const I18N = {
     installIosTitle: 'نصب روی آیفون',
     installIosStep1: 'دکمه‌ی Share (مربع با فلش به بالا) رو بزن',
     installIosStep2: 'گزینه‌ی «Add to Home Screen» رو انتخاب کن',
-    installIosStep3: 'دکمه‌ی Add رو بزن — آیکون ماهواره آنلاین میاد روی هوم‌اسکرین',
+    installIosStep3: 'دکمه‌ی Add رو بزن — آیکون Mahvareh Online میاد روی هوم‌اسکرین',
     installAndroidHint: 'برای نصب، از منوی مرورگر گزینه‌ی «Install app» رو بزن',
     installClose: 'باشه',
   },
   en: {
-    brandTitle: 'Watch Satellite TV',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'Live satellite TV channels, no dish',
     idleText: 'Pick a channel to watch',
     reportBtn: 'Not playing? Report it',
@@ -225,12 +225,12 @@ const I18N = {
     installIosTitle: 'Install on iPhone',
     installIosStep1: 'Tap the Share button (square with an arrow pointing up)',
     installIosStep2: 'Choose “Add to Home Screen”',
-    installIosStep3: 'Tap Add — the Satellite Online icon appears on your home screen',
+    installIosStep3: 'Tap Add — the Mahvareh Online icon appears on your home screen',
     installAndroidHint: 'To install, open the browser menu and choose “Install app”',
     installClose: 'Got it',
   },
   zh: {
-    brandTitle: '卫星直播',
+    brandTitle: 'Mahvareh Online',
     brandSub: '卫星电视频道直播，无需卫星锅',
     idleText: '选择一个频道开始观看',
     reportBtn: '无法播放？请报告',
@@ -293,12 +293,12 @@ const I18N = {
     installIosTitle: '在 iPhone 上安装',
     installIosStep1: '点击分享按钮（带向上箭头的方框）',
     installIosStep2: '选择“添加到主屏幕”',
-    installIosStep3: '点击“添加”——“卫星在线”图标会出现在主屏幕上',
+    installIosStep3: '点击“添加”——“Mahvareh Online”图标会出现在主屏幕上',
     installAndroidHint: '要安装，请打开浏览器菜单并选择“安装应用”',
     installClose: '知道了',
   },
   ar: {
-    brandTitle: 'البث الفضائي المباشر',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     idleText: 'اختر قناة للمشاهدة',
     reportBtn: 'لا يعمل؟ أبلغ عنه',
@@ -361,12 +361,12 @@ const I18N = {
     installIosTitle: 'التثبيت على آيفون',
     installIosStep1: 'اضغط على زر المشاركة (مربع بسهم لأعلى)',
     installIosStep2: 'اختر «إضافة إلى الشاشة الرئيسية»',
-    installIosStep3: 'اضغط «إضافة» — ستظهر أيقونة «الأقمار الصناعية أونلاين» على شاشتك الرئيسية',
+    installIosStep3: 'اضغط «إضافة» — ستظهر أيقونة «Mahvareh Online» على شاشتك الرئيسية',
     installAndroidHint: 'للتثبيت، افتح قائمة المتصفح واختر «تثبيت التطبيق»',
     installClose: 'حسنًا',
   },
   ru: {
-    brandTitle: 'Спутниковое ТВ',
+    brandTitle: 'Mahvareh Online',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     idleText: 'Выберите канал для просмотра',
     reportBtn: 'Не работает? Сообщить',
@@ -429,7 +429,7 @@ const I18N = {
     installIosTitle: 'Установка на iPhone',
     installIosStep1: 'Нажмите кнопку «Поделиться» (квадрат со стрелкой вверх)',
     installIosStep2: 'Выберите «На экран „Домой“»',
-    installIosStep3: 'Нажмите «Добавить» — значок «Спутник онлайн» появится на главном экране',
+    installIosStep3: 'Нажмите «Добавить» — значок «Mahvareh Online» появится на главном экране',
     installAndroidHint: 'Чтобы установить, откройте меню браузера и выберите «Установить приложение»',
     installClose: 'Понятно',
   },
