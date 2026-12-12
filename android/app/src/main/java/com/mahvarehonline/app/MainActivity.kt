@@ -1,7 +1,6 @@
 package com.mahvarehonline.app
 
 import android.app.PictureInPictureParams
-import android.app.UiModeManager
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -64,13 +63,8 @@ class MainActivity : BridgeActivity() {
     private var isPlayerSessionActive = false
     private var currentSafeInsets = SafeInsets()
 
-    val isAndroidTv: Boolean by lazy {
-        val uiModeManager = getSystemService(UI_MODE_SERVICE) as? UiModeManager
-        val isTvMode = uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
-        val hasLeanback = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-        val noTouch = !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-        isTvMode || hasLeanback || noTouch
-    }
+    val isAndroidTv: Boolean
+        get() = BuildConfig.IS_TV_FLAVOR
 
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(NativeMediaPlugin::class.java)

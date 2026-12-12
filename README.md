@@ -65,11 +65,13 @@ npm run build
 
 ### اپلیکیشن اندروید و Android TV
 
-یه فایل APK واحد هم روی گوشی/تبلت اندروید کار می‌کنه و هم روی Android TV (به‌صورت خودکار رابط ۱۰ فوتی `/tv/` و لانچر Leanback رو باز می‌کنه).
+پروژه دو فایل APK مجزا تولید می‌کنه:
+- **نسخه‌ی موبایل و تبلت (`mobile` — `com.mahvarehonline.app`):** رابط لمسی، تصویر در تصویر (PiP) و مدیریت نوارهای سیستم (Gesture / سه‌دکمه‌ای / تمام‌صفحه).
+- **نسخه‌ی اندروید TV (`tv` — `com.mahvarehonline.app.tv`):** رابط ۱۰ فوتی `/tv/`، لانچر و بنر Leanback، نمایش افقی و کنترل کامل با ریموت (سازگار با Android TV، Google TV و باکس‌های AOSP).
 
 **بیلد خودکار با GitHub Actions (بدون نیاز به نصب Android Studio):**
-1. بعد از Push روی شاخه‌ی `main` (یا اجرای دستی از تب **Actions ← Build Android & Android TV APK ← Run workflow**)، بیلد به‌صورت خودکار با JDK 21 و Android SDK انجام می‌شه.
-2. از بخش **Artifacts** فایل `mahvareh-online-android-apk` رو دانلود و نصب کن.
+1. بعد از Push روی شاخه‌ی `main`، تگ نسخه‌ای مثل `v1.0.0`، یا اجرای دستی از تب **Actions ← Build Android & Android TV APK ← Run workflow**، هر دو نسخه‌ی موبایل و Android TV به‌صورت خودکار با JDK 21 و Android SDK ساخته می‌شن.
+2. هر دو فایل APK مستقیم توی بخش **Releases** مخزن (زیر تگ `latest` یا تگ نسخه‌ای که پوش کردی) منتشر می‌شن و علاوه بر اون تا ۳۰ روز توی بخش **Artifacts** همون اجرا (`mahvareh-online-mobile-apk` و `mahvareh-online-android-tv-apk`) هم در دسترس هستن.
 3. برای بیلد `release` امضاشده می‌تونی سکرت‌های `ANDROID_KEYSTORE_BASE64`، `ANDROID_KEYSTORE_PASSWORD`، `ANDROID_KEY_ALIAS` و `ANDROID_KEY_PASSWORD` رو توی تنظیمات مخزن ست کنی.
 
 **بیلد محلی (Android Studio / Gradle — نیازمند JDK 21 و Node 22+):**
@@ -78,10 +80,12 @@ npm run build
 npm install
 npm run test:native        # اجرای تست‌های واحد پل نیتیو
 npm run android:sync       # بیلد وب/TV و همگام‌سازی با پوشه android/
-cd android && ./gradlew assembleDebug
+cd android && ./gradlew assembleMobileDebug assembleTvDebug
 ```
 
-فایل خروجی توی `android/app/build/outputs/apk/debug/app-debug.apk` ساخته می‌شه (یا می‌تونی پوشه‌ی `android/` رو مستقیم توی Android Studio باز و بیلد کنی).
+فایل‌های خروجی توی این مسیرها ساخته می‌شن (یا می‌تونی پوشه‌ی `android/` رو مستقیم توی Android Studio باز کنی و flavor مورد نظرت رو انتخاب کنی):
+- موبایل: `android/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk`
+- اندروید TV: `android/app/build/outputs/apk/tv/debug/app-tv-debug.apk`
 
 ### ربات تلگرام (tgcloud)
 

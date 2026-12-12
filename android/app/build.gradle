@@ -20,6 +20,23 @@ android {
     kotlinOptions {
         jvmTarget = '21'
     }
+    buildFeatures {
+        buildConfig true
+    }
+    flavorDimensions += ["device"]
+    productFlavors {
+        mobile {
+            dimension "device"
+            buildConfigField "boolean", "IS_TV_FLAVOR", "false"
+            buildConfigField "String", "DEVICE_FLAVOR", "\"mobile\""
+        }
+        tv {
+            dimension "device"
+            applicationIdSuffix ".tv"
+            buildConfigField "boolean", "IS_TV_FLAVOR", "true"
+            buildConfigField "String", "DEVICE_FLAVOR", "\"tv\""
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
@@ -53,8 +70,8 @@ dependencies {
     implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
 
-    // Android TV Leanback compatibility
-    implementation "androidx.leanback:leanback:$androidxLeanbackVersion"
+    // Android TV Leanback compatibility (bundled only in the tv flavor)
+    tvImplementation "androidx.leanback:leanback:$androidxLeanbackVersion"
 
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

@@ -217,8 +217,11 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
     'android/variables.gradle',
     'android/app/build.gradle',
     'android/app/src/main/AndroidManifest.xml',
+    'android/app/src/mobile/AndroidManifest.xml',
+    'android/app/src/tv/AndroidManifest.xml',
+    'android/app/src/tv/res/values/strings.xml',
+    'android/app/src/tv/res/drawable/tv_banner.png',
     'android/app/src/main/res/xml/network_security_config.xml',
-    'android/app/src/main/res/drawable/tv_banner.png',
     'android/app/src/main/java/com/mahvarehonline/app/MainActivity.kt',
     'android/app/src/main/java/com/mahvarehonline/app/PlaybackService.kt',
     'android/app/src/main/java/com/mahvarehonline/app/NativeMediaPlugin.kt',
@@ -239,28 +242,40 @@ test('Android Capacitor + Kotlin native project integrity checks', () => {
     'Old io.github.mahvarehonline.app package directory must be removed',
   );
 
-  const manifest = readFileSync(join(ANDROID, 'app/src/main/AndroidManifest.xml'), 'utf-8');
-  assert.match(manifest, /android\.intent\.category\.LEANBACK_LAUNCHER/);
-  assert.match(manifest, /android\.hardware\.touchscreen[\s\S]*android:required="false"/);
-  assert.match(manifest, /android:supportsPictureInPicture="true"/);
-  assert.match(manifest, /android:usesCleartextTraffic="true"/);
-  assert.match(manifest, /android:banner="@drawable\/tv_banner"/);
-  assert.match(manifest, /\.PlaybackService/);
+  const mainManifest = readFileSync(join(ANDROID, 'app/src/main/AndroidManifest.xml'), 'utf-8');
+  assert.match(mainManifest, /android:usesCleartextTraffic="true"/);
+  assert.match(mainManifest, /\.PlaybackService/);
+  assert.match(mainManifest, /\$\{applicationId\}\.fileprovider/);
+
+  const mobileManifest = readFileSync(join(ANDROID, 'app/src/mobile/AndroidManifest.xml'), 'utf-8');
+  assert.match(mobileManifest, /android\.intent\.category\.LAUNCHER/);
+  assert.match(mobileManifest, /android:supportsPictureInPicture="true"/);
+  assert.doesNotMatch(mobileManifest, /LEANBACK_LAUNCHER/);
+
+  const tvManifest = readFileSync(join(ANDROID, 'app/src/tv/AndroidManifest.xml'), 'utf-8');
+  assert.match(tvManifest, /android\.intent\.category\.LEANBACK_LAUNCHER/);
+  assert.match(tvManifest, /android\.hardware\.touchscreen[\s\S]*android:required="false"/);
+  assert.match(tvManifest, /android:banner="@drawable\/tv_banner"/);
+  assert.match(tvManifest, /android:screenOrientation="landscape"/);
 
   const appGradle = readFileSync(join(ANDROID, 'app/build.gradle'), 'utf-8');
   assert.match(appGradle, /applicationId\s+"com\.mahvarehonline\.app"/);
+  assert.match(appGradle, /buildConfig\s+true/);
+  assert.match(appGradle, /productFlavors\s*\{/);
+  assert.match(appGradle, /applicationIdSuffix\s+"\.tv"/);
+  assert.match(appGradle, /IS_TV_FLAVOR/);
   assert.match(appGradle, /org\.jetbrains\.kotlin\.android/);
   assert.match(appGradle, /media3-exoplayer-hls/);
   assert.match(appGradle, /media3-exoplayer-dash/);
   assert.match(appGradle, /media3-session/);
   assert.match(appGradle, /media3-datasource-okhttp/);
-  assert.match(appGradle, /androidx\.leanback:leanback/);
+  assert.match(appGradle, /tvImplementation\s+"androidx\.leanback:leanback/);
 
   const mainKt = readFileSync(join(ANDROID, 'app/src/main/java/com/mahvarehonline/app/MainActivity.kt'), 'utf-8');
   assert.match(mainKt, /package com\.mahvarehonline\.app/);
   assert.match(mainKt, /registerPlugin\(NativeMediaPlugin::class\.java\)/);
   assert.match(mainKt, /dispatchKeyEvent/);
-  assert.match(mainKt, /FEATURE_LEANBACK/);
+  assert.match(mainKt, /BuildConfig\.IS_TV_FLAVOR/);
   assert.match(mainKt, /\/tv\/index\.html/);
   assert.match(mainKt, /WindowCompat\.setDecorFitsSystemWindows/);
   assert.match(mainKt, /BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE/);

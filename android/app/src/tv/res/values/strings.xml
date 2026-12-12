@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ماهواره آنلاین TV</string>
+    <string name="title_activity_main">ماهواره آنلاین TV</string>
+    <string name="package_name">com.mahvarehonline.app.tv</string>
+    <string name="custom_url_scheme">com.mahvarehonline.app.tv</string>
+</resources>

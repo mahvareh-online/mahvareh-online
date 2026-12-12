@@ -11,10 +11,22 @@ on:
         options:
           - debug
           - release
+      publish_release:
+        description: "Publish both Mobile & Android TV APKs to GitHub Releases"
+        required: false
+        default: true
+        type: boolean
+      release_tag:
+        description: "GitHub Release tag (leave as 'latest' to update the rolling release, or enter e.g. v1.0.0)"
+        required: false
+        default: "latest"
+        type: string
   push:
     branches:
       - main
       - master
+    tags:
+      - "v*"
     paths:
       - "static/**"
       - "web/**"
@@ -33,7 +45,7 @@ on:
       - "package.json"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -77,12 +89,12 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK
+      - name: Build Debug APKs (Mobile + Android TV)
         if: ${{ inputs.build_type != 'release' }}
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleMobileDebug assembleTvDebug --no-daemon --stacktrace
 
-      - name: Build Release APK (unsigned or signed via repository secrets)
+      - name: Build Release APKs (Mobile + Android TV, unsigned or signed via secrets)
         if: ${{ inputs.build_type == 'release' }}
         working-directory: android
         env:
@@ -91,39 +103,110 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleMobileRelease assembleTvRelease --no-daemon --stacktrace
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
             echo "$KEYSTORE_B64" | base64 --decode > release.keystore
             APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
             ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n 1)
-            "$ZIPALIGN" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app/build/outputs/apk/release/app-release-aligned.apk
-            "$APKSIGNER" sign \
-              --ks release.keystore \
-              --ks-pass "pass:$KEYSTORE_PASS" \
-              --ks-key-alias "$KEY_ALIAS" \
-              --key-pass "pass:$KEY_PASS" \
-              --out app/build/outputs/apk/release/mahvareh-online-release.apk \
-              app/build/outputs/apk/release/app-release-aligned.apk
-            rm -f release.keystore app/build/outputs/apk/release/app-release-aligned.apk
+            for FLAVOR in mobile tv; do
+              IN_APK="app/build/outputs/apk/${FLAVOR}/release/app-${FLAVOR}-release-unsigned.apk"
+              ALIGNED_APK="app/build/outputs/apk/${FLAVOR}/release/app-${FLAVOR}-release-aligned.apk"
+              OUT_APK="app/build/outputs/apk/${FLAVOR}/release/mahvareh-online-${FLAVOR}-release.apk"
+              "$ZIPALIGN" -f -p 4 "$IN_APK" "$ALIGNED_APK"
+              "$APKSIGNER" sign \
+                --ks release.keystore \
+                --ks-pass "pass:$KEYSTORE_PASS" \
+                --ks-key-alias "$KEY_ALIAS" \
+                --key-pass "pass:$KEY_PASS" \
+                --out "$OUT_APK" \
+                "$ALIGNED_APK"
+              rm -f "$ALIGNED_APK"
+            done
+            rm -f release.keystore
           fi
 
-      - name: Prepare APK artifact
+      - name: Prepare Mobile & Android TV APK artifacts
         run: |
-          mkdir -p artifacts
-          if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
-            cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/mahvareh-online-android-tv-debug.apk
+          mkdir -p artifacts/mobile artifacts/tv
+          # Debug APKs
+          if [ -f android/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk ]; then
+            cp android/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk artifacts/mobile/mahvareh-online-mobile-debug.apk
           fi
-          if [ -f android/app/build/outputs/apk/release/mahvareh-online-release.apk ]; then
-            cp android/app/build/outputs/apk/release/mahvareh-online-release.apk artifacts/mahvareh-online-android-tv-release.apk
-          elif [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release-unsigned.apk artifacts/mahvareh-online-android-tv-release-unsigned.apk
+          if [ -f android/app/build/outputs/apk/tv/debug/app-tv-debug.apk ]; then
+            cp android/app/build/outputs/apk/tv/debug/app-tv-debug.apk artifacts/tv/mahvareh-online-android-tv-debug.apk
           fi
-          ls -lh artifacts/
+          # Release APKs (signed or unsigned)
+          if [ -f android/app/build/outputs/apk/mobile/release/mahvareh-online-mobile-release.apk ]; then
+            cp android/app/build/outputs/apk/mobile/release/mahvareh-online-mobile-release.apk artifacts/mobile/mahvareh-online-mobile-release.apk
+          elif [ -f android/app/build/outputs/apk/mobile/release/app-mobile-release-unsigned.apk ]; then
+            cp android/app/build/outputs/apk/mobile/release/app-mobile-release-unsigned.apk artifacts/mobile/mahvareh-online-mobile-release-unsigned.apk
+          fi
+          if [ -f android/app/build/outputs/apk/tv/release/mahvareh-online-tv-release.apk ]; then
+            cp android/app/build/outputs/apk/tv/release/mahvareh-online-tv-release.apk artifacts/tv/mahvareh-online-android-tv-release.apk
+          elif [ -f android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk ]; then
+            cp android/app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk artifacts/tv/mahvareh-online-android-tv-release-unsigned.apk
+          fi
+          ls -lh artifacts/mobile/ artifacts/tv/
 
-      - name: Upload APK artifact
+      - name: Upload Mobile APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: mahvareh-online-android-apk
-          path: artifacts/*.apk
+          name: mahvareh-online-mobile-apk
+          path: artifacts/mobile/*.apk
           retention-days: 30
           if-no-files-found: error
+
+      - name: Upload Android TV APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: mahvareh-online-android-tv-apk
+          path: artifacts/tv/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish Mobile & Android TV APKs to GitHub Release
+        if: >-
+          github.event_name != 'pull_request' &&
+          (github.event_name != 'workflow_dispatch' || inputs.publish_release != false)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_RELEASE_TAG}" ]; then
+            TAG="${INPUT_RELEASE_TAG}"
+          else
+            TAG="latest"
+          fi
+
+          if [ "$TAG" = "latest" ]; then
+            TITLE="ماهواره آنلاین — آخرین نسخه (موبایل و اندروید TV)"
+          else
+            TITLE="ماهواره آنلاین ${TAG} (موبایل و اندروید TV)"
+          fi
+
+          NOTES=$(cat <<'EOF'
+          نسخه‌های جداگانه‌ی اپلیکیشن **ماهواره آنلاین** برای موبایل و اندروید TV:
+
+          - **موبایل و تبلت (`mahvareh-online-mobile-*.apk`)** — پکیج `com.mahvarehonline.app`
+          - **اندروید TV و تی‌وی‌باکس (`mahvareh-online-android-tv-*.apk`)** — پکیج `com.mahvarehonline.app.tv`
+
+          فایل APK متناسب با دستگاه خود را مستقیم دانلود و نصب کنید.
+          EOF
+          )
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$TAG" = "latest" ]; then
+              gh release view "$TAG" --json assets --jq '.assets[].name' | while IFS= read -r ASSET; do
+                [ -n "$ASSET" ] && gh release delete-asset "$TAG" "$ASSET" --yes || true
+              done
+            fi
+            gh release upload "$TAG" artifacts/mobile/*.apk artifacts/tv/*.apk --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" artifacts/mobile/*.apk artifacts/tv/*.apk \
+              --target "$GITHUB_SHA" \
+              --title "$TITLE" \
+              --notes "$NOTES"
+          fi
