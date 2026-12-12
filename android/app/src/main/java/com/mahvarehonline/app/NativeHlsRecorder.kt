@@ -76,8 +76,8 @@ class NativeHlsRecorder(
                         // Prevent unbounded memory growth on long recordings
                         if (seenSegments.size > 400) {
                             val toDrop = seenSegments.size - 200
-                            val it = seenSegments.iterator()
-                            repeat(toDrop) { if (it.hasNext()) { it.next(); it.remove() } }
+                            val iter = seenSegments.iterator()
+                            repeat(toDrop) { if (iter.hasNext()) { iter.next(); iter.remove() } }
                         }
                         failCount = 0
                         delay(max(2_000L, parsed.targetDuration * 1_000L))
