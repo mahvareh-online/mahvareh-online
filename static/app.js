@@ -559,6 +559,16 @@ const continueTitleEl = document.getElementById('continueTitle');
 const continueRow = document.getElementById('continueRow');
 const npEpgEl = document.getElementById('npEpg');
 
+// Player tool buttons carry an inline SVG icon + a .btn-label span
+// (index.html); label updates must never wipe the icon, so they go
+// through here instead of btn.textContent.
+function setBtnLabel(btn, text) {
+  if (!btn) return;
+  const label = btn.querySelector('.btn-label');
+  if (label) label.textContent = text;
+  else btn.textContent = text;
+}
+
 // Fullscreen: the native fullscreen button is dead inside Telegram's
 // Android WebView (the WebView never implements the fullscreen API, so
 // Chromium greys the button out). This custom button tries real
@@ -570,7 +580,7 @@ let pseudoFs = false;
 
 function syncFsBtn() {
   const active = pseudoFs || !!document.fullscreenElement;
-  fsBtn.textContent = active ? '✕' : '⛶';
+  fsBtn.classList.toggle('is-fullscreen', active);
   fsBtn.setAttribute('aria-label', active ? S('fsExit') : S('fsEnter'));
 }
 
@@ -888,13 +898,13 @@ function applyLang(l) {
   document.getElementById('idleText').textContent = S('idleText');
   reportBtn.textContent = S('reportBtn');
   altBtn.textContent = S('tryOther');
-  if (vlcBtn) { vlcBtn.textContent = '▶ ' + S('vlcLabel'); vlcBtn.setAttribute('aria-label', S('vlcLabel')); }
+  if (vlcBtn) { setBtnLabel(vlcBtn, S('vlcLabel')); vlcBtn.setAttribute('aria-label', S('vlcLabel')); }
   if (vlcFailBtn) { vlcFailBtn.textContent = '▶ ' + S('vlcLabel'); vlcFailBtn.setAttribute('aria-label', S('vlcLabel')); }
   if (proxyFailBtn) { proxyFailBtn.textContent = '▶ ' + S('proxyLabel'); proxyFailBtn.setAttribute('aria-label', S('proxyLabel')); }
   if (reportFailBtn) reportFailBtn.textContent = S('reportShort');
-  if (audioBtn) { audioBtn.textContent = '🎧 ' + S('audioOnly'); audioBtn.setAttribute('aria-label', S('audioOnly')); }
+  if (audioBtn) { setBtnLabel(audioBtn, S('audioOnly')); audioBtn.setAttribute('aria-label', S('audioOnly')); }
   if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
-  if (shareBtn) { shareBtn.textContent = '↗ ' + S('shareLabel'); shareBtn.setAttribute('aria-label', S('shareLabel')); }
+  if (shareBtn) { setBtnLabel(shareBtn, S('shareLabel')); shareBtn.setAttribute('aria-label', S('shareLabel')); }
   if (recBtn) updateRecBtn();
   updateSubtitleBtn();
   renderSubtitleSettings();
@@ -1242,10 +1252,10 @@ function updateSleepBtn() {
   if (!sleepBtn) return;
   sleepBtn.setAttribute('aria-label', S('sleepLabel'));
   if (!sleepEndsAt) {
-    sleepBtn.textContent = '⏰ ' + S('sleepOff');
+    setBtnLabel(sleepBtn, S('sleepOff'));
     sleepBtn.classList.remove('on');
   } else {
-    sleepBtn.textContent = '⏰ ' + fmtRemaining(sleepEndsAt - Date.now());
+    setBtnLabel(sleepBtn, fmtRemaining(sleepEndsAt - Date.now()));
     sleepBtn.classList.add('on');
   }
 }
@@ -1288,7 +1298,6 @@ const PIP_SUPPORTED = !!((document.pictureInPictureEnabled && video.requestPictu
   || (video.webkitSupportsPresentationMode && typeof video.webkitSetPresentationMode === 'function'));
 if (pipBtn) {
   pipBtn.hidden = !PIP_SUPPORTED;
-  pipBtn.textContent = '⧉';
   pipBtn.addEventListener('click', async () => {
     try {
       if (document.pictureInPictureElement) {
@@ -1587,9 +1596,9 @@ function subtitleSupported() {
 function updateSubtitleBtn() {
   if (!subtitleBtn) return;
   const active = subState === 'loading' || subState === 'on';
-  subtitleBtn.textContent = subState === 'loading'
-    ? 'CC ' + num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%')
-    : 'CC ' + S('subtitleLabel');
+  setBtnLabel(subtitleBtn, subState === 'loading'
+    ? num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%')
+    : S('subtitleLabel'));
   subtitleBtn.setAttribute('aria-label', S('subtitleLabel'));
   subtitleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
   subtitleBtn.classList.toggle('on', active);
@@ -1846,7 +1855,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=34', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=35', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2624,12 +2633,12 @@ function recIsActive() { return !!recRecorder || recSegActive; }
 function updateRecBtn() {
   if (!recBtn) return;
   if (recIsActive()) {
-    recBtn.textContent = '● ' + recFmtTime(Date.now() - recStartedAt) + ' · ' + recFmtSize(recBytes);
+    setBtnLabel(recBtn, recFmtTime(Date.now() - recStartedAt) + ' · ' + recFmtSize(recBytes));
     recBtn.setAttribute('aria-label', S('recStop'));
     recBtn.classList.add('on');
     recBtn.classList.add('rec-on');
   } else {
-    recBtn.textContent = '● ' + S('recLabel');
+    setBtnLabel(recBtn, S('recLabel'));
     recBtn.setAttribute('aria-label', S('recLabel'));
     recBtn.classList.remove('on');
     recBtn.classList.remove('rec-on');
@@ -3824,7 +3833,7 @@ function updateQualityBtn() {
     return;
   }
   qualityBtn.hidden = false;
-  qualityBtn.textContent = qualityLabel();
+  setBtnLabel(qualityBtn, qualityLabel());
 }
 
 function resetQuality() {
@@ -4150,7 +4159,6 @@ function play(c, keepTried) {
   nowPlayingEl.hidden = false;
   npNameEl.textContent = displayChannelName(c);
   npGroupEl.textContent = c.group || '';
-  favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   idleOverlay.hidden = true;
   fsBtn.hidden = false;
@@ -4340,7 +4348,7 @@ function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
   else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null });
   if (currentChannel && currentChannel.id === c.id) {
-    favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
+    favBtn.classList.toggle('fav', favorites.has(c.id));
   }
   saveFavorites();
   renderList();

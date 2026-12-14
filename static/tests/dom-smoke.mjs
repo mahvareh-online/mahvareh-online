@@ -31,7 +31,7 @@ function makeEl(tag = 'div') {
     style: {},
     dataset: {},
     classList: { add() {}, remove() {}, toggle() {} },
-    textContent: '',
+    _text: '',
     value: '',
     hidden: false,
     src: '',
@@ -52,6 +52,13 @@ function makeEl(tag = 'div') {
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
+    querySelector(sel) {
+      if (sel === '.btn-label') {
+        if (!this._label) this._label = makeEl('span');
+        return this._label;
+      }
+      return null;
+    },
     querySelectorAll(sel) {
       if (sel === '[data-sub-size]') {
         if (!this._sizeBtns) {
@@ -69,6 +76,10 @@ function makeEl(tag = 'div') {
     canPlayType(t) { return String(t).includes('mpegurl') ? 'maybe' : ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
+  Object.defineProperty(el, 'textContent', {
+    get() { return el._text + (el._label ? el._label.textContent : ''); },
+    set(v) { el._text = String(v); },
+  });
   Object.defineProperty(el, 'innerHTML', {
     get() { return el._innerHTML; },
     set(v) { el._innerHTML = v; el.children = []; },
@@ -376,7 +387,7 @@ sandbox.fetch = realFetch;
 check('history: play recorded to localStorage', (store.get('msat_history_v1') || '').includes('جم') || (store.get('msat_history_v1') || '').length > 10);
 check('history: continue row rendered', getEl('continueSection').hidden === false && getEl('continueRow').children.length > 0);
 check('sleep: cycle arms 15 min', (ev('cycleSleep()'), ev('sleepEndsAt') > Date.now()));
-check('sleep: button shows remaining', /⏰ \d+:\d{2}/.test(getEl('sleepBtn').textContent), getEl('sleepBtn').textContent);
+check('sleep: button shows remaining', /^\d+:\d{2}$/.test(getEl('sleepBtn').querySelector('.btn-label').textContent), getEl('sleepBtn').querySelector('.btn-label').textContent);
 ev('clearSleep()');
 check('sleep: cleared back to off', ev('sleepEndsAt') === 0);
 check('share: deep link round-trips', (() => {

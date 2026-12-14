@@ -280,6 +280,16 @@ const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
 const embedFrame = document.getElementById('embedFrame');
 
+// Player tool buttons carry an inline SVG icon + a .btn-label span
+// (index.html); label updates must never wipe the icon, so they go
+// through here instead of btn.textContent.
+function setBtnLabel(btn, text) {
+  if (!btn) return;
+  const label = btn.querySelector('.btn-label');
+  if (label) label.textContent = text;
+  else btn.textContent = text;
+}
+
 // Native HLS support decides the no-CORS filter: TV browsers that
 // play HLS natively (like iOS) can play no-CORS hosts; the rest go
 // through hls.js and cannot. Keyed off the capability itself, not
@@ -798,7 +808,6 @@ function saveFavorites() {
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
   else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null });
-  favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   saveFavorites();
   renderGrid();
@@ -1138,9 +1147,9 @@ function fmtRemaining(ms) {
 function updateSleepBtn() {
   if (!sleepBtn) return;
   sleepBtn.setAttribute('aria-label', S('sleepLabel'));
-  sleepBtn.textContent = sleepEndsAt
-    ? '⏰ ' + fmtRemaining(sleepEndsAt - Date.now())
-    : '⏰ ' + S('sleepOff');
+  setBtnLabel(sleepBtn, sleepEndsAt
+    ? fmtRemaining(sleepEndsAt - Date.now())
+    : S('sleepOff'));
 }
 
 function clearSleep() {
@@ -1647,7 +1656,7 @@ function updateQualityBtn() {
     qualityBtn.hidden = true;
   } else {
     qualityBtn.hidden = false;
-    qualityBtn.textContent = qualityLabel();
+    setBtnLabel(qualityBtn, qualityLabel());
   }
   // Re-anchor D-pad focus: showing/hiding this button shifts the
   // playerBtns() array, which would otherwise move the focus ring
@@ -1879,7 +1888,6 @@ function play(c, keepTried) {
   altBtn.hidden = true;
   npNameEl.textContent = displayChannelName(c);
   npGroupEl.textContent = c.group || '';
-  favBtn.textContent = favorites.has(c.id) ? '★' : '☆';
   favBtn.classList.toggle('fav', favorites.has(c.id));
   openPlayer();
   pushHistory(c);

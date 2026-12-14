@@ -530,7 +530,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v34-gear-fix', swSrc.includes("CACHE = 'mahvareh-v34-gear-fix'"));
+  check('PWA: sw cache bumped to mahvareh-v35-icons', swSrc.includes("CACHE = 'mahvareh-v35-icons'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -539,6 +539,18 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('PWA: asset ?v= tokens match sw cache version',
     !!swVer && ['app.js', 'styles.css', 'data.js'].every((f) => idxHtml34.includes(f + '?v=' + swVer))
     && appSrc.includes('subtitles-worker.js?v=' + swVer));
+  // Player tool buttons: inline SVG icons, no emoji (2026-12-14).
+  const tvIdxHtml = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  const tvAppSrcIcons = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const toolBtnIds = ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'subSettingsBtn', 'vlcBtn', 'fsBtn'];
+  check('icons: every player tool button carries an inline SVG icon',
+    toolBtnIds.every((id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(idxHtml34))
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'exitBtn', 'fullscreenBtn'].every(
+      (id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(tvIdxHtml)));
+  check('icons: no emoji left in player buttons (markup or JS labels)',
+    !/(?:⏰|🎧|⚙|⧉|↗|●|⛶)/u.test(idxHtml34 + tvIdxHtml)
+    && !/textContent = '[^']*(?:⏰|🎧|⚙|⧉|↗|●|⛶|☆|★)/u.test(appSrc + tvAppSrcIcons)
+    && appSrc.includes('function setBtnLabel') && tvAppSrcIcons.includes('function setBtnLabel'));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.

@@ -56,7 +56,7 @@ function makeEl(tag = 'div') {
       toggle(c, force) { if (force === undefined) { if (el._classes.has(c)) el._classes.delete(c); else el._classes.add(c); } else if (force) el._classes.add(c); else el._classes.delete(c); },
       contains(c) { return el._classes.has(c); },
     },
-    textContent: '',
+    _text: '',
     value: '',
     hidden: false,
     src: '',
@@ -77,10 +77,21 @@ function makeEl(tag = 'div') {
     pause() {},
     play() { return Promise.resolve(); },
     scrollIntoView() {},
+    querySelector(sel) {
+      if (sel === '.btn-label') {
+        if (!this._label) this._label = makeEl('span');
+        return this._label;
+      }
+      return null;
+    },
     focus() {},
     canPlayType() { return ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
+  Object.defineProperty(el, 'textContent', {
+    get() { return el._text + (el._label ? el._label.textContent : ''); },
+    set(v) { el._text = String(v); },
+  });
   Object.defineProperty(el, 'innerHTML', {
     get() { return el._innerHTML; },
     set(v) { el._innerHTML = v; el.children = []; },
