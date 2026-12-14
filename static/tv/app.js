@@ -280,14 +280,21 @@ const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
 const embedFrame = document.getElementById('embedFrame');
 
-// Player tool buttons carry an inline SVG icon + a .btn-label span
-// (index.html); label updates must never wipe the icon, so they go
-// through here instead of btn.textContent.
-function setBtnLabel(btn, text) {
+// Player tool buttons are icon-only (2026-12-14, same as phone):
+// names in aria-label/title, sleep countdown as a tiny badge,
+// quality value flashes in the player status line. Back and
+// «منبع دیگه» keep their text — navigation clarity with a remote.
+function setBtnBadge(btn, text) {
   if (!btn) return;
-  const label = btn.querySelector('.btn-label');
-  if (label) label.textContent = text;
-  else btn.textContent = text;
+  const badge = btn.querySelector('.btn-badge');
+  if (!badge) return;
+  badge.textContent = text || '';
+  badge.hidden = !text;
+}
+function setBtnName(btn, text) {
+  if (!btn) return;
+  btn.setAttribute('aria-label', text);
+  btn.setAttribute('title', text);
 }
 
 // Native HLS support decides the no-CORS filter: TV browsers that
@@ -1146,10 +1153,14 @@ function fmtRemaining(ms) {
 
 function updateSleepBtn() {
   if (!sleepBtn) return;
-  sleepBtn.setAttribute('aria-label', S('sleepLabel'));
-  setBtnLabel(sleepBtn, sleepEndsAt
-    ? fmtRemaining(sleepEndsAt - Date.now())
-    : S('sleepOff'));
+  if (sleepEndsAt) {
+    const left = fmtRemaining(sleepEndsAt - Date.now());
+    setBtnBadge(sleepBtn, left);
+    setBtnName(sleepBtn, S('sleepLabel') + ': ' + left);
+  } else {
+    setBtnBadge(sleepBtn, '');
+    setBtnName(sleepBtn, S('sleepLabel') + ': ' + S('sleepOff'));
+  }
 }
 
 function clearSleep() {
@@ -1656,7 +1667,7 @@ function updateQualityBtn() {
     qualityBtn.hidden = true;
   } else {
     qualityBtn.hidden = false;
-    setBtnLabel(qualityBtn, qualityLabel());
+    setBtnName(qualityBtn, qualityLabel());
   }
   // Re-anchor D-pad focus: showing/hiding this button shifts the
   // playerBtns() array, which would otherwise move the focus ring
@@ -1865,7 +1876,7 @@ function cycleQuality() {
   // for Auto). A variant playlist is single-bitrate, so it plays
   // fine on any player — native HLS included.
   const url = qualitySel === 0 ? currentChannel.url : qualityLevels[qualitySel - 1].url;
-  setPlayerStatus(S('playing'));
+  setPlayerStatus(S('playing') + ' · ' + qualityLabel());
   resetPlayer();
   loadStream(url, playSeq);
 }

@@ -530,7 +530,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v35-icons', swSrc.includes("CACHE = 'mahvareh-v35-icons'"));
+  check('PWA: sw cache bumped to mahvareh-v36-icon-only', swSrc.includes("CACHE = 'mahvareh-v36-icon-only'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -550,7 +550,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('icons: no emoji left in player buttons (markup or JS labels)',
     !/(?:⏰|🎧|⚙|⧉|↗|●|⛶)/u.test(idxHtml34 + tvIdxHtml)
     && !/textContent = '[^']*(?:⏰|🎧|⚙|⧉|↗|●|⛶|☆|★)/u.test(appSrc + tvAppSrcIcons)
-    && appSrc.includes('function setBtnLabel') && tvAppSrcIcons.includes('function setBtnLabel'));
+    && appSrc.includes('function setBtnBadge') && tvAppSrcIcons.includes('function setBtnBadge'));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -569,9 +569,21 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'vlcBtn']
       .every((id) => indexHtml.indexOf('class="np-tools"') < indexHtml.indexOf('id="' + id + '"')
         && indexHtml.indexOf('id="' + id + '"') < indexHtml.indexOf('id="reportBtn"')));
-  check('tools bar: justified rows in CSS (4+4, hidden buttons re-justify)',
-    stylesSrc2.includes('.np-tools > button { flex: 1 1 22%')
+  check('tools bar: icon-only justified rows (5 per row, 44px targets)',
+    stylesSrc2.includes('.np-tools > button { flex: 1 1 16%')
+    && stylesSrc2.includes('height: 44px')
     && stylesSrc2.includes('.subtitle-overlay'));
+  // Icon-only buttons (2026-12-14): no visible label text; only the
+  // record timer span remains, badges carry sleep/subtitle values,
+  // quality flashes a toast.
+  check('icon-only: no btn-label except record timer, badges + toast present',
+    (idxHtml34.match(/class="btn-label"/g) || []).length === 1
+    && idxHtml34.includes('id="recBtn"') && idxHtml34.indexOf('class="btn-label"') > idxHtml34.indexOf('id="recBtn"')
+    && (idxHtml34.match(/class="btn-badge"/g) || []).length === 2
+    && !tvIdxHtml.includes('class="btn-label"')
+    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 1
+    && idxHtml34.includes('id="qualityToast"')
+    && appSrc.includes('showQualityToast') && appSrc.includes('function setBtnName'));
   check('PWA: rec scripts in sw shell precache',
     swSrc.includes("'./mp4-muxer.js?v=") && swSrc.includes("'./rec-mp4.js?v="));
 }

@@ -559,14 +559,27 @@ const continueTitleEl = document.getElementById('continueTitle');
 const continueRow = document.getElementById('continueRow');
 const npEpgEl = document.getElementById('npEpg');
 
-// Player tool buttons carry an inline SVG icon + a .btn-label span
-// (index.html); label updates must never wipe the icon, so they go
-// through here instead of btn.textContent.
+// Player tool buttons are icon-only (2026-12-14): no visible text
+// labels. Names live in aria-label/title; functional values ride
+// as tiny .btn-badge pills (sleep countdown, subtitle download %).
+// Only the record button keeps a .btn-label, for its live timer
+// while recording (empty — and hidden — when idle).
 function setBtnLabel(btn, text) {
   if (!btn) return;
   const label = btn.querySelector('.btn-label');
   if (label) label.textContent = text;
-  else btn.textContent = text;
+}
+function setBtnBadge(btn, text) {
+  if (!btn) return;
+  const badge = btn.querySelector('.btn-badge');
+  if (!badge) return;
+  badge.textContent = text || '';
+  badge.hidden = !text;
+}
+function setBtnName(btn, text) {
+  if (!btn) return;
+  btn.setAttribute('aria-label', text);
+  btn.setAttribute('title', text);
 }
 
 // Fullscreen: the native fullscreen button is dead inside Telegram's
@@ -898,13 +911,14 @@ function applyLang(l) {
   document.getElementById('idleText').textContent = S('idleText');
   reportBtn.textContent = S('reportBtn');
   altBtn.textContent = S('tryOther');
-  if (vlcBtn) { setBtnLabel(vlcBtn, S('vlcLabel')); vlcBtn.setAttribute('aria-label', S('vlcLabel')); }
+  if (vlcBtn) setBtnName(vlcBtn, S('vlcLabel'));
   if (vlcFailBtn) { vlcFailBtn.textContent = '▶ ' + S('vlcLabel'); vlcFailBtn.setAttribute('aria-label', S('vlcLabel')); }
   if (proxyFailBtn) { proxyFailBtn.textContent = '▶ ' + S('proxyLabel'); proxyFailBtn.setAttribute('aria-label', S('proxyLabel')); }
   if (reportFailBtn) reportFailBtn.textContent = S('reportShort');
-  if (audioBtn) { setBtnLabel(audioBtn, S('audioOnly')); audioBtn.setAttribute('aria-label', S('audioOnly')); }
-  if (pipBtn) pipBtn.setAttribute('aria-label', S('pipLabel'));
-  if (shareBtn) { setBtnLabel(shareBtn, S('shareLabel')); shareBtn.setAttribute('aria-label', S('shareLabel')); }
+  if (audioBtn) setBtnName(audioBtn, S('audioOnly'));
+  if (pipBtn) setBtnName(pipBtn, S('pipLabel'));
+  if (favBtn) setBtnName(favBtn, S('favLabel'));
+  if (shareBtn) setBtnName(shareBtn, S('shareLabel'));
   if (recBtn) updateRecBtn();
   updateSubtitleBtn();
   renderSubtitleSettings();
@@ -1250,12 +1264,14 @@ function fmtRemaining(ms) {
 
 function updateSleepBtn() {
   if (!sleepBtn) return;
-  sleepBtn.setAttribute('aria-label', S('sleepLabel'));
   if (!sleepEndsAt) {
-    setBtnLabel(sleepBtn, S('sleepOff'));
+    setBtnBadge(sleepBtn, '');
+    setBtnName(sleepBtn, S('sleepLabel') + ': ' + S('sleepOff'));
     sleepBtn.classList.remove('on');
   } else {
-    setBtnLabel(sleepBtn, fmtRemaining(sleepEndsAt - Date.now()));
+    const left = fmtRemaining(sleepEndsAt - Date.now());
+    setBtnBadge(sleepBtn, left);
+    setBtnName(sleepBtn, S('sleepLabel') + ': ' + left);
     sleepBtn.classList.add('on');
   }
 }
@@ -1552,7 +1568,7 @@ function applySubtitleSettings() {
 }
 
 function renderSubtitleSettings() {
-  if (subSettingsBtn) subSettingsBtn.setAttribute('aria-label', S('subtitleSettings'));
+  if (subSettingsBtn) setBtnName(subSettingsBtn, S('subtitleSettings'));
   if (!subSettingsPanel) return;
   const langLabel = document.getElementById('subLangLabel');
   const outLabel = document.getElementById('subOutputLabel');
@@ -1596,10 +1612,10 @@ function subtitleSupported() {
 function updateSubtitleBtn() {
   if (!subtitleBtn) return;
   const active = subState === 'loading' || subState === 'on';
-  setBtnLabel(subtitleBtn, subState === 'loading'
+  setBtnBadge(subtitleBtn, subState === 'loading'
     ? num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%')
-    : S('subtitleLabel'));
-  subtitleBtn.setAttribute('aria-label', S('subtitleLabel'));
+    : '');
+  setBtnName(subtitleBtn, S('subtitleLabel'));
   subtitleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
   subtitleBtn.classList.toggle('on', active);
 }
@@ -1855,7 +1871,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=35', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=36', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2634,12 +2650,12 @@ function updateRecBtn() {
   if (!recBtn) return;
   if (recIsActive()) {
     setBtnLabel(recBtn, recFmtTime(Date.now() - recStartedAt) + ' · ' + recFmtSize(recBytes));
-    recBtn.setAttribute('aria-label', S('recStop'));
+    setBtnName(recBtn, S('recStop'));
     recBtn.classList.add('on');
     recBtn.classList.add('rec-on');
   } else {
-    setBtnLabel(recBtn, S('recLabel'));
-    recBtn.setAttribute('aria-label', S('recLabel'));
+    setBtnLabel(recBtn, '');
+    setBtnName(recBtn, S('recLabel'));
     recBtn.classList.remove('on');
     recBtn.classList.remove('rec-on');
   }
@@ -3833,7 +3849,19 @@ function updateQualityBtn() {
     return;
   }
   qualityBtn.hidden = false;
-  setBtnLabel(qualityBtn, qualityLabel());
+  setBtnName(qualityBtn, qualityLabel());
+}
+
+// Icon-only quality button: the chosen value flashes as a small
+// toast over the video instead of sitting as text in the button.
+let qualityToastTimer = null;
+function showQualityToast() {
+  const toast = document.getElementById('qualityToast');
+  if (!toast) return;
+  toast.textContent = qualityLabel();
+  toast.hidden = false;
+  if (qualityToastTimer) clearTimeout(qualityToastTimer);
+  qualityToastTimer = setTimeout(() => { toast.hidden = true; }, 1600);
 }
 
 function resetQuality() {
@@ -4128,6 +4156,7 @@ function cycleQuality() {
   if (audioOnly) { audioOnly = false; audioSwitchedStream = false; hideAudioOverlay(); if (audioBtn) audioBtn.classList.remove('on'); }
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
+  showQualityToast();
   // Reload the player with the chosen variant (or the master URL
   // for Auto). A variant playlist is single-bitrate, so it plays
   // fine on any player — native HLS included.

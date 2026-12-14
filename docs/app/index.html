@@ -24,8 +24,8 @@
        script in <head> stalls the whole Mini App. -->
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
-  <script src="data.js?v=35"></script>
-  <link rel="stylesheet" href="styles.css?v=35">
+  <script src="data.js?v=36"></script>
+  <link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
   <div class="app">
@@ -57,6 +57,7 @@
           <span class="idle-text" id="idleText">برای تماشا، یه شبکه رو انتخاب کن</span>
         </div>
         <button type="button" class="fs-btn" id="fsBtn" aria-label="تمام صفحه" hidden><svg class="btn-icon fs-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M16 21h3a2 2 0 0 0 2-2v-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg><svg class="btn-icon fs-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg></button>
+        <div class="quality-toast" id="qualityToast" hidden></div>
         <div class="audio-overlay" id="audioOverlay" hidden>
           <img class="audio-logo" id="audioLogo" alt="" hidden>
           <span class="audio-name" id="audioName"></span>
@@ -75,24 +76,25 @@
           <span class="np-name" id="npName"></span>
           <span class="np-group" id="npGroup"></span>
         </div>
-        <!-- Control bar: two justified rows of equal-width pills (see
-             .np-tools in styles.css). DOM order puts the short labels
-             (star, quality, sleep, PiP) in row 1 and the longer ones
-             (audio-only, share, record, live subtitles) in row 2.
-             The VLC button only appears for no-CORS channels (where
-             record/subtitles hide — no data access), so the visible
-             count stays at 8 and the rows stay 4+4. -->
+        <!-- Control bar: icon-only buttons (2026-12-14, Reza: no
+             text inside buttons), two justified rows of 5. Functional
+             values ride as tiny badges (sleep countdown, subtitle
+             download %) or, for quality, a transient toast over the
+             video; the record timer shows only while recording.
+             Names live in aria-label/title (all 5 languages via
+             app.js). VLC only appears for no-CORS channels, where
+             record/subtitles hide, so visible count stays <= 9. -->
         <div class="np-tools">
-          <button type="button" class="icon-btn" id="favBtn" aria-label="علاقه‌مندی"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
-          <button type="button" class="quality-btn" id="qualityBtn" hidden><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span class="btn-label"></span></button>
-          <button type="button" class="quality-btn tool-btn" id="sleepBtn"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="btn-label"></span></button>
-          <button type="button" class="quality-btn tool-btn" id="pipBtn" hidden><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><rect x="10" y="12" width="12" height="8" rx="2"/></svg></button>
-          <button type="button" class="quality-btn tool-btn" id="audioBtn"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg><span class="btn-label"></span></button>
-          <button type="button" class="quality-btn tool-btn" id="shareBtn"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span class="btn-label"></span></button>
-          <button type="button" class="quality-btn tool-btn rec-btn" id="recBtn"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle class="rec-dot" cx="12" cy="12" r="6"/></svg><span class="btn-label"></span></button>
-          <button type="button" class="quality-btn tool-btn subtitle-btn" id="subtitleBtn" aria-pressed="false"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 15h4M13 15h2M7 11h2M13 11h4"/></svg><span class="btn-label"></span></button>
-          <button type="button" class="quality-btn tool-btn sub-gear-btn" id="subSettingsBtn" aria-expanded="false" aria-label="تنظیمات زیرنویس"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
-          <button type="button" class="quality-btn tool-btn vlc-btn" id="vlcBtn" hidden><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon class="play-tri" points="7 4 20 12 7 20 7 4"/></svg><span class="btn-label"></span></button>
+          <button type="button" class="icon-btn" id="favBtn" aria-label="علاقه‌مندی" title="علاقه‌مندی"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+          <button type="button" class="quality-btn" id="qualityBtn" hidden aria-label="کیفیت" title="کیفیت"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></button>
+          <button type="button" class="quality-btn tool-btn" id="sleepBtn" aria-label="تایمر خواب" title="تایمر خواب"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="btn-badge" hidden></span></button>
+          <button type="button" class="quality-btn tool-btn" id="pipBtn" hidden aria-label="تصویر در تصویر" title="تصویر در تصویر"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><rect x="10" y="12" width="12" height="8" rx="2"/></svg></button>
+          <button type="button" class="quality-btn tool-btn" id="audioBtn" aria-label="فقط صدا" title="فقط صدا"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></button>
+          <button type="button" class="quality-btn tool-btn" id="shareBtn" aria-label="اشتراک‌گذاری" title="اشتراک‌گذاری"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
+          <button type="button" class="quality-btn tool-btn rec-btn" id="recBtn" aria-label="ضبط" title="ضبط"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle class="rec-dot" cx="12" cy="12" r="6"/></svg><span class="btn-label"></span></button>
+          <button type="button" class="quality-btn tool-btn subtitle-btn" id="subtitleBtn" aria-pressed="false" aria-label="زیرنویس زنده" title="زیرنویس زنده"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 15h4M13 15h2M7 11h2M13 11h4"/></svg><span class="btn-badge" hidden></span></button>
+          <button type="button" class="quality-btn tool-btn sub-gear-btn" id="subSettingsBtn" aria-expanded="false" aria-label="تنظیمات زیرنویس" title="تنظیمات زیرنویس"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
+          <button type="button" class="quality-btn tool-btn vlc-btn" id="vlcBtn" hidden aria-label="پخش در VLC" title="پخش در VLC"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon class="play-tri" points="7 4 20 12 7 20 7 4"/></svg></button>
         </div>
         <!-- Subtitle settings (2026-12-14): channel language,
              output (same / translate to English), caption size.
@@ -151,9 +153,9 @@
       <button type="button" class="install-modal-close" id="installModalClose"></button>
     </div>
   </div>
-  <script src="mp4-muxer.js?v=35"></script>
-  <script src="rec-mp4.js?v=35"></script>
-  <script src="app.js?v=35"></script>
+  <script src="mp4-muxer.js?v=36"></script>
+  <script src="rec-mp4.js?v=36"></script>
+  <script src="app.js?v=36"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});
