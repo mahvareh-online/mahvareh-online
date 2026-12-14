@@ -456,6 +456,29 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   }
 }
 
+// --- landing in 5 languages (fa/en/ar/zh/ru) ---
+{
+  const pages = [['index.html', 'fa'], ['en/index.html', 'en'], ['ar/index.html', 'ar'], ['zh/index.html', 'zh'], ['ru/index.html', 'ru']];
+  for (const [page, code] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${code}: html lang`, html.includes(`<html lang="${code}"`));
+    check(`landing ${code}: hreflang alternates + x-default`,
+      ['fa', 'en', 'ar', 'zh', 'ru', 'x-default'].every((c) => html.includes(`hreflang="${c}"`)));
+    check(`landing ${code}: language switcher`, html.includes('class="lang-switch"') && html.includes('aria-current="true"'));
+    check(`landing ${code}: 500+ Persian channels stat`, html.includes('۵۰۰') || html.includes('500+'));
+    check(`landing ${code}: buttons (app/apk/tv)`,
+      html.includes('https://mahvareh-online.github.io/app/')
+      && html.includes('releases/latest/download/mahvareh-online.apk')
+      && html.includes('https://mahvareh-online.github.io/tv/'));
+  }
+  const ar = readFileSync(join(ROOT, 'docs', 'ar/index.html'), 'utf-8');
+  check('landing ar: RTL', ar.includes('<html lang="ar" dir="rtl">'));
+  const sitemap = readFileSync(join(ROOT, 'docs', 'sitemap.xml'), 'utf-8');
+  check('sitemap: all 5 landing URLs + hreflang',
+    ['https://mahvareh-online.github.io/', '/en/', '/ar/', '/zh/', '/ru/'].every((u) => sitemap.includes(u))
+    && sitemap.includes('xhtml:link'));
+}
+
 // --- sdm.telewebion.com IRIB alternates (unverified, phone test needed) ---
 {
   const sdm = D.EXTRA_FAS.filter((r) => r.url.includes('sdm.telewebion.com'));
