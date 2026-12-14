@@ -49,29 +49,29 @@ check('darknama.m3u no Turkish/Arabic groups left', darknamaRows.every((r) => r.
 // Turkey feed. Every row carries the FaTv channel_image as its logo.
 const darknamaAltM3u = readFileSync(join(STATIC, 'darknama-alt.m3u'), 'utf-8');
 const darknamaAltRows = D.parseM3u(darknamaAltM3u);
-check('darknama-alt.m3u parses to 125 channels', darknamaAltRows.length === 125, String(darknamaAltRows.length));
+check('darknama-alt.m3u parses to 179 channels', darknamaAltRows.length === 179, String(darknamaAltRows.length));
 check('darknama-alt.m3u all https', darknamaAltRows.every((r) => r.url.startsWith('https://')));
-check('darknama-alt.m3u no dup urls', new Set(darknamaAltRows.map((r) => r.url)).size === 125);
+check('darknama-alt.m3u no dup urls', new Set(darknamaAltRows.map((r) => r.url)).size === 179);
 // 71 alternate servers added 2026-12-11 (Reza approved): 70 Telewebion
 // Aburayhan «(جایگزین)» rows (playlist + segment verified; iOS-only,
 // CORS restricted to telewebion.ir) + VOA Persian alternate
 // (voaphls.wns.live, CORS *). «(جایگزین ۲)» where an sdm/adabmedia
 // alternate already holds the «(جایگزین)» name. Persiana Sports
 // alternates were all dead on probe — none added.
-check('darknama-alt.m3u 71 alternate-server rows', darknamaAltRows.slice(54).length === 71
-  && darknamaAltRows.slice(54).every((r) => /\(جایگزین( ۲)?\)$/.test(r.name)));
+check('darknama-alt.m3u 71 alternate-server rows', darknamaAltRows.slice(54, 125).length === 71
+  && darknamaAltRows.slice(54, 125).every((r) => /\(جایگزین( ۲)?\)$/.test(r.name)));
 check('darknama-alt.m3u Telewebion alternates on aburayhan hosts',
   darknamaAltRows.slice(54, 124).every((r) => /^https:\/\/live-aburayhan11\d\d\.telewebion\.ir\//.test(r.url)));
 check('darknama-alt.m3u VOA alternate present (CORS *)',
   darknamaAltRows.some((r) => r.name === 'صدای آمریکا (جایگزین)' && r.url === 'https://voaphls.wns.live/hls/stream.m3u8'));
 check('darknama-alt.m3u no new Persiana Sports alternate (all dead on probe)',
-  darknamaAltRows.slice(54).every((r) => !/پرشیانا اسپورت/.test(r.name)));
+  darknamaAltRows.slice(54, 125).every((r) => !/پرشیانا اسپورت/.test(r.name)));
 // First 40 rows are the FaTv alternates (FaTv logo each). The 14 rows
 // added 2026-12-11 (deep Persian search) carry source logos where the
 // source had one; کارون / شبکه مکران / شبکه یک پلاس have none (red tile).
 check('darknama-alt.m3u FaTv rows have FaTv logos', darknamaAltRows.slice(0, 40).every((r) => r.logo && r.logo.includes('DarkNamaTv/FaTv')));
 check('darknama-alt.m3u deep-search rows present', ['سیمای آزادی','ایران پرس','ایرنا','شبکه هادی','FX TV','Arvan TV','کارون','شبکه مکران','شبکه یک پلاس','Kayhan TV','1 TV Afghanistan'].every((n) => darknamaAltRows.some((r) => r.name === n)));
-check('darknama-alt.m3u Afghan rows grouped افغانستان', darknamaAltRows.filter((r) => r.group === 'افغانستان').length === 2);
+check('darknama-alt.m3u Afghan rows grouped افغانستان', darknamaAltRows.filter((r) => r.group === 'افغانستان').length === 6);
 check('darknama-alt.m3u no Turkish group (TRT 1 went to tr)', darknamaAltRows.every((r) => r.group !== 'ترکی'));
 // GEM Series re-added 2026-12-08 at Reza's request with the one working
 // FaTv server (cp12 "سرور مناسب ایران ۱", iOS-only, no CORS) after the
@@ -87,7 +87,7 @@ const darknamaArRows = D.parseM3u(darknamaArM3u);
 check('darknama-ar.m3u parses to 15 channels', darknamaArRows.length === 15, String(darknamaArRows.length));
 check('tr feed has darknama-tr source', D.FEEDS.tr.sources.some((s) => s.key === 'darknama-tr' && s.url === 'https://mahvareh-online.github.io/app/darknama-tr.m3u'));
 check('sa feed has darknama-ar source', D.FEEDS.sa.sources.some((s) => s.key === 'darknama-ar' && s.url === 'https://mahvareh-online.github.io/app/darknama-ar.m3u'));
-check('NO_CORS_HOSTS: 24 entries', D.NO_CORS_HOSTS.length === 24, String(D.NO_CORS_HOSTS.length));
+check('NO_CORS_HOSTS: 27 entries', D.NO_CORS_HOSTS.length === 27, String(D.NO_CORS_HOSTS.length));
 check('isNoCorsUrl: aburayhan telewebion (CORS restricted)', D.isNoCorsUrl('https://live-aburayhan1108.telewebion.ir/ek/karoon/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: aburayhan1113 telewebion (alternate rows)', D.isNoCorsUrl('https://live-aburayhan1113.telewebion.ir/ek/esfahan/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: voaphls.wns.live not flagged (CORS *)', D.isNoCorsUrl('https://voaphls.wns.live/hls/stream.m3u8') === false);
@@ -530,7 +530,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v37-gear-icon', swSrc.includes("CACHE = 'mahvareh-v37-gear-icon'"));
+  check('PWA: sw cache bumped to mahvareh-v38-channels', swSrc.includes("CACHE = 'mahvareh-v38-channels'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -805,8 +805,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('proxy: worker is mahvareh-proxy, separate from stats worker',
     proxyToml.includes('name = "mahvareh-proxy"')
     && !proxySrc.includes('analytics') && !proxySrc.includes('/event'));
-  check('proxy: allowlist mirrors NO_CORS_HOSTS (24 entries)',
-    D.NO_CORS_HOSTS.length === 24
+  check('proxy: allowlist mirrors NO_CORS_HOSTS (27 entries)',
+    D.NO_CORS_HOSTS.length === 27
     && D.NO_CORS_HOSTS.every((h) => proxySrc.includes("'" + h + "'")));
   check('proxy: signed rewritten URLs + https/private rejection',
     proxySrc.includes('HMAC') && proxySrc.includes('isPrivateHost')
