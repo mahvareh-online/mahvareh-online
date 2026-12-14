@@ -530,7 +530,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v36-icon-only', swSrc.includes("CACHE = 'mahvareh-v36-icon-only'"));
+  check('PWA: sw cache bumped to mahvareh-v37-gear-icon', swSrc.includes("CACHE = 'mahvareh-v37-gear-icon'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
