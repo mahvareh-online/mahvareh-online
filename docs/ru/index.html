@@ -125,13 +125,13 @@ a{color:inherit}
 /* nav */
 nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .nav-in{display:flex;align-items:center;gap:18px;height:64px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;text-decoration:none}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;font-weight:800;font-size:18px;text-decoration:none}
 .brand img{width:36px;height:36px;border-radius:9px}
 .nav-links{display:flex;gap:22px;margin-inline-start:12px}
 .nav-links a{color:var(--muted);text-decoration:none;font-size:15px;position:relative;padding:4px 0}
 .nav-links a::after{content:"";position:absolute;inset-inline-start:0;bottom:0;height:2px;width:0;background:var(--red);transition:width .25s}
 .nav-links a:hover{color:var(--text)} .nav-links a:hover::after{width:100%}
-.lang-switch{margin-inline-start:auto;position:relative}
+.lang-switch{margin-inline-start:auto;position:relative;flex:none}
 .lang-btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 15px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.2s}
 .lang-btn:hover,.lang-switch.open .lang-btn{border-color:var(--red)}
 .lang-btn .chev{transition:transform .2s;color:var(--muted)}
@@ -142,7 +142,8 @@ nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);bac
 .lang-menu a:hover,.lang-menu a:focus-visible{background:var(--panel2);color:var(--text)}
 .lang-menu a[aria-current]{color:var(--red);font-weight:800}
 .lang-menu a svg{margin-inline-start:auto;flex:none}
-.nav-cta{background:var(--red);color:#fff;text-decoration:none;font-weight:700;padding:9px 20px;border-radius:999px;font-size:15px;transition:.2s}
+.nav-cta{display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--red);color:#fff;text-decoration:none;font-weight:700;padding:9px 20px;border-radius:999px;font-size:15px;transition:.2s}
+.nav-cta .cta-play{display:none}
 .nav-cta:hover{background:var(--red-d);transform:translateY(-1px)}
 .nav-cta:active{transform:translateY(1px)}
 /* hero: one screen */
@@ -246,13 +247,24 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
  section{padding:72px 0}
 }
 @media(max-width:480px){
- .brand{font-size:16px;white-space:nowrap}.brand img{width:30px;height:30px}
- .nav-cta{white-space:nowrap;padding:8px 14px;font-size:14px}
- .nav-in{gap:10px}
+ .wrap{padding:0 16px}
+ .brand{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;gap:8px}.brand img{width:28px;height:28px;flex:none}
+ .nav-cta{width:44px;height:44px;padding:0;border-radius:50%}
+ .nav-cta .cta-label{display:none}
+ .nav-cta .cta-play{display:block;flex:none;width:18px;height:18px;margin-inline-start:2px}
+ .nav-in{gap:8px}
  .btn{white-space:nowrap;padding:14px 18px;font-size:15px}
- .lang-btn{padding:7px 12px;font-size:13px}
+ .lang-btn{padding:7px 9px;font-size:12.5px;gap:5px}
  .hero{padding-top:104px}
  .actions .btn{flex:1;justify-content:center}
+}
+@media(max-width:400px){
+ .wrap{padding:0 14px}
+ .brand{font-size:12.5px;gap:7px}.brand img{width:26px;height:26px}
+ .nav-in{gap:6px}
+ .lang-btn{padding:7px 8px;font-size:12px;gap:4px}
+ .lang-btn svg:not(.chev){display:none}
+ html[lang=ar] .brand{font-size:11.5px}
 }
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
@@ -278,7 +290,7 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
       <a href="https://mahvareh-online.github.io/ru/" hreflang="ru" lang="ru" aria-current="true">Русский<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></a>
     </div>
   </div>
-  <a class="nav-cta" href="https://mahvareh-online.github.io/app/">Смотреть онлайн</a>
+  <a class="nav-cta" href="https://mahvareh-online.github.io/app/" aria-label="Смотреть онлайн"><svg class="cta-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span class="cta-label">Смотреть онлайн</span></a>
 </div></nav>
 
 <header class="hero"><div class="wrap hero-grid">
