@@ -126,16 +126,16 @@ a{color:inherit}
 :focus-visible{outline:2px solid var(--red);outline-offset:3px;border-radius:6px}
 /* nav */
 nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.nav-in{display:flex;align-items:center;gap:20px;height:72px}
-.brand{display:flex;align-items:center;gap:12px;min-width:0;flex:0 1 auto;overflow:hidden;font-weight:800;font-size:21px;text-decoration:none}
+.nav-in{display:flex;align-items:center;gap:16px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto;overflow:hidden;font-family:'SiteHeadings','Vazirmatn Variable',Vazirmatn,Tahoma,system-ui,sans-serif;font-weight:800;font-size:19px;text-decoration:none}
 .brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.brand img{width:42px;height:42px;border-radius:11px}
+.brand img{width:38px;height:38px;border-radius:10px}
 .nav-links{display:flex;gap:22px;margin-inline-start:12px}
-.nav-links a{color:var(--muted);text-decoration:none;font-size:17px;position:relative;padding:4px 0}
+.nav-links a{color:var(--muted);text-decoration:none;font-size:15.5px;position:relative;padding:4px 0}
 .nav-links a::after{content:"";position:absolute;inset-inline-start:0;bottom:0;height:2px;width:0;background:var(--red);transition:width .25s}
 .nav-links a:hover{color:var(--text)} .nav-links a:hover::after{width:100%}
 .lang-switch{margin-inline-start:auto;position:relative;flex:none}
-.lang-btn{display:inline-flex;align-items:center;gap:7px;min-height:46px;padding:10px 18px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;transition:.2s}
+.lang-btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 16px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:.2s}
 .lang-btn:hover,.lang-switch.open .lang-btn{border-color:var(--red)}
 .lang-btn .chev{transition:transform .2s;color:var(--muted)}
 .lang-switch.open .lang-btn .chev{transform:rotate(180deg)}
@@ -145,7 +145,7 @@ nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);bac
 .lang-menu a:hover,.lang-menu a:focus-visible{background:var(--panel2);color:var(--text)}
 .lang-menu a[aria-current]{color:var(--red);font-weight:800}
 .lang-menu a svg{margin-inline-start:auto;flex:none}
-.nav-cta{display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--red);color:#fff;text-decoration:none;font-weight:800;padding:11px 24px;border-radius:999px;font-size:17px;white-space:nowrap;transition:.2s}
+.nav-cta{display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--red);color:#fff;text-decoration:none;font-family:'SiteHeadings','Vazirmatn Variable',Vazirmatn,Tahoma,system-ui,sans-serif;font-weight:800;padding:10px 20px;border-radius:999px;font-size:15.5px;white-space:nowrap;transition:.2s}
 .nav-cta:hover{background:var(--red-d);transform:translateY(-1px)}
 .nav-cta:active{transform:translateY(1px)}
 /* hero: one screen */
@@ -249,24 +249,21 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
  .stat:nth-child(n+3){border-top:1px solid var(--line)}
  section{padding:72px 0}
 }
-@media(max-width:600px){
- .brand-name{display:none}
-}
 @media(max-width:480px){
  .wrap{padding:0 12px}
- .nav-in{gap:8px;height:70px}
- .brand{gap:0}.brand img{width:36px;height:36px;flex:none}
- .nav-cta{min-height:46px;padding:10px 16px;font-size:16px}
+ .nav-in{gap:7px;height:64px}
+ .brand{gap:8px;font-size:16px}.brand img{width:32px;height:32px;flex:none}
+ .nav-cta{min-height:44px;padding:9px 14px;font-size:14px}
  .btn{padding:14px 18px;font-size:15px;min-width:0}
- .lang-btn{padding:9px 12px;font-size:16px;gap:6px}
- .lang-btn svg:not(.chev){display:none}
+ .lang-btn{min-height:44px;padding:8px 10px;font-size:0;gap:4px}
  .hero{padding-top:112px}
  .actions .btn{flex:1;justify-content:center}
 }
 @media(max-width:400px){
- .brand img{width:34px;height:34px}
- .nav-cta{padding:10px 14px;font-size:15.5px}
- .lang-btn{padding:9px 11px;font-size:15.5px}
+ .nav-in{gap:6px}
+ .brand{gap:7px;font-size:14px}.brand img{width:30px;height:30px}
+ .nav-cta{padding:8px 9px;font-size:13px}
+ .lang-btn{padding:8px}
 }
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
@@ -335,7 +332,7 @@ section[id]{scroll-margin-top:84px}
       <a href="https://mahvareh-online.github.io/ru/" hreflang="ru" lang="ru" aria-current="true">Русский<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></a>
     </div>
   </div>
-  <a class="nav-cta" href="https://mahvareh-online.github.io/app/" aria-label="Смотреть онлайн"><span class="cta-label">Смотреть онлайн</span></a>
+  <a class="nav-cta" href="https://mahvareh-online.github.io/app/" aria-label="Смотреть онлайн"><span class="cta-label">Смотреть</span></a>
 </div></nav>
 
 <header class="hero"><div class="wrap hero-grid">

@@ -471,17 +471,17 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && !html.includes('.lang-switch{order:3;flex-basis:100%')
       && !html.includes('.lang-switch a:not([aria-current]){display:none}'));
     check(`landing ${code}: 500+ Persian channels stat`, html.includes('۵۰۰') || html.includes('500+'));
-    // header (Reza 2026-12-15: felt zoomed-out -> bigger fonts; header CTA is
-    // text «تماشای آنلاین», no play icon). Mobile: brand name hidden <=600px
-    // (logo only) so big text CTA + dropdown fit 360px in every language.
-    check(`landing ${code}: header bigger fonts + text CTA, fits mobile`,
+    // header (Reza 2026-12-15: balanced size — between zoomed-out and
+    // zoomed-in; brand name visible on mobile too, in headings font;
+    // header CTA is text «تماشای آنلاین», no play icon; ~14px mobile buttons).
+    check(`landing ${code}: header balanced + brand headings font + text CTA`,
       html.includes('<span class="brand-name">')
-      && html.includes('.brand{display:flex;align-items:center;gap:12px;min-width:0;flex:0 1 auto;overflow:hidden;font-weight:800;font-size:21px')
-      && html.includes('@media(max-width:600px){\n .brand-name{display:none}')
-      && html.includes('.nav-cta{min-height:46px;padding:10px 16px;font-size:16px}')
+      && html.includes(".brand{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto;overflow:hidden;font-family:'SiteHeadings'")
+      && !html.includes('.brand-name{display:none}')
+      && html.includes('.nav-cta{min-height:44px;padding:9px 14px;font-size:14px}')
       && html.includes('class="cta-label"')
       && !html.includes('cta-play')
-      && html.includes('.lang-btn svg:not(.chev){display:none}'));
+      && html.includes('.lang-btn{min-height:44px;padding:8px 10px;font-size:0;gap:4px}'));
     check(`landing ${code}: buttons (app/apk/tv)`,
       html.includes('https://mahvareh-online.github.io/app/')
       && html.includes('releases/latest/download/mahvareh-online.apk')
