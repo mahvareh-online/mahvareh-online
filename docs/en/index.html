@@ -121,10 +121,17 @@ nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);bac
 .nav-links a{color:var(--muted);text-decoration:none;font-size:15px;position:relative;padding:4px 0}
 .nav-links a::after{content:"";position:absolute;inset-inline-start:0;bottom:0;height:2px;width:0;background:var(--red);transition:width .25s}
 .nav-links a:hover{color:var(--text)} .nav-links a:hover::after{width:100%}
-.lang-switch{margin-inline-start:auto;display:flex;gap:6px}
-.lang-switch a{font-size:13px;color:var(--muted);text-decoration:none;padding:5px 11px;border:1px solid var(--line);border-radius:999px;transition:.2s}
-.lang-switch a:hover{color:var(--text);border-color:var(--red)}
-.lang-switch a[aria-current]{color:var(--red);border-color:var(--red);font-weight:700}
+.lang-switch{margin-inline-start:auto;position:relative}
+.lang-btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 15px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.2s}
+.lang-btn:hover,.lang-switch.open .lang-btn{border-color:var(--red)}
+.lang-btn .chev{transition:transform .2s;color:var(--muted)}
+.lang-switch.open .lang-btn .chev{transform:rotate(180deg)}
+.lang-menu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;z-index:60;min-width:176px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 24px 60px rgba(0,0,0,.55);opacity:0;visibility:hidden;transform:translateY(-6px);transition:.18s}
+.lang-switch.open .lang-menu{opacity:1;visibility:visible;transform:none}
+.lang-menu a{display:flex;align-items:center;gap:9px;min-height:44px;padding:9px 13px;border-radius:11px;color:var(--muted);text-decoration:none;font-size:15px;transition:.15s}
+.lang-menu a:hover,.lang-menu a:focus-visible{background:var(--panel2);color:var(--text)}
+.lang-menu a[aria-current]{color:var(--red);font-weight:800}
+.lang-menu a svg{margin-inline-start:auto;flex:none}
 .nav-cta{background:var(--red);color:#fff;text-decoration:none;font-weight:700;padding:9px 20px;border-radius:999px;font-size:15px;transition:.2s}
 .nav-cta:hover{background:var(--red-d);transform:translateY(-1px)}
 .nav-cta:active{transform:translateY(1px)}
@@ -233,10 +240,8 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
  .nav-cta{white-space:nowrap;padding:8px 14px;font-size:14px}
  .nav-in{gap:10px}
  .btn{white-space:nowrap;padding:14px 18px;font-size:15px}
- .nav-in{flex-wrap:wrap;height:auto;min-height:64px;padding-top:10px;padding-bottom:10px;row-gap:8px}
- .lang-switch{order:3;flex-basis:100%;justify-content:center;flex-wrap:wrap}
- .lang-switch a{padding:6px 10px;font-size:12.5px;white-space:nowrap}
- .hero{padding-top:168px}
+ .lang-btn{padding:7px 12px;font-size:13px}
+ .hero{padding-top:104px}
  .actions .btn{flex:1;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){
@@ -253,12 +258,15 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
     <a href="#features">Features</a><a href="#devices">Devices</a><a href="#faq">FAQ</a>
     <a href="https://github.com/mahvareh-online/mahvareh-online">GitHub</a>
   </div>
-  <div class="lang-switch" aria-label="Choose language">
-    <a href="https://mahvareh-online.github.io/">فارسی</a>
-    <a href="https://mahvareh-online.github.io/en/" aria-current="true">English</a>
-    <a href="https://mahvareh-online.github.io/ar/">العربية</a>
-    <a href="https://mahvareh-online.github.io/zh/">中文</a>
-    <a href="https://mahvareh-online.github.io/ru/">Русский</a>
+  <div class="lang-switch">
+    <button class="lang-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Choose language"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>English<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="lang-menu" role="menu" aria-label="Choose language">
+      <a href="https://mahvareh-online.github.io/" hreflang="fa" lang="fa">فارسی</a>
+      <a href="https://mahvareh-online.github.io/en/" hreflang="en" lang="en" aria-current="true">English<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></a>
+      <a href="https://mahvareh-online.github.io/ar/" hreflang="ar" lang="ar">العربية</a>
+      <a href="https://mahvareh-online.github.io/zh/" hreflang="zh" lang="zh">中文</a>
+      <a href="https://mahvareh-online.github.io/ru/" hreflang="ru" lang="ru">Русский</a>
+    </div>
   </div>
   <a class="nav-cta" href="https://mahvareh-online.github.io/app/">Watch online</a>
 </div></nav>
@@ -368,5 +376,12 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
   </nav>
   <span class="sp">Free and open-source — for everyone, everywhere.</span>
 </div></footer>
+<script>
+(function(){var s=document.querySelector('.lang-switch');if(!s)return;var b=s.querySelector('.lang-btn');
+function close(){s.classList.remove('open');b.setAttribute('aria-expanded','false')}
+b.addEventListener('click',function(e){e.stopPropagation();var o=s.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false')});
+document.addEventListener('click',function(e){if(!s.contains(e.target))close()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){close();b.focus()}});})();
+</script>
 </body>
 </html>

@@ -461,10 +461,14 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     check(`landing ${code}: html lang`, html.includes(`<html lang="${code}"`));
     check(`landing ${code}: hreflang alternates + x-default`,
       ['fa', 'en', 'ar', 'zh', 'ru', 'x-default'].every((c) => html.includes(`hreflang="${c}"`)));
-    check(`landing ${code}: language switcher`, html.includes('class="lang-switch"') && html.includes('aria-current="true"'));
-    // regression 2026-12-15: mobile CSS hid every non-current language, switcher unusable on phones
-    check(`landing ${code}: switcher links all 5 languages, none hidden on mobile`,
+    // dropdown switcher (Reza 2026-12-15: «منو کشویی باشه نه اینجوری کنار هم»)
+    check(`landing ${code}: language dropdown (button + menu, current checked)`,
+      html.includes('class="lang-switch"') && html.includes('class="lang-btn"')
+      && html.includes('aria-expanded="false"') && html.includes('class="lang-menu"')
+      && html.includes('aria-current="true"'));
+    check(`landing ${code}: dropdown links all 5 languages, no pill row`,
       ['https://mahvareh-online.github.io/"', '/en/"', '/ar/"', '/zh/"', '/ru/"'].every((u) => html.includes(`href="https://mahvareh-online.github.io${u === 'https://mahvareh-online.github.io/"' ? '/"' : u}`))
+      && !html.includes('.lang-switch{order:3;flex-basis:100%')
       && !html.includes('.lang-switch a:not([aria-current]){display:none}'));
     check(`landing ${code}: 500+ Persian channels stat`, html.includes('۵۰۰') || html.includes('500+'));
     check(`landing ${code}: buttons (app/apk/tv)`,
