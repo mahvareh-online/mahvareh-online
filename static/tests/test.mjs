@@ -519,6 +519,20 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && ticker.includes('loading="lazy"') && ticker.includes('onerror=')
       && ticker.includes('class="logo light"'));
   }
+  // 2026-12-15 Reza: counter effect + live «نصب فعال» from Worker stats.json
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${page}: installs stat + counter (live fetch, fallback, IO, reduced-motion)`,
+      html.includes('class="stat installs"')
+      && html.includes('data-installs')
+      && (html.match(/data-count=/g) || []).length === 5
+      && html.includes("fetch('https://mahvareh-online.reza-shakeri.workers.dev/stats.json')")
+      && html.includes('totalUsers')
+      && html.includes('IntersectionObserver')
+      && html.includes('prefers-reduced-motion: reduce')
+      && html.includes('tabular-nums')
+      && html.includes('grid-template-columns:repeat(5,1fr)'));
+  }
   const sitemap = readFileSync(join(ROOT, 'docs', 'sitemap.xml'), 'utf-8');
   check('sitemap: all 5 landing URLs + hreflang',
     ['https://mahvareh-online.github.io/', '/en/', '/ar/', '/zh/', '/ru/'].every((u) => sitemap.includes(u))
