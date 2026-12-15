@@ -533,6 +533,19 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && html.includes('tabular-nums')
       && html.includes('grid-template-columns:repeat(5,1fr)'));
   }
+  // 2026-12-15 Reza: donation wallets + Iranian card, collapsible, copy buttons
+  // (9 rows: TON, grouped EVM, Solana, BTC, LTC, BCH, DOGE, Tron, card)
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${page}: donate section (9 copy rows, details, EVM grouped)`,
+      html.includes('<section class="donate" id="donate">')
+      && (html.match(/class="dcopy"/g) || []).length === 9
+      && (html.match(/data-copy="/g) || []).length === 9
+      && html.includes('Ethereum · BNB Chain')
+      && html.includes('Avalanche')
+      && html.includes("querySelectorAll('.dcopy')")
+      && html.indexOf('class="donate"') < html.indexOf('<section class="closing">'));
+  }
   const sitemap = readFileSync(join(ROOT, 'docs', 'sitemap.xml'), 'utf-8');
   check('sitemap: all 5 landing URLs + hreflang',
     ['https://mahvareh-online.github.io/', '/en/', '/ar/', '/zh/', '/ru/'].every((u) => sitemap.includes(u))

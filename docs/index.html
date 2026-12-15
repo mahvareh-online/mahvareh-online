@@ -306,6 +306,25 @@ section[id]{scroll-margin-top:84px}
 .lede{line-height:2}
 @media(max-width:900px){.hero{overflow:clip}
 .hero::after{width:520px;height:520px;inset-inline-end:-240px;top:auto;bottom:-160px;transform:none}}
+
+.donate{padding:20px 0 10px}
+.donate .box{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:28px}
+.donate h2{font-size:clamp(24px,3.4vw,34px);font-weight:900}
+.donate .lead{color:var(--muted);margin:10px 0 18px;max-width:46em}
+.donate details{border-top:1px solid var(--line);padding-top:16px}
+.donate summary{cursor:pointer;font-weight:800;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:44px;align-items:center}
+.donate summary::-webkit-details-marker{display:none}
+.donate summary::after{content:"+";color:var(--red);font-size:22px;line-height:1}
+.donate details[open] summary::after{content:"−"}
+.drow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.drow .who{min-width:150px}
+.drow .who b{display:block;font-size:15px}
+.drow .who span{color:var(--muted);font-size:12px;display:block;margin-top:2px;word-break:break-word}
+.drow code{flex:1;min-width:0;direction:ltr;text-align:left;font-size:13px;color:var(--muted);word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace}
+.dcopy{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-weight:800;cursor:pointer}
+.dcopy:active{transform:scale(.97)}
+.donate .note{color:var(--muted);font-size:13px;margin-top:14px}
+@media(max-width:640px){.drow{flex-wrap:wrap}.drow .who{min-width:0;flex:1}.drow code{flex-basis:100%;order:3}.donate .box{padding:22px 18px}}
 </style>
 </head>
 <body>
@@ -420,6 +439,24 @@ section[id]{scroll-margin-top:84px}
   <details><summary>چرا یه شبکه پخش نمی‌شه؟</summary><p>بعضی استریم‌ها فقط از بعضی کشورها قابل دسترسی‌ان، یا پخش‌کننده اون‌ها رو حذف کرده. شبکه‌های مرده به‌مرور حذف می‌شن؛ اگر شبکه‌ای خرابه، از داخل اپ گزارش بده.</p></details>
 </div></section>
 
+
+<section class="donate" id="donate"><div class="wrap"><div class="box">
+  <h2>حمایت از ماهواره آنلاین</h2>
+  <p class="lead">ماهواره آنلاین همیشه رایگانه و رایگان می‌مونه. اگه دوست داشتی، می‌تونی داوطلبانه از ادامه‌ی توسعه‌ش حمایت کنی — هیچ اجباری نیست و هیچ قابلیتی پشت پرداخت نیست.</p>
+  <details><summary>نمایش آدرس‌های حمایت</summary>
+    <div class="drow"><div class="who"><b>تون (TON)</b></div><code>UQBF_lHUaChxVW1ALJOXAAxTezTh0wdnDpPPfYeHxghbaHir</code><button type="button" class="dcopy" data-copy="UQBF_lHUaChxVW1ALJOXAAxTezTh0wdnDpPPfYeHxghbaHir" data-done="کپی شد ✓">کپی</button></div>
+    <div class="drow"><div class="who"><b>اتریوم و شبکه‌های EVM</b><span>Ethereum · BNB Chain · Hyperliquid · Arc · Robinhood Chain · Base · Arbitrum · Optimism · Monad · Polygon · Avalanche</span></div><code>0x07b52D276215E77962F3C994B1C5c5E829D88231</code><button type="button" class="dcopy" data-copy="0x07b52D276215E77962F3C994B1C5c5E829D88231" data-done="کپی شد ✓">کپی</button></div>
+    <div class="drow"><div class="who"><b>سولانا</b></div><code>DcKQymDJstLBWZjLNrdFibtmGgax4YkJM52pmM2Si42G</code><button type="button" class="dcopy" data-copy="DcKQymDJstLBWZjLNrdFibtmGgax4YkJM52pmM2Si42G" data-done="کپی شد ✓">کپی</button></div>
+    <div class="drow"><div class="who"><b>بیت‌کوین</b></div><code>bc1plw30ju7p042yevgrdrjf27apskfpyczmf2g743u7e53wgurk4xhsjwczk3</code><button type="button" class="dcopy" data-copy="bc1plw30ju7p042yevgrdrjf27apskfpyczmf2g743u7e53wgurk4xhsjwczk3" data-done="کپی شد ✓">کپی</button></div>
+    <div class="drow"><div class="who"><b>لایت‌کوین</b></div><code>ltc1pq3gp6fsf7v4spph3dkz8jlml0cvw2g4l699qwzvsxkqmh4twm0lqc8yszu</code><button type="button" class="dcopy" data-copy="ltc1pq3gp6fsf7v4spph3dkz8jlml0cvw2g4l699qwzvsxkqmh4twm0lqc8yszu" data-done="کپی شد ✓">کپی</button></div>
+    <div class="drow"><div class="who"><b>بیت‌کوین کش</b></div><code>qp09n7y2564urmc6ucrf80hvr8gv668gwckp0xxuq7</code><button type="button" class="dcopy" data-copy="qp09n7y2564urmc6ucrf80hvr8gv668gwckp0xxuq7" data-done="کپی شد ✓">کپی</button></div>
+    <div class="drow"><div class="who"><b>دوج‌کوین</b></div><code>DBnhm3h44wDZCpMvBHULbwG87iMi2uf7gt</code><button type="button" class="dcopy" data-copy="DBnhm3h44wDZCpMvBHULbwG87iMi2uf7gt" data-done="کپی شد ✓">کپی</button></div>
+    <div class="drow"><div class="who"><b>ترون</b></div><code>TGn5EoNHrLDdG57VvxH99V9HX6iQesbQac</code><button type="button" class="dcopy" data-copy="TGn5EoNHrLDdG57VvxH99V9HX6iQesbQac" data-done="کپی شد ✓">کپی</button></div>
+    <div class="drow"><div class="who"><b>کارت بانکی ایران (کارت‌به‌کارت)</b><span>رضا شاکری</span></div><code>6219 8618 0808 5970</code><button type="button" class="dcopy" data-copy="6219861808085970" data-done="کپی شد ✓">کپی</button></div>
+    <p class="note">هر شبکه، ارز خودش و توکن‌های روی همان شبکه را پشتیبانی می‌کند. آدرس‌های EVM در همه شبکه‌های سازگار با اتریوم یکی است.</p>
+  </details>
+</div></div></section>
+
 <section class="closing"><div class="wrap">
   <h2>دیش رو بذار کنار.<br><span class="red">تماشا رو شروع کن.</span></h2>
   <p>۲۰٬۰۰۰+ شبکه‌ی زنده، رایگان، همین حالا توی مرورگرت.</p>
@@ -466,6 +503,18 @@ var io=new IntersectionObserver(function(en){if(!en[0].isIntersecting)return;io.
   if(k<1)requestAnimationFrame(frame);else finish()}
  requestAnimationFrame(frame)},{threshold:.35});
 io.observe(document.querySelector('.stats'));})();
+</script>
+
+<script>
+(function(){document.querySelectorAll('.dcopy').forEach(function(b){
+ b.addEventListener('click',function(){
+  var v=b.getAttribute('data-copy'),done=b.getAttribute('data-done'),orig=b.textContent;
+  function ok(){b.textContent=done;setTimeout(function(){b.textContent=orig},1800)}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(ok).catch(function(){fallback()})}
+  else fallback();
+  function fallback(){var t=document.createElement('textarea');t.value=v;t.style.position='fixed';t.style.opacity='0';
+   document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){}t.remove()}
+ });});})();
 </script>
 </body>
 </html>
