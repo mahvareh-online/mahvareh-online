@@ -478,10 +478,11 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       html.includes('<span class="brand-name">')
       && html.includes(".brand{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto;overflow:hidden;font-family:'SiteHeadings'")
       && !html.includes('.brand-name{display:none}')
-      && html.includes('.nav-cta{min-height:44px;padding:9px 14px;font-size:14px}')
+      && html.includes('.nav-cta{height:38px;min-height:38px;padding:0 12px;font-size:13.5px}')
+      && html.includes('height:42px;padding:0 18px')
       && html.includes('class="cta-label"')
       && !html.includes('cta-play')
-      && html.includes('.lang-btn{min-height:44px;padding:8px 10px;font-size:0;gap:4px}')
+      && html.includes('.lang-btn{height:38px;min-height:38px;padding:0 9px;font-size:0;gap:4px}')
       // Reza 2026-12-15: logo + brand text a bit bigger
       && html.includes('font-size:21px;text-decoration:none}')
       && html.includes('.brand img{width:42px;height:42px')
