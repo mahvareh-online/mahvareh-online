@@ -471,13 +471,16 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && !html.includes('.lang-switch{order:3;flex-basis:100%')
       && !html.includes('.lang-switch a:not([aria-current]){display:none}'));
     check(`landing ${code}: 500+ Persian channels stat`, html.includes('۵۰۰') || html.includes('500+'));
-    // header must fit mobile in every language (Reza 2026-12-15: en/ar overflowed):
-    // brand text in a shrinkable span (Safari flex anonymous item does not shrink),
-    // compact nav under 480px, icon-only CTA
-    check(`landing ${code}: header fits mobile (brand-name span + compact nav)`,
+    // header (Reza 2026-12-15: felt zoomed-out -> bigger fonts; header CTA is
+    // text «تماشای آنلاین», no play icon). Mobile: brand name hidden <=600px
+    // (logo only) so big text CTA + dropdown fit 360px in every language.
+    check(`landing ${code}: header bigger fonts + text CTA, fits mobile`,
       html.includes('<span class="brand-name">')
-      && html.includes('.brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}')
-      && html.includes('.nav-cta{width:40px;height:40px')
+      && html.includes('.brand{display:flex;align-items:center;gap:12px;min-width:0;flex:0 1 auto;overflow:hidden;font-weight:800;font-size:21px')
+      && html.includes('@media(max-width:600px){\n .brand-name{display:none}')
+      && html.includes('.nav-cta{min-height:46px;padding:10px 16px;font-size:16px}')
+      && html.includes('class="cta-label"')
+      && !html.includes('cta-play')
       && html.includes('.lang-btn svg:not(.chev){display:none}'));
     check(`landing ${code}: buttons (app/apk/tv)`,
       html.includes('https://mahvareh-online.github.io/app/')
