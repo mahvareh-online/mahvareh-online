@@ -462,6 +462,10 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     check(`landing ${code}: hreflang alternates + x-default`,
       ['fa', 'en', 'ar', 'zh', 'ru', 'x-default'].every((c) => html.includes(`hreflang="${c}"`)));
     check(`landing ${code}: language switcher`, html.includes('class="lang-switch"') && html.includes('aria-current="true"'));
+    // regression 2026-12-15: mobile CSS hid every non-current language, switcher unusable on phones
+    check(`landing ${code}: switcher links all 5 languages, none hidden on mobile`,
+      ['https://mahvareh-online.github.io/"', '/en/"', '/ar/"', '/zh/"', '/ru/"'].every((u) => html.includes(`href="https://mahvareh-online.github.io${u === 'https://mahvareh-online.github.io/"' ? '/"' : u}`))
+      && !html.includes('.lang-switch a:not([aria-current]){display:none}'));
     check(`landing ${code}: 500+ Persian channels stat`, html.includes('۵۰۰') || html.includes('500+'));
     check(`landing ${code}: buttons (app/apk/tv)`,
       html.includes('https://mahvareh-online.github.io/app/')
