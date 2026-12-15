@@ -481,7 +481,12 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && html.includes('.nav-cta{min-height:44px;padding:9px 14px;font-size:14px}')
       && html.includes('class="cta-label"')
       && !html.includes('cta-play')
-      && html.includes('.lang-btn{min-height:44px;padding:8px 10px;font-size:0;gap:4px}'));
+      && html.includes('.lang-btn{min-height:44px;padding:8px 10px;font-size:0;gap:4px}')
+      // Reza 2026-12-15: logo + brand text a bit bigger
+      && html.includes('font-size:21px;text-decoration:none}')
+      && html.includes('.brand img{width:42px;height:42px')
+      && html.includes('.brand{gap:8px;font-size:18px}.brand img{width:38px;height:38px')
+      && html.includes('.brand{gap:5px;font-size:16px}.brand img{width:38px;height:38px}'));
     check(`landing ${code}: buttons (app/apk/tv)`,
       html.includes('https://mahvareh-online.github.io/app/')
       && html.includes('releases/latest/download/mahvareh-online.apk')
@@ -502,7 +507,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     check(`landing ${page}: preview2 (ticker + skip + orbit + theme)`,
       html.includes('class="ticker"') && html.includes('class="skip" href="#main"')
       && html.includes('<main id="main">') && html.includes('.hero::after')
-      && html.includes('name="theme-color"') && html.includes('width="36" height="36"'));
+      && html.includes('name="theme-color"') && html.includes('width="42" height="42"'));
   }
   const sitemap = readFileSync(join(ROOT, 'docs', 'sitemap.xml'), 'utf-8');
   check('sitemap: all 5 landing URLs + hreflang',
