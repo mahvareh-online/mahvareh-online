@@ -510,6 +510,15 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && html.includes('<main id="main">') && html.includes('.hero::after')
       && html.includes('name="theme-color"') && html.includes('width="42" height="42"'));
   }
+  // 2026-12-15 Reza: ticker shows channel logos, not names (16 logos x2 loop)
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    const ticker = html.match(/<div class="ticker"[\s\S]*?<\/div><\/div>/)?.[0] || '';
+    check(`landing ${page}: ticker logos (32 imgs, lazy, onerror-hide)`,
+      (ticker.match(/<img /g) || []).length === 32
+      && ticker.includes('loading="lazy"') && ticker.includes('onerror=')
+      && ticker.includes('class="logo light"'));
+  }
   const sitemap = readFileSync(join(ROOT, 'docs', 'sitemap.xml'), 'utf-8');
   check('sitemap: all 5 landing URLs + hreflang',
     ['https://mahvareh-online.github.io/', '/en/', '/ar/', '/zh/', '/ru/'].every((u) => sitemap.includes(u))
