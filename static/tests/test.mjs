@@ -471,6 +471,14 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && !html.includes('.lang-switch{order:3;flex-basis:100%')
       && !html.includes('.lang-switch a:not([aria-current]){display:none}'));
     check(`landing ${code}: 500+ Persian channels stat`, html.includes('۵۰۰') || html.includes('500+'));
+    // header must fit mobile in every language (Reza 2026-12-15: en/ar overflowed):
+    // brand text in a shrinkable span (Safari flex anonymous item does not shrink),
+    // compact nav under 480px, icon-only CTA
+    check(`landing ${code}: header fits mobile (brand-name span + compact nav)`,
+      html.includes('<span class="brand-name">')
+      && html.includes('.brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}')
+      && html.includes('.nav-cta{width:40px;height:40px')
+      && html.includes('.lang-btn svg:not(.chev){display:none}'));
     check(`landing ${code}: buttons (app/apk/tv)`,
       html.includes('https://mahvareh-online.github.io/app/')
       && html.includes('releases/latest/download/mahvareh-online.apk')

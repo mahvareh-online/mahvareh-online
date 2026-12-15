@@ -115,7 +115,8 @@ a{color:inherit}
 /* nav */
 nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .nav-in{display:flex;align-items:center;gap:18px;height:64px}
-.brand{display:flex;align-items:center;gap:10px;min-width:0;font-weight:800;font-size:18px;text-decoration:none}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto;overflow:hidden;font-weight:800;font-size:18px;text-decoration:none}
+.brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brand img{width:36px;height:36px;border-radius:9px}
 .nav-links{display:flex;gap:22px;margin-inline-start:12px}
 .nav-links a{color:var(--muted);text-decoration:none;font-size:15px;position:relative;padding:4px 0}
@@ -140,10 +141,11 @@ nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);bac
 .hero{min-height:100svh;display:flex;align-items:center;padding:120px 0 64px;position:relative}
 .hero::before{content:"";position:absolute;inset:0;background:radial-gradient(720px 420px at 82% 18%,rgba(242,64,60,.16),transparent 65%),radial-gradient(560px 380px at 8% 88%,rgba(242,64,60,.07),transparent 60%);pointer-events:none}
 .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;position:relative;width:100%}
+.hero-grid>*{min-width:0}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;border:1px solid var(--line);border-radius:999px;padding:5px 14px;margin-bottom:22px}
 .eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 2s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-h1{font-size:clamp(38px,4.7vw,60px);line-height:1.28;font-weight:900;letter-spacing:-.5px}
+h1{font-size:clamp(38px,4.7vw,60px);line-height:1.28;font-weight:900;letter-spacing:-.5px;overflow-wrap:break-word}
 h1 .red{color:var(--red)}
 .lede{color:var(--muted);font-size:clamp(16px,1.6vw,19px);margin:20px 0 30px;max-width:34em}
 .actions{display:flex;gap:12px;flex-wrap:wrap}
@@ -237,14 +239,15 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
  section{padding:72px 0}
 }
 @media(max-width:480px){
- .wrap{padding:0 16px}
- .brand{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;gap:8px}.brand img{width:28px;height:28px;flex:none}
- .nav-cta{width:44px;height:44px;padding:0;border-radius:50%}
+ .wrap{padding:0 14px}
+ .brand{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;gap:7px}.brand img{width:26px;height:26px;flex:none}
+ .nav-cta{width:40px;height:40px;padding:0;border-radius:50%;flex:none}
  .nav-cta .cta-label{display:none}
  .nav-cta .cta-play{display:block;flex:none;width:18px;height:18px;margin-inline-start:2px}
- .nav-in{gap:8px}
- .btn{white-space:nowrap;padding:14px 18px;font-size:15px}
- .lang-btn{padding:7px 9px;font-size:12.5px;gap:5px}
+ .nav-in{gap:6px}
+ .btn{padding:14px 18px;font-size:15px;min-width:0}
+ .lang-btn{padding:7px 8px;font-size:12px;gap:4px}
+ .lang-btn svg:not(.chev){display:none}
  .hero{padding-top:104px}
  .actions .btn{flex:1;justify-content:center}
 }
@@ -265,7 +268,7 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
 </head>
 <body>
 <nav aria-label="Main navigation"><div class="wrap nav-in">
-  <a class="brand" href="https://mahvareh-online.github.io/en/"><img src="../app/icon-192.png" alt="">Mahvareh Online</a>
+  <a class="brand" href="https://mahvareh-online.github.io/en/"><img src="../app/icon-192.png" alt=""><span class="brand-name">Mahvareh Online</span></a>
   <div class="nav-links">
     <a href="#features">Features</a><a href="#devices">Devices</a><a href="#faq">FAQ</a>
     <a href="https://github.com/mahvareh-online/mahvareh-online">GitHub</a>
@@ -286,7 +289,7 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
 <header class="hero"><div class="wrap hero-grid">
   <div data-enter>
     <p class="eyebrow"><i></i>Live now</p>
-    <h1>Satellite TV, <span class="red">without&nbsp;the&nbsp;dish.</span><br>Just the internet.</h1>
+    <h1>Satellite TV, <span class="red">without the dish.</span><br>Just the internet.</h1>
     <p class="lede">Over 20,000 live TV channels from 185+ countries, right in your browser. No install, no sign-up, no subscription.</p>
     <div class="actions">
       <a class="btn btn-red" href="https://mahvareh-online.github.io/app/"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Watch online</a>
