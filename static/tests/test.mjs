@@ -492,6 +492,15 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     check(`landing ${page}: redesign (phone mock, no hero-3d)`,
       html.includes('class="phone"') && !html.includes('hero-3d'));
   }
+  // approved 2026-12-15 preview2 (frontend-design/guidelines/sleek): orbit rings,
+  // channel ticker, skip link, theme-color — all 5 languages
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${page}: preview2 (ticker + skip + orbit + theme)`,
+      html.includes('class="ticker"') && html.includes('class="skip" href="#main"')
+      && html.includes('<main id="main">') && html.includes('.hero::after')
+      && html.includes('name="theme-color"') && html.includes('width="36" height="36"'));
+  }
   const sitemap = readFileSync(join(ROOT, 'docs', 'sitemap.xml'), 'utf-8');
   check('sitemap: all 5 landing URLs + hreflang',
     ['https://mahvareh-online.github.io/', '/en/', '/ar/', '/zh/', '/ru/'].every((u) => sitemap.includes(u))

@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="color-scheme" content="dark">
 <title>Mahvareh Online | ماهواره آنلاین — پخش زنده شبکه‌های ماهواره‌ای</title>
 <meta name="description" content="ماهواره آنلاین رایگان؛ بیش از ۲۰٬۰۰۰ شبکه‌ی ماهواره‌ای و تلویزیونی زنده از ۱۸۵+ کشور رو بدون دیش، فقط با اینترنت و مستقیم توی مرورگر تماشا کن. بدون نصب و بدون ثبت‌نام.">
 <meta name="keywords" content="ماهواره آنلاین، تماشای ماهواره آنلاین، ماهواره زنده، پخش زنده ماهواره، شبکه‌های ماهواره‌ای، ماهواره، تماشای آنلاین تلویزیون، IPTV رایگان، تلویزیون زنده رایگان، پخش زنده تلویزیون">
@@ -264,11 +266,54 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
  [data-enter]>*{opacity:1;transform:none}
  html{scroll-behavior:auto}
 }
+
+/* ===== preview2: frontend-design + web-design-guidelines + sleek/premium/immersive ===== */
+:root{--red-btn:#d92b26;--red-btn-hover:#b91f1c;--muted:#b6b6c0;--line:#2b2b33}
+html{color-scheme:dark;scroll-padding-top:84px}
+body{-webkit-tap-highlight-color:transparent}
+a,button,summary{touch-action:manipulation}
+h1,h2{text-wrap:balance}
+.stat b{font-variant-numeric:tabular-nums}
+section[id]{scroll-margin-top:84px}
+.skip{position:fixed;top:-60px;inset-inline-start:16px;z-index:100;background:var(--red-btn);color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;text-decoration:none;transition:top .2s}
+.skip:focus{top:12px}
+.btn-red,.nav-cta,.live,.player .play{background:var(--red-btn)}
+.btn-red:hover,.nav-cta:hover{background:var(--red-btn-hover)}
+.btn,.nav-cta,.lang-btn,.card,.device,.row{transition:transform .2s ease,background-color .2s ease,border-color .2s ease,color .2s ease}
+.lang-menu{transition:opacity .18s ease,transform .18s ease,visibility .18s}
+.nav-links a::after{transition:width .25s ease}
+.lang-btn .chev{transition:transform .2s ease}
+.lang-menu a{transition:background-color .15s ease,color .15s ease}
+/* signature: orbit rings behind the phone (subject = satellite) */
+.hero{overflow:clip}
+.hero::after{content:"";position:absolute;width:760px;height:760px;border-radius:50%;inset-inline-end:-180px;top:50%;transform:translateY(-52%);background:
+ radial-gradient(circle,transparent 0 31%,rgba(242,64,60,.28) 31.2% 31.45%,transparent 31.7%),
+ radial-gradient(circle,transparent 0 42%,rgba(245,245,244,.10) 42.2% 42.4%,transparent 42.7%),
+ radial-gradient(circle,transparent 0 53%,rgba(242,64,60,.16) 53.2% 53.4%,transparent 53.7%);
+ pointer-events:none}
+.phone{position:relative;z-index:1}
+.phone::before{content:"";position:absolute;top:-9px;inset-inline-start:38px;width:13px;height:13px;border-radius:50%;background:var(--red);box-shadow:0 0 0 5px rgba(242,64,60,.18),0 0 22px rgba(242,64,60,.8);z-index:2}
+/* channel ticker: real content as the divider (immersive storytelling) */
+.ticker{border-block:1px solid var(--line);background:var(--panel);overflow:hidden;padding:14px 0;direction:ltr}
+.ticker-track{display:flex;gap:0;width:max-content;animation:tick 46s linear infinite}
+.ticker:hover .ticker-track{animation-play-state:paused}
+.ticker span{white-space:nowrap;color:var(--muted);font-size:15px;font-weight:700;padding:0 18px;display:inline-flex;align-items:center;gap:36px}
+.ticker span::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--red);flex:none}
+@keyframes tick{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.ticker-track{animation:none}}
+/* premium polish: quieter cards, one shadow system */
+.card,.device,.faq details{box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
+.card .ic,.device .ic{background:rgba(242,64,60,.10);border:1px solid rgba(242,64,60,.18)}
+.stat b{letter-spacing:-.5px}
+.lede{line-height:2}
+@media(max-width:900px){.hero{overflow:clip}
+.hero::after{width:520px;height:520px;inset-inline-end:-240px;top:auto;bottom:-160px;transform:none}}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">رفتن به محتوای اصلی</a>
 <nav aria-label="ناوبری اصلی"><div class="wrap nav-in">
-  <a class="brand" href="https://mahvareh-online.github.io/"><img src="app/icon-192.png" alt=""><span class="brand-name">ماهواره آنلاین</span></a>
+  <a class="brand" href="https://mahvareh-online.github.io/"><img src="app/icon-192.png" alt="" width="36" height="36"><span class="brand-name">ماهواره آنلاین</span></a>
   <div class="nav-links">
     <a href="#features">امکانات</a><a href="#devices">دستگاه‌ها</a><a href="#faq">سؤال‌ها</a>
     <a href="https://github.com/mahvareh-online/mahvareh-online">گیت‌هاب</a>
@@ -322,7 +367,8 @@ footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);f
   </div>
 </div></header>
 
-<main>
+<div class="ticker" aria-hidden="true"><div class="ticker-track"><span>ایران اینترنشنال</span><span>بی‌بی‌سی فارسی</span><span>جم سریس</span><span>شبکه‌ی سه</span><span>شبکه‌ی نسیم</span><span>MBC Persia</span><span>رادیو جوان</span><span>آی‌فیلم</span><span>هیسپان تی‌وی</span><span>پرس تی‌وی</span><span>شبکه‌ی خبر</span><span>PMC</span><span>طلوع‌نیوز</span><span>شبکه‌ی ورزش</span><span>GEM TV</span><span>صدای آمریکا</span><span>ایران اینترنشنال</span><span>بی‌بی‌سی فارسی</span><span>جم سریس</span><span>شبکه‌ی سه</span><span>شبکه‌ی نسیم</span><span>MBC Persia</span><span>رادیو جوان</span><span>آی‌فیلم</span><span>هیسپان تی‌وی</span><span>پرس تی‌وی</span><span>شبکه‌ی خبر</span><span>PMC</span><span>طلوع‌نیوز</span><span>شبکه‌ی ورزش</span><span>GEM TV</span><span>صدای آمریکا</span></div></div>
+<main id="main">
 <section aria-label="آمار پروژه"><div class="wrap">
   <div class="stats">
     <div class="stat"><b>۲۰٬۰۰۰+</b><span>شبکه‌ی تلویزیونی زنده</span></div>
