@@ -112,206 +112,268 @@
 }
 </script>
 <style>
-  /* Webfonts are served from the Worker (Static Assets — the files
-     are never in this repo). Vazirmatn (OFL, free) from jsDelivr is
-     only a fallback. */
-  @font-face {
-    font-family: 'SiteBody';
-    src: url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/body-vf.woff2') format('woff2-variations');
-    font-weight: 100 1000;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: 'SiteHeadings';
-    src: url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/headings-vf.woff2') format('woff2-variations');
-    font-weight: 100 1000;
-    font-display: swap;
-  }
-  :root { --bg:#0d0d0f; --surface:#17171a; --surface2:#1f1f23; --text:#f5f5f5; --muted:#a1a1aa; --accent:#ff0000; --accent2:#cc0000; --border:#2a2a2e; }
-  * { box-sizing:border-box; }
-  html,body { margin:0; padding:0; }
-  body { background:var(--bg); color:var(--text); font-family:'SiteBody','Vazirmatn Variable',Vazirmatn,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.6; }
-  .wrap { max-width:880px; margin:0 auto; padding:0 20px 64px; }
-  a { color:#ff5c5c; }
-  header.hero { text-align:center; padding:64px 0 32px; }
-  .logo { width:96px; height:96px; margin:0 auto 20px; display:block; border-radius:22%; }
-  h1 { font-size:clamp(32px,6vw,52px); line-height:1.15; margin:0 0 12px; font-weight:800; }
-  h1 span { color:var(--accent); }
-  .tagline { font-size:clamp(17px,2.5vw,21px); color:var(--muted); margin:0 0 28px; }
-  .cta-row { display:flex; gap:12px; max-width:560px; margin-left:auto; margin-right:auto; }
-  .cta-row .btn, .install-row .btn, .tv-row .btn { flex:1 1 0; min-width:0; text-align:center; padding:13px 10px; font-size:14px; }
-  .orbit-wrap { display:none; margin:32px auto 0; max-width:100%; height:360px; background:transparent; border:none; }
-  .orbit-wrap.on { display:block; }
-  .orbit-wrap canvas { display:block; width:100%; height:100%; }
-  /* Body text is justified (last line too, so both edges stay straight) */
-  ol.points li p, ul.features li p, .faq p, ol.steps li, footer p { text-align:justify; text-justify:inter-word; }
-  .btn { display:inline-block; padding:13px 26px; border-radius:999px; font-weight:700; font-size:16px; text-decoration:none; }
-  .btn-primary { background:var(--accent); color:#fff; }
-  .btn-primary:hover { background:var(--accent2); }
-  .btn-ghost { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
-  .install-row { display:flex; gap:12px; max-width:560px; margin-left:auto; margin-right:auto; margin-top:12px; }
-  .tv-row { display:flex; gap:12px; max-width:560px; margin-left:auto; margin-right:auto; margin-top:12px; }
-  .install-row .btn svg, .cta-row .btn svg, .tv-row .btn svg { vertical-align:-3px; margin-inline-end:6px; }
-  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:40px 0; }
-  .stat { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px 10px; text-align:center; }
-  .stat b { display:block; font-size:clamp(22px,4vw,30px); color:var(--accent); }
-  .stat span { font-size:13px; color:var(--muted); }
-  section { margin:48px 0; }
-  h2 { font-size:26px; margin:0 0 16px; }
-  ol.points { list-style:none; counter-reset:pt; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  ol.points li { counter-increment:pt; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; }
-  ol.points li::before { content:counter(pt,decimal-leading-zero); display:block; font-size:28px; font-weight:800; color:var(--accent); line-height:1; margin-bottom:8px; }
-  ol.points li strong { display:block; font-size:18px; margin-bottom:4px; }
-  ol.points li p { margin:0; color:var(--muted); font-size:15px; }
-  ol.steps { padding-right:22px; }
-  ol.steps li { margin-bottom:10px; }
-  ul.features { list-style:none; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  ul.features li { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; }
-  ul.features li strong { display:block; margin-bottom:4px; }
-  ul.features li p { margin:0; color:var(--muted); font-size:14px; }
-  .faq details { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:10px; }
-  .faq summary { cursor:pointer; font-weight:700; }
-  .faq p { color:var(--muted); margin:10px 0 0; }
-  footer { border-top:1px solid var(--border); margin-top:56px; padding-top:24px; text-align:center; color:var(--muted); font-size:14px; }
-  footer nav { display:flex; gap:20px; justify-content:center; flex-wrap:wrap; margin-bottom:12px; }
-  footer a { color:var(--text); text-decoration:none; }
-  footer a:hover { color:var(--accent); }
-  @media (max-width:640px) {
-    .stats { grid-template-columns:1fr 1fr; }
-    ol.points, ul.features { grid-template-columns:1fr; }
-    .orbit-wrap { height:260px; margin-left:-20px; margin-right:-20px; max-width:none; width:calc(100% + 40px); }
-  }
-
-  .lang-switch { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; padding-top:20px; }
-  .lang-switch a { background:var(--surface2); border:1px solid var(--border); color:var(--text); text-decoration:none; padding:6px 14px; border-radius:999px; font-size:14px; }
-  .lang-switch a:hover { border-color:var(--accent); }
-  .lang-switch a[aria-current="true"] { border-color:var(--accent); color:var(--accent); font-weight:700; }
+@font-face{font-family:'SiteBody';src:url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/body-vf.woff2') format('woff2-variations');font-weight:100 1000;font-display:swap}
+@font-face{font-family:'SiteHeadings';src:url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/headings-vf.woff2') format('woff2-variations');font-weight:100 1000;font-display:swap}
+:root{--bg:#0b0b0d;--panel:#141417;--panel2:#1b1b1f;--line:#26262c;--text:#f5f5f4;--muted:#a8a8b3;--red:#f2403c;--red-d:#c81e2b;--radius:18px}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'SiteBody','Vazirmatn Variable',Vazirmatn,Tahoma,system-ui,sans-serif;line-height:1.9;overflow-x:hidden}
+h1,h2,h3,.btn,.stat b{font-family:'SiteHeadings','Vazirmatn Variable',Vazirmatn,Tahoma,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:3px;border-radius:6px}
+/* nav */
+nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;gap:18px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;text-decoration:none}
+.brand img{width:36px;height:36px;border-radius:9px}
+.nav-links{display:flex;gap:22px;margin-inline-start:12px}
+.nav-links a{color:var(--muted);text-decoration:none;font-size:15px;position:relative;padding:4px 0}
+.nav-links a::after{content:"";position:absolute;inset-inline-start:0;bottom:0;height:2px;width:0;background:var(--red);transition:width .25s}
+.nav-links a:hover{color:var(--text)} .nav-links a:hover::after{width:100%}
+.lang-switch{margin-inline-start:auto;display:flex;gap:6px}
+.lang-switch a{font-size:13px;color:var(--muted);text-decoration:none;padding:5px 11px;border:1px solid var(--line);border-radius:999px;transition:.2s}
+.lang-switch a:hover{color:var(--text);border-color:var(--red)}
+.lang-switch a[aria-current]{color:var(--red);border-color:var(--red);font-weight:700}
+.nav-cta{background:var(--red);color:#fff;text-decoration:none;font-weight:700;padding:9px 20px;border-radius:999px;font-size:15px;transition:.2s}
+.nav-cta:hover{background:var(--red-d);transform:translateY(-1px)}
+.nav-cta:active{transform:translateY(1px)}
+/* hero: one screen */
+.hero{min-height:100svh;display:flex;align-items:center;padding:120px 0 64px;position:relative}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(720px 420px at 82% 18%,rgba(242,64,60,.16),transparent 65%),radial-gradient(560px 380px at 8% 88%,rgba(242,64,60,.07),transparent 60%);pointer-events:none}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;position:relative;width:100%}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;border:1px solid var(--line);border-radius:999px;padding:5px 14px;margin-bottom:22px}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+h1{font-size:clamp(38px,4.7vw,60px);line-height:1.28;font-weight:900;letter-spacing:-.5px}
+h1 .red{color:var(--red)}
+.lede{color:var(--muted);font-size:clamp(16px,1.6vw,19px);margin:20px 0 30px;max-width:34em}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:15px 30px;border-radius:999px;font-weight:800;font-size:16px;text-decoration:none;transition:.2s;border:1px solid transparent}
+.btn svg{flex:none}
+.btn-red{background:var(--red);color:#fff}
+.btn-red:hover{background:var(--red-d);transform:translateY(-2px)}
+.btn-ghost{background:var(--panel2);color:var(--text);border-color:var(--line)}
+.btn-ghost:hover{border-color:var(--red);transform:translateY(-2px)}
+.btn:active{transform:translateY(1px)}
+.hero-note{color:var(--muted);font-size:14px;margin-top:16px}
+/* real product UI mock */
+.phone{background:var(--panel);border:1px solid var(--line);border-radius:34px;padding:14px;max-width:400px;margin:0 auto;width:100%;box-shadow:0 40px 90px rgba(0,0,0,.55)}
+.screen{background:#0d0d0f;border-radius:24px;overflow:hidden}
+.screen-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px}
+.screen-head b{font-size:17px}
+.chip{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.player{margin:0 14px;border-radius:16px;aspect-ratio:16/9;background:linear-gradient(135deg,#3a0d12,#7a1220 55%,#1a1a20);position:relative;display:flex;align-items:center;justify-content:center}
+.player .play{width:58px;height:58px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(242,64,60,.45)}
+.live{position:absolute;top:12px;inset-inline-start:12px;background:var(--red);color:#fff;font-size:12px;font-weight:800;border-radius:6px;padding:1px 9px}
+.q{position:absolute;bottom:12px;inset-inline-end:12px;background:rgba(0,0,0,.55);font-size:12px;border-radius:6px;padding:1px 8px}
+.now{padding:12px 16px 4px;font-weight:700}
+.tools{display:flex;gap:8px;padding:10px 14px 14px}
+.tools span{flex:1;height:38px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.search{margin:2px 14px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:14px;padding:8px 16px}
+.rows{padding:0 14px 16px;display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;transition:.2s}
+.row:hover{transform:translateY(-2px);border-color:#3a3a42}
+.row .thumb{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,#26262e,#17171c);display:flex;align-items:center;justify-content:center;color:var(--red);flex:none}
+.row b{display:block;font-size:15px;line-height:1.5}
+.row small{color:var(--muted);font-size:12px}
+.row .badge{margin-inline-start:auto;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 7px}
+/* entrance */
+[data-enter]>*{opacity:0;transform:translateY(18px);animation:enter .8s cubic-bezier(.2,.7,.2,1) forwards}
+[data-enter]>*:nth-child(2){animation-delay:.08s}[data-enter]>*:nth-child(3){animation-delay:.16s}[data-enter]>*:nth-child(4){animation-delay:.24s}[data-enter]>*:nth-child(5){animation-delay:.32s}
+@keyframes enter{to{opacity:1;transform:none}}
+/* sections: one idea each */
+section{padding:96px 0}
+.sec-head{max-width:640px;margin-bottom:44px}
+.sec-head h2{font-size:clamp(28px,3.6vw,42px);font-weight:900;line-height:1.4}
+.sec-head p{color:var(--muted);margin-top:10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.stat{padding:34px 22px;background:var(--panel)}
+.stat+.stat{border-inline-start:1px solid var(--line)}
+.stat b{display:block;font-size:clamp(30px,3.4vw,44px);font-weight:900;color:var(--red);line-height:1.3}
+.stat span{color:var(--muted);font-size:15px}
+.band{background:var(--panel);border-block:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px;transition:.25s}
+.band .card{background:var(--panel2)}
+.card:hover{transform:translateY(-3px);border-color:#3a3a42}
+.card .ic{width:46px;height:46px;border-radius:13px;background:rgba(242,64,60,.12);color:var(--red);display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.card h3{font-size:18px;margin-bottom:6px}
+.card p{color:var(--muted);font-size:15px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+.step{border-top:2px solid var(--line);padding-top:22px;counter-increment:s}
+.step::before{content:counter(s,decimal-leading-zero);display:block;font-size:15px;font-weight:900;color:var(--red);margin-bottom:10px}
+.step h3{font-size:19px;margin-bottom:6px}
+.step p{color:var(--muted);font-size:15px}
+.devices{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.device{display:flex;gap:18px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px;text-decoration:none;transition:.25s}
+.device:hover{transform:translateY(-3px);border-color:var(--red)}
+.device .ic{width:50px;height:50px;flex:none;border-radius:14px;background:rgba(242,64,60,.12);color:var(--red);display:flex;align-items:center;justify-content:center}
+.device h3{font-size:18px}
+.device p{color:var(--muted);font-size:15px}
+.device .go{margin-inline-start:auto;color:var(--red);font-weight:800;flex:none}
+.faq details{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 22px;margin-bottom:12px}
+.faq summary{cursor:pointer;font-weight:800;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";color:var(--red);font-size:22px;line-height:1.2}
+.faq details[open] summary::after{content:"−"}
+.faq p{color:var(--muted);margin-top:10px;max-width:62em}
+.closing{text-align:center;padding:120px 0}
+.closing h2{font-size:clamp(34px,5vw,58px);font-weight:900;line-height:1.35}
+.closing h2 .red{color:var(--red)}
+.closing p{color:var(--muted);margin:16px auto 32px;max-width:36em}
+footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);font-size:14px}
+.foot{display:flex;gap:28px;flex-wrap:wrap;align-items:center}
+.foot nav{position:static;background:none;border:none;backdrop-filter:none;display:flex;gap:22px}
+.foot a{color:var(--muted);text-decoration:none}.foot a:hover{color:var(--text)}
+.foot .sp{margin-inline-start:auto}
+@media(max-width:900px){
+ .nav-links{display:none}
+ .hero-grid{grid-template-columns:1fr;gap:44px}
+ .hero{padding-top:104px}
+ .cards,.steps{grid-template-columns:1fr}
+ .devices{grid-template-columns:1fr}
+ .stats{grid-template-columns:1fr 1fr}
+ .stat:nth-child(3){border-inline-start:none}
+ .stat:nth-child(n+3){border-top:1px solid var(--line)}
+ section{padding:72px 0}
+}
+@media(max-width:480px){
+ .brand{font-size:16px;white-space:nowrap}.brand img{width:30px;height:30px}
+ .nav-cta{white-space:nowrap;padding:8px 14px;font-size:14px}
+ .nav-in{gap:10px}
+ .btn{white-space:nowrap;padding:14px 18px;font-size:15px}
+ .lang-switch a:not([aria-current]){display:none}
+ .actions .btn{flex:1;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important}
+ [data-enter]>*{opacity:1;transform:none}
+ html{scroll-behavior:auto}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav class="lang-switch" aria-label="اختيار اللغة"><a href="https://mahvareh-online.github.io/" hreflang="fa" lang="fa">🇮🇷 فارسی</a><a href="https://mahvareh-online.github.io/en/" hreflang="en" lang="en">🇬🇧 English</a><a href="https://mahvareh-online.github.io/ar/" hreflang="ar" lang="ar" aria-current="true">🇸🇦 العربية</a><a href="https://mahvareh-online.github.io/zh/" hreflang="zh" lang="zh">🇨🇳 中文</a><a href="https://mahvareh-online.github.io/ru/" hreflang="ru" lang="ru">🇷🇺 Русский</a></nav>
-
-  <header class="hero">
-    <img class="logo" src="../app/logo.webp" alt="شعار البث الفضائي عبر الإنترنت" width="96" height="96">
-    <h1>قنوات فضائية <span>مباشرة عبر الإنترنت</span> — بدون طبق، فقط عبر الإنترنت.</h1>
-    <p class="tagline">«البث الفضائي عبر الإنترنت» تطبيق ويب مجاني ومفتوح المصدر لمشاهدة القنوات الفضائية والتلفزيونية المباشرة من جميع أنحاء العالم، مباشرة في متصفحك. بدون تثبيت وبدون تسجيل.</p>
-    <div class="cta-row">
-      <a class="btn btn-primary" href="https://mahvareh-online.github.io/app/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>شاهد الآن</a>
-      <a class="btn btn-ghost" href="https://github.com/mahvareh-online/mahvareh-online"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="currentColor"/></svg>عرض على GitHub</a>
-    </div>
-    <div class="install-row" id="installRow">
-      <a class="btn btn-ghost" href="https://github.com/mahvareh-online/mahvareh-online/releases/latest/download/mahvareh-online.apk"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.8 6.4 7 3.8M15.2 6.4 17 3.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/><path fill-rule="evenodd" d="M5 12.5A7 7 0 0 1 19 12.5Z M8.1 10.5a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 1 0-2.4 0 M13.5 10.5a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 1 0-2.4 0" fill="currentColor"/></svg>تنزيل تطبيق أندرويد</a>
-      <a class="btn btn-ghost" href="https://mahvareh-online.github.io/app/?install=ios"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" fill="currentColor"/></svg>التثبيت على iOS</a>
-    </div>
-    <div class="tv-row">
-      <a class="btn btn-ghost" href="https://github.com/mahvareh-online/mahvareh-online/releases/latest/download/mahvareh-online.apk"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 21h6M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>تطبيق Android TV</a>
-    </div>
-    <div class="tv-row">
-      <a class="btn btn-ghost" href="https://mahvareh-online.github.io/tv/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 21h6M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>نسخة الويب لتلفزيونات سامسونج وغيرها</a>
-    </div>
-    <div class="orbit-wrap" id="orbit-wrap" aria-hidden="true"><canvas id="orbit-canvas"></canvas></div>
-  </header>
-
-  <div class="stats" role="list" aria-label="إحصائيات المشروع">
-    <div class="stat" role="listitem"><b>20,000+</b><span>قناة تلفزيونية مباشرة</span></div>
-    <div class="stat" role="listitem"><b>500+</b><span>قناة فارسية</span></div>
-    <div class="stat" role="listitem"><b>185+</b><span>دولة مشمولة</span></div>
-    <div class="stat" role="listitem"><b>194</b><span>تصنيفًا</span></div>
+<nav aria-label="التنقل الرئيسي"><div class="wrap nav-in">
+  <a class="brand" href="https://mahvareh-online.github.io/ar/"><img src="../app/icon-192.png" alt="">البث الفضائي عبر الإنترنت</a>
+  <div class="nav-links">
+    <a href="#features">المميزات</a><a href="#devices">الأجهزة</a><a href="#faq">الأسئلة</a>
+    <a href="https://github.com/mahvareh-online/mahvareh-online">GitHub</a>
   </div>
+  <div class="lang-switch" aria-label="اختيار اللغة">
+    <a href="https://mahvareh-online.github.io/">فارسی</a>
+    <a href="https://mahvareh-online.github.io/en/">English</a>
+    <a href="https://mahvareh-online.github.io/ar/" aria-current="true">العربية</a>
+    <a href="https://mahvareh-online.github.io/zh/">中文</a>
+    <a href="https://mahvareh-online.github.io/ru/">Русский</a>
+  </div>
+  <a class="nav-cta" href="https://mahvareh-online.github.io/app/">شاهد الآن</a>
+</div></nav>
 
-  <section aria-labelledby="why">
-    <h2 id="why">لماذا البث الفضائي عبر الإنترنت؟</h2>
-    <ol class="points">
-      <li>
-        <strong>أكثر من 20,000 قناة فضائية وتلفزيونية</strong>
-        <p>قنوات تلفزيونية مباشرة مجانية من أكثر من 185 دولة، منظمة في 194 تصنيفًا — أخبار وأفلام ورياضة وموسيقى وأطفال والمزيد.</p>
-      </li>
-      <li>
-        <strong>مجاني بالكامل</strong>
-        <p>بدون اشتراك وبدون حساب وبدون دفع. جميع القنوات مجانية للمشاهدة إلى الأبد.</p>
-      </li>
-      <li>
-        <strong>مفتوح المصدر بالكامل</strong>
-        <p>الكود المصدري الكامل متاح علنًا على GitHub. يمكن لأي شخص فحصه أو المساهمة فيه أو تشغيله بنفسه.</p>
-      </li>
-      <li>
-        <strong>يغطي أكثر من 185 دولة</strong>
-        <p>من الولايات المتحدة وبريطانيا إلى إيران واليابان والبرازيل وغيرها — بث تلفزيوني مباشر من كل دول العالم تقريبًا.</p>
-      </li>
-    </ol>
-  </section>
+<header class="hero"><div class="wrap hero-grid">
+  <div data-enter>
+    <p class="eyebrow"><i></i>بث مباشر، الآن</p>
+    <h1>القنوات الفضائية، <span class="red">بدون&nbsp;طبق.</span><br>فقط بالإنترنت.</h1>
+    <p class="lede">أكثر من 20,000 قناة تلفزيونية مباشرة من أكثر من 185 دولة، مباشرة في متصفحك. بدون تثبيت، بدون تسجيل، بدون اشتراك.</p>
+    <div class="actions">
+      <a class="btn btn-red" href="https://mahvareh-online.github.io/app/"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>شاهد الآن</a>
+      <a class="btn btn-ghost" href="https://github.com/mahvareh-online/mahvareh-online/releases/latest/download/mahvareh-online.apk">تنزيل تطبيق أندرويد</a>
+    </div>
+    <p class="hero-note">مجاني ومفتوح المصدر — على الهاتف والحاسوب والتلفاز.</p>
+  </div>
+  <div class="phone" role="img" aria-label="معاينة تطبيق البث الفضائي: مشغّل مباشر وقائمة قنوات">
+    <div class="screen">
+      <div class="screen-head"><b>البث الفضائي عبر الإنترنت</b><span class="chip">العربية</span></div>
+      <div class="player">
+        <span class="live">مباشر</span>
+        <span class="play"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span>
+        <span class="q">1080p</span>
+      </div>
+      <p class="now">إيران إنترناشيونال</p>
+      <div class="tools" aria-hidden="true">
+        <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20.5l-7-4.6A4.6 4.6 0 0 1 12 9.4a4.6 4.6 0 0 1 7 6.5z" stroke-linejoin="round"/></svg></span>
+        <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h4M7 15.5h7M14.5 12H17" stroke-linecap="round"/></svg></span>
+        <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7" fill="currentColor" stroke="none"/></svg></span>
+        <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" stroke-linecap="round"/></svg></span>
+      </div>
+      <div class="search">ابحث عن قناة…</div>
+      <div class="rows">
+        <div class="row"><span class="thumb"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span><span><b>بي بي سي فارسي</b><small>أخبار</small></span><span class="badge">720p</span></div>
+        <div class="row"><span class="thumb"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span><span><b>جم سيريس</b><small>مسلسلات</small></span><span class="badge">1080p</span></div>
+        <div class="row"><span class="thumb"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span><span><b>القناة الثالثة</b><small>رياضة</small></span><span class="badge">576p</span></div>
+      </div>
+    </div>
+  </div>
+</div></header>
 
-  <section aria-labelledby="how">
-    <h2 id="how">كيف يعمل؟</h2>
-    <ol class="steps">
-      <li><strong>افتح تطبيق الويب</strong> — اضغط الزر أعلاه؛ يفتح التطبيق مباشرة في متصفحك، دون الحاجة إلى تثبيت أي شيء.</li>
-      <li><strong>اختر قناة</strong> — تصفح حسب الدولة أو ابحث في جميع القنوات، ثم اضغط على قناة لمشاهدتها مباشرة.</li>
-      <li><strong>احتفظ بمفضلاتك</strong> — ضع نجمة على القنوات التي تحبها واعثر عليها مجددًا بلمسة واحدة.</li>
-    </ol>
-  </section>
+<main>
+<section aria-label="إحصائيات المشروع"><div class="wrap">
+  <div class="stats">
+    <div class="stat"><b>20,000+</b><span>قناة تلفزيونية مباشرة</span></div>
+    <div class="stat"><b>500+</b><span>قناة فارسية</span></div>
+    <div class="stat"><b>185+</b><span>دولة مشمولة</span></div>
+    <div class="stat"><b>194</b><span>فئة</span></div>
+  </div>
+</div></section>
 
-  <section aria-labelledby="features">
-    <h2 id="features">المميزات</h2>
-    <ul class="features">
-      <li><strong>⭐ المفضلة</strong><p>ضع نجمة على القنوات التي تحبها واعثر عليها مجددًا بلمسة واحدة.</p></li>
-      <li><strong>🔎 البحث في جميع القنوات</strong><p>ابحث في كل القنوات ضمن 194 تصنيفًا دفعة واحدة — دون الحاجة لتخمين دولة القناة.</p></li>
-      <li><strong>🌍 5 لغات</strong><p>يتحدث التطبيق الفارسية والإنجليزية والصينية والعربية والروسية.</p></li>
-      <li><strong>📱 يعمل على أي جهاز</strong><p>يعمل في متصفح أي هاتف أو كمبيوتر — دون الحاجة إلى تثبيت.</p></li>
-      <li><strong>🚩 الإبلاغ عن القنوات المعطلة</strong><p>قناة لا تعمل؟ أبلغ عنها وسيتم فحصها — تُحذف القنوات الميتة.</p></li>
-      <li><strong>☁️ بدون خادم وبدون تكلفة</strong><p>يعمل على بنية سيرفرلس مجانية، فلا شيء لاستضافته ولا شيء لدفعه.</p></li>
-    </ul>
-  </section>
+<section class="band" id="features"><div class="wrap">
+  <div class="sec-head"><h2>كل قناة تخطر ببالك موجودة هنا</h2><p>أخبار وأفلام ورياضة وموسيقى وأطفال — من كل دول العالم تقريباً، في تطبيق واحد.</p></div>
+  <div class="cards">
+    <article class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5" stroke-linecap="round"/></svg></div><h3>ابحث في كل القنوات</h3><p>ابحث في جميع القنوات والفئات الـ194 معاً؛ لا حاجة لتخمين دولة القناة.</p></article>
+    <article class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h4M7 15.5h7M14.5 12H17" stroke-linecap="round"/></svg></div><h3>ترجمة فورية</h3><p>ترجمة لحظية تُنشأ على جهازك نفسه؛ اختر لغة القناة، اضبط الحجم، واحصل حتى على ترجمة إلى الإنجليزية.</p></article>
+    <article class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg></div><h3>تسجيل البرامج</h3><p>سجّل أي قناة واحتفظ بالملف. التسجيل يتم بالكامل على جهازك.</p></article>
+    <article class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20.5l-7-4.6A4.6 4.6 0 0 1 12 9.4a4.6 4.6 0 0 1 7 6.5z" stroke-linejoin="round"/></svg></div><h3>المفضلة</h3><p>ضع نجمة على قنواتك المفضلة واعثر عليها بنقرة واحدة.</p></article>
+    <article class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.6 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.6-4-9s1.3-6.4 4-9z"/></svg></div><h3>خمس لغات</h3><p>التطبيق يتحدث الفارسية والإنجليزية والعربية والصينية والروسية.</p></article>
+    <article class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>مفتوح المصدر بالكامل</h3><p>كود المشروع الكامل متاح على GitHub. راجعه أو ساهم فيه أو شغّله بنفسك.</p></article>
+  </div>
+</div></section>
 
-  <section class="faq" aria-labelledby="faq">
-    <h2 id="faq">الأسئلة الشائعة</h2>
-    <details>
-      <summary>ما هو البث الفضائي عبر الإنترنت؟</summary>
-      <p>يعني مشاهدة القنوات الفضائية عبر الإنترنت، بدون طبق أو ريسيفر. فقط افتح تطبيق الويب، اختر قناة، وشاهدها مباشرة في متصفحك.</p>
-    </details>
-    <details>
-      <summary>هل هو مجاني فعلًا؟</summary>
-      <p>نعم، مجاني بالكامل — بدون اشتراك وبدون فترة تجريبية وبدون رسوم خفية. المشروع مفتوح المصدر ويعمل على بنية مجانية.</p>
-    </details>
-    <details>
-      <summary>هل أحتاج إلى طبق فضائي؟</summary>
-      <p>لا. تُبث القنوات عبر الإنترنت مباشرة في متصفحك. كل ما تحتاجه هو اتصال بالإنترنت — بدون طبق وبدون ريسيفر وبدون هوائي.</p>
-    </details>
-    <details>
-      <summary>على أي أجهزة يعمل؟</summary>
-      <p>على أي جهاز به متصفح — هاتف أو تابلت أو كمبيوتر، آيفون وأندرويد. لا شيء إضافيًا لتثبيته.</p>
-    </details>
-    <details>
-      <summary>هل هو قانوني؟</summary>
-      <p>يُدرج التطبيق بثوثًا مباشرة متاحة علنًا من أدلة IPTV العامة (مثل iptv-org). لا يستضيف الفيديو بنفسه؛ التشغيل يتم مباشرة من جهازك إلى مصدر البث.</p>
-    </details>
-    <details>
-      <summary>لماذا قد لا تعمل قناة ما؟</summary>
-      <p>بعض البثوث متاحة فقط من دول معينة، أو قد يكون المذيع قد أوقفها. تُحذف القنوات الميتة مع الوقت — إذا كانت قناة معطلة، أبلغ عنها من داخل التطبيق.</p>
-    </details>
-  </section>
+<section><div class="wrap">
+  <div class="sec-head"><h2>ثلاث خطوات إلى البث المباشر</h2></div>
+  <div class="steps">
+    <div class="step"><h3>افتح تطبيق الويب</h3><p>اضغط «شاهد»؛ يفتح التطبيق مباشرة في متصفحك دون تثبيت أي شيء.</p></div>
+    <div class="step"><h3>اختر قناة</h3><p>تصفح حسب الدولة أو ابحث، ثم اضغط على القناة لمشاهدتها مباشرة.</p></div>
+    <div class="step"><h3>احتفظ بمفضلتك</h3><p>ضع نجمة على قنواتك المحبوبة لتبقى دائماً في متناول يدك.</p></div>
+  </div>
+</div></section>
 
-  <footer>
-    <nav aria-label="روابط أسفل الصفحة">
-      <a href="https://mahvareh-online.github.io/app/">تطبيق الويب</a>
-      <a href="https://github.com/mahvareh-online/mahvareh-online">مستودع GitHub</a>
-    </nav>
-    <p>البث الفضائي عبر الإنترنت — قنوات فضائية وIPTV مباشرة، مجانًا ومفتوح المصدر. للجميع، في كل مكان.</p>
-  </footer>
+<section class="band" id="devices"><div class="wrap">
+  <div class="sec-head"><h2>على كل جهاز تملكه</h2><p>متصفح أو أندرويد أو آيفون أو تلفاز — دون حاجة إلى حساب.</p></div>
+  <div class="devices">
+    <a class="device" href="https://mahvareh-online.github.io/app/"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.6 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.6-4-9s1.3-6.4 4-9z"/></svg></span><span><h3>المشاهدة في المتصفح</h3><p>بدون تثبيت، على أي هاتف أو حاسوب.</p></span><span class="go">←</span></a>
+    <a class="device" href="https://github.com/mahvareh-online/mahvareh-online/releases/latest/download/mahvareh-online.apk"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2" stroke-linecap="round"/></svg></span><span><h3>تطبيق أندرويد</h3><p>تنزيل APK مباشر، للهاتف واللوحي.</p></span><span class="go">←</span></a>
+    <a class="device" href="https://mahvareh-online.github.io/app/?install=ios"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2" stroke-linecap="round"/></svg></span><span><h3>التثبيت على iOS</h3><p>أضفه إلى الشاشة الرئيسية لآيفونك.</p></span><span class="go">←</span></a>
+    <a class="device" href="https://github.com/mahvareh-online/mahvareh-online/releases/latest/download/mahvareh-online.apk"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M9 21h6M12 17.5V21" stroke-linecap="round"/></svg></span><span><h3>تطبيق Android TV</h3><p>التطبيق نفسه على تلفازك الأندرويد، بجهاز التحكم.</p></span><span class="go">←</span></a>
+    <a class="device" href="https://mahvareh-online.github.io/tv/"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M9 21h6M12 17.5V21" stroke-linecap="round"/></svg></span><span><h3>نسخة ويب التلفاز</h3><p>لتلفزيونات سامسونغ وغيرها، في متصفح التلفاز.</p></span><span class="go">←</span></a>
+    <a class="device" href="https://github.com/mahvareh-online/mahvareh-online"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><h3>الكود المصدري على GitHub</h3><p>مجاني ومفتوح المصدر، برخصة حرة.</p></span><span class="go">←</span></a>
+  </div>
+</div></section>
 
-</div>
-<script type="importmap">
-  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }
-</script>
-<script type="module" src="/hero-3d.js?v=2"></script>
-<script>
-  (function () {
-    var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    if (standalone) {
-      var row = document.getElementById('installRow');
-      if (row) row.style.display = 'none';
-    }
-  })();
-</script>
+<section class="faq" id="faq"><div class="wrap">
+  <div class="sec-head"><h2>الأسئلة الشائعة</h2></div>
+  <details><summary>ما هو البث الفضائي عبر الإنترنت؟</summary><p>يعني مشاهدة القنوات الفضائية عبر الإنترنت، بدون طبق أو ريسيفر. فقط افتح تطبيق الويب، اختر قناة، وشاهدها مباشرة في متصفحك.</p></details>
+  <details><summary>هل هو مجاني فعلًا؟</summary><p>نعم، مجاني بالكامل — بدون اشتراك وبدون فترة تجريبية وبدون رسوم خفية. المشروع مفتوح المصدر ويعمل على بنية مجانية.</p></details>
+  <details><summary>هل أحتاج إلى طبق فضائي؟</summary><p>لا. تُبث القنوات عبر الإنترنت مباشرة في متصفحك. كل ما تحتاجه هو اتصال بالإنترنت — بدون طبق وبدون ريسيفر وبدون هوائي.</p></details>
+  <details><summary>على أي أجهزة يعمل؟</summary><p>على أي جهاز به متصفح — هاتف أو تابلت أو كمبيوتر، آيفون وأندرويد. لا شيء إضافيًا لتثبيته.</p></details>
+  <details><summary>هل هو قانوني؟</summary><p>يُدرج التطبيق بثوثًا مباشرة متاحة علنًا من أدلة IPTV العامة (مثل iptv-org). لا يستضيف الفيديو بنفسه؛ التشغيل يتم مباشرة من جهازك إلى مصدر البث.</p></details>
+  <details><summary>لماذا قد لا تعمل قناة ما؟</summary><p>بعض البثوث متاحة فقط من دول معينة، أو قد يكون المذيع قد أوقفها. تُحذف القنوات الميتة مع الوقت — إذا كانت قناة معطلة، أبلغ عنها من داخل التطبيق.</p></details>
+</div></section>
+
+<section class="closing"><div class="wrap">
+  <h2>اترك الطبق جانباً.<br><span class="red">وابدأ المشاهدة.</span></h2>
+  <p>أكثر من 20,000 قناة مباشرة، مجاناً، الآن في متصفحك.</p>
+  <a class="btn btn-red" href="https://mahvareh-online.github.io/app/"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>شاهد الآن</a>
+</div></section>
+</main>
+
+<footer><div class="wrap foot">
+  <a class="brand" href="https://mahvareh-online.github.io/ar/"><img src="../app/icon-192.png" alt="" width="30" height="30" style="border-radius:8px">البث الفضائي عبر الإنترنت</a>
+  <nav aria-label="روابط أسفل الصفحة">
+    <a href="https://mahvareh-online.github.io/app/">تطبيق الويب</a>
+    <a href="https://mahvareh-online.github.io/tv/">نسخة التلفاز</a>
+    <a href="https://github.com/mahvareh-online/mahvareh-online">GitHub</a>
+  </nav>
+  <span class="sp">مجاني ومفتوح المصدر — للجميع، في كل مكان.</span>
+</div></footer>
 </body>
 </html>

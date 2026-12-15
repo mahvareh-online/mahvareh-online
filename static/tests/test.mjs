@@ -444,14 +444,11 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('install: Android fallback hint + close key', appSrc.includes('installAndroidHint') && appSrc.includes('installClose'));
   const stylesSrc = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   check('install: modal styles exist', stylesSrc.includes('.install-modal') && stylesSrc.includes('.install-modal-card'));
-  for (const [page, android, ios] of [
-    ['index.html', 'نصب روی اندروید', 'نصب روی iOS'],
-    ['en/index.html', 'Install on Android', 'Install on iOS'],
-  ]) {
+  for (const page of ['index.html', 'en/index.html']) {
     const landing = readFileSync(join(ROOT, 'docs', page), 'utf-8');
-    check(`install: landing ${page} links to /app/?install=android`, landing.includes('/app/?install=android'));
+    // approved 2026-12-15 redesign: Android = direct APK, iOS = install link
+    check(`install: landing ${page} links to the Android APK`, landing.includes('releases/latest/download/mahvareh-online.apk'));
     check(`install: landing ${page} links to /app/?install=ios`, landing.includes('/app/?install=ios'));
-    check(`install: landing ${page} has the Android + iOS icons`, landing.includes('fill-rule="evenodd"') && landing.includes('M12.152 6.896'));
     check(`install: landing ${page} has no leftover landing-page hint`, !landing.includes('id="iosHint"') && !landing.includes('id="installAndroid"'));
   }
 }
@@ -473,6 +470,12 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   }
   const ar = readFileSync(join(ROOT, 'docs', 'ar/index.html'), 'utf-8');
   check('landing ar: RTL', ar.includes('<html lang="ar" dir="rtl">'));
+  // approved 2026-12-15 taste-skill redesign: phone mock, no 3D globe
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${page}: redesign (phone mock, no hero-3d)`,
+      html.includes('class="phone"') && !html.includes('hero-3d'));
+  }
   const sitemap = readFileSync(join(ROOT, 'docs', 'sitemap.xml'), 'utf-8');
   check('sitemap: all 5 landing URLs + hreflang',
     ['https://mahvareh-online.github.io/', '/en/', '/ar/', '/zh/', '/ru/'].every((u) => sitemap.includes(u))
