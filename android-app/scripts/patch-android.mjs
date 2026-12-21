@@ -301,11 +301,12 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if ("bundled".equals(phase) && isBundledUrl(url)) {
-                    loadLive();
+                    snapshotAndGoLive(view);
                 } else if ("remote".equals(phase) && isLiveUrl(url)) {
                     phase = "done";
                     cancelTimers();
-                                    }
+                    injectMigration(view);
+                }
             }
 
 
@@ -334,6 +335,22 @@ public class MainActivity extends BridgeActivity {
         return host != null && host.equals(fallbackHost);
     }
 
+    private void snapshotAndGoLive(final WebView view) {
+        StringBuilder js = new StringBuilder("(function(){try{var o={};");
+        for (String key : MIGRATE_KEYS) {
+            js.append("var v=localStorage.getItem('").append(key).append("');")
+              .append("if(v!==null)o['").append(key).append("']=v;");
+        }
+        js.append("return btoa(unescape(encodeURIComponent(JSON.stringify(o))));}catch(e){return '';}})()");
+        view.evaluateJavascript(js.toString(), new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                migratedJson = value;
+                if ("bundled".equals(phase)) loadLive();
+            }
+        });
+    }
+
     private void loadLive() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         phase = "remote";
@@ -358,6 +375,23 @@ public class MainActivity extends BridgeActivity {
     private void cancelTimers() {
         if (remoteTimeout != null) handler.removeCallbacks(remoteTimeout);
         if (bundledWait != null) handler.removeCallbacks(bundledWait);
+    }
+
+    // Write snapshot keys into the live origin only where absent,
+    // so a returning live user never loses newer data. Reload once
+    // if anything was written so the UI picks favorites up.
+    // Snapshot is base64(JSON) from the bundled origin.
+    private void injectMigration(WebView view) {
+        if (migratedJson == null) return;
+        String b64 = migratedJson.replaceAll("[^A-Za-z0-9+/=]", "");
+        migratedJson = null;
+        if (b64.isEmpty()) return;
+        String js = "(function(){try{var data=JSON.parse(decodeURIComponent(escape(atob('"
+                + b64 + "'))));var wrote=false;"
+                + "for(var k in data){if(localStorage.getItem(k)===null){"
+                + "localStorage.setItem(k,data[k]);wrote=true;}}"
+                + "if(wrote)location.reload();}catch(e){}})()";
+        view.evaluateJavascript(js, null);
     }
 
     @Override
