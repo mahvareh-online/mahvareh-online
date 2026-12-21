@@ -422,6 +422,22 @@ if (existsSync(gradlePath)) {
   let g = readFileSync(gradlePath, 'utf8');
   g = g.replace(/versionCode\s+\d+/, 'versionCode 2');
   g = g.replace(/versionName\s+"[^"]*"/, 'versionName "1.0.1"');
+  if (!g.includes('mahvareh-ci-diag2')) {
+    g += '\n// mahvareh-ci-diag2\n' +
+      'tasks.withType(JavaCompile).configureEach { t ->\n' +
+      '    t.doFirst {\n' +
+      '        def out = new ByteArrayOutputStream()\n' +
+      '        try {\n' +
+      '            exec {\n' +
+      '                commandLine "javac", "-cp", t.classpath.asPath + ":" + android.bootClasspath.join(":"), "-d", "/tmp/diag-out", "src/main/java/com/mahvareh/watchtv/MainActivity.java"\n' +
+      '                standardOutput = out; errorOutput = out; ignoreExitValue = true\n' +
+      '            }\n' +
+      '        } catch (Exception e) { out.write(e.toString().bytes) }\n' +
+      '        def txt = out.toString().replaceAll("[\\r\\n]+", " | ")\n' +
+      '        println "::error::JAVAC " + txt.take(1800)\n' +
+      '    }\n' +
+      '}\n';
+  }
   if (!g.includes('mahvareh-release-signing')) {
     // signingConfig line inside the existing buildTypes.release
     // first (before signingConfigs adds another `release {`).
