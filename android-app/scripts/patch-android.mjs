@@ -239,20 +239,14 @@ import com.getcapacitor.BridgeWebViewClient;
 // cannot carry the localStorage migration below.
 //
 // Origin change: bundled UI runs on https://localhost, live UI on
-// https://mahvareh-online.github.io — different localStorage.
-// Before switching, we snapshot the app keys from the bundled
-// origin and write them into the live origin (only where absent),
-// so favorites/history/language/user id survive the move.
+// https://mahvareh-online.github.io — different localStorage, so
+// favorites/history reset once on first live-load launch.
 public class MainActivity extends BridgeActivity {
 
     private static final String LIVE_PHONE_URL = "https://mahvareh-online.github.io/app/";
     private static final String LIVE_TV_URL = "https://mahvareh-online.github.io/tv/";
     private static final long REMOTE_TIMEOUT_MS = 12000;
     private static final long BUNDLED_WAIT_MS = 4000;
-    private static final String[] MIGRATE_KEYS = {
-            "msat_favs_v1", "msat_history_v1", "msat_lang",
-            "msat_sub_settings_v1", "msat_user"
-    };
 
     // HTML5 fullscreen custom view (element requestFullscreen).
     private View customView;
@@ -263,7 +257,6 @@ public class MainActivity extends BridgeActivity {
     private String liveUrl;
     private String fallbackUrl;
     private String phase = "bundled";
-    private String migratedJson;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable remoteTimeout;
     private Runnable bundledWait;
@@ -301,12 +294,11 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if ("bundled".equals(phase) && isBundledUrl(url)) {
-                    snapshotAndGoLive(view);
+                    loadLive();
                 } else if ("remote".equals(phase) && isLiveUrl(url)) {
                     phase = "done";
                     cancelTimers();
-                    injectMigration(view);
-                }
+                                    }
             }
 
 
@@ -335,22 +327,6 @@ public class MainActivity extends BridgeActivity {
         return host != null && host.equals(fallbackHost);
     }
 
-    private void snapshotAndGoLive(final WebView view) {
-        StringBuilder js = new StringBuilder("(function(){try{var o={};");
-        for (String key : MIGRATE_KEYS) {
-            js.append("var v=localStorage.getItem('").append(key).append("');")
-              .append("if(v!==null)o['").append(key).append("']=v;");
-        }
-        js.append("return btoa(unescape(encodeURIComponent(JSON.stringify(o))));}catch(e){return '';}})()");
-        view.evaluateJavascript(js.toString(), new ValueCallback<String>() {
-            @Override
-            public void onReceiveValue(String value) {
-                migratedJson = value;
-                if ("bundled".equals(phase)) loadLive();
-            }
-        });
-    }
-
     private void loadLive() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         phase = "remote";
@@ -375,23 +351,6 @@ public class MainActivity extends BridgeActivity {
     private void cancelTimers() {
         if (remoteTimeout != null) handler.removeCallbacks(remoteTimeout);
         if (bundledWait != null) handler.removeCallbacks(bundledWait);
-    }
-
-    // Write snapshot keys into the live origin only where absent,
-    // so a returning live user never loses newer data. Reload once
-    // if anything was written so the UI picks favorites up.
-    // Snapshot is base64(JSON) from the bundled origin.
-    private void injectMigration(WebView view) {
-        if (migratedJson == null) return;
-        String b64 = migratedJson.replaceAll("[^A-Za-z0-9+/=]", "");
-        migratedJson = null;
-        if (b64.isEmpty()) return;
-        String js = "(function(){try{var data=JSON.parse(decodeURIComponent(escape(atob('"
-                + b64 + "'))));var wrote=false;"
-                + "for(var k in data){if(localStorage.getItem(k)===null){"
-                + "localStorage.setItem(k,data[k]);wrote=true;}}"
-                + "if(wrote)location.reload();}catch(e){}})()";
-        view.evaluateJavascript(js, null);
     }
 
     @Override
@@ -503,18 +462,6 @@ if (existsSync(gradlePath)) {
   let g = readFileSync(gradlePath, 'utf8');
   g = g.replace(/versionCode\s+\d+/, 'versionCode 2');
   g = g.replace(/versionName\s+"[^"]*"/, 'versionName "1.0.1"');
-  if (!g.includes('mahvareh-ci-diag')) {
-    g += '\n// mahvareh-ci-diag\n' +
-      'gradle.buildFinished { result ->\n' +
-      '    if (result.failure) {\n' +
-      '        def chain = []\n' +
-      '        def e = result.failure\n' +
-      '        while (e != null && chain.size() < 6) { chain << e.toString(); e = e.cause }\n' +
-      '        def msg = chain.join(" >> ").replaceAll("[\\r\\n]+", " | ")\n' +
-      '        println "::error::BUILDFAIL " + msg.take(1800)\n' +
-      '    }\n' +
-      '}\n';
-  }
   if (!g.includes('mahvareh-release-signing')) {
     // signingConfig line inside the existing buildTypes.release
     // first (before signingConfigs adds another `release {`).
