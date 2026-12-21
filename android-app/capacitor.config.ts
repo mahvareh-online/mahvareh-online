@@ -12,7 +12,6 @@ const config: CapacitorConfig = {
     // external browser. Stream/playlist traffic goes directly to
     // the public hosts exactly like the web version.
     androidScheme: 'https',
-    allowNavigation: ['mahvareh-online.github.io'],
   },
   android: {
     // Streams are https; no cleartext needed.
