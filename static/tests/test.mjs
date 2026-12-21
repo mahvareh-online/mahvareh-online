@@ -915,7 +915,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   const capCfg = readFileSync(join(ROOT, 'android-app', 'capacitor.config.ts'), 'utf-8');
   check('android live-load: phone+TV live URLs', patch.includes('https://mahvareh-online.github.io/app/') && patch.includes('https://mahvareh-online.github.io/tv/'));
   check('android live-load: bundled fallback on error/timeout', patch.includes('loadFallback') && patch.includes('REMOTE_TIMEOUT_MS'));
-  check('android live-load: origin-change favorites reset documented', patch.includes('favorites/history reset once'));
+  check('android live-load: localStorage migration keys', ['msat_favs_v1','msat_history_v1','msat_lang','msat_user'].every((k) => patch.includes(k)));
   check('android live-load: back+fullscreen preserved', patch.includes('__mahvarehHandleBack') && patch.includes('onShowCustomView'));
   check('android live-load: allowNavigation live host', capCfg.includes("allowNavigation: ['mahvareh-online.github.io']"));
   check('android version 1.0.1 code 2', patch.includes('versionCode 2') && patch.includes('versionName "1.0.1"'));
