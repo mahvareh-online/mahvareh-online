@@ -250,6 +250,7 @@ import java.util.Iterator;
 // Before switching, we snapshot the app keys from the bundled
 // origin and write them into the live origin (only where absent),
 // so favorites/history/language/user id survive the move.
+@SuppressLint("NewApi")
 public class MainActivity extends BridgeActivity {
 
     private static final String LIVE_PHONE_URL = "https://mahvareh-online.github.io/app/";
