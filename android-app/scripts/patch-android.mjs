@@ -280,7 +280,7 @@ public class MainActivity extends BridgeActivity {
         String appUrl = getBridge() != null ? getBridge().getAppUrl() : null;
         if (appUrl != null && !appUrl.endsWith("/")) appUrl += "/";
         fallbackUrl = appUrl != null ? appUrl + (tv ? "tv/index.html" : "") : null;
-        installLiveLoadClient();
+        // installLiveLoadClient();
         if (tv && fallbackUrl != null) {
             // Bundled TV UI first (also the migration source), then live.
             getBridge().getWebView().loadUrl(fallbackUrl);
