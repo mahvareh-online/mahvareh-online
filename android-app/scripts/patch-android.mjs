@@ -205,7 +205,6 @@ const activityPath = join(main, 'java', 'com', 'mahvareh', 'watchtv', 'MainActiv
 mkdirSync(dirname(activityPath), { recursive: true });
 writeFileSync(activityPath, `package com.mahvareh.watchtv;
 
-import android.annotation.SuppressLint;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -219,9 +218,6 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
@@ -250,7 +246,6 @@ import java.util.Iterator;
 // Before switching, we snapshot the app keys from the bundled
 // origin and write them into the live origin (only where absent),
 // so favorites/history/language/user id survive the move.
-@SuppressLint("NewApi")
 public class MainActivity extends BridgeActivity {
 
     private static final String LIVE_PHONE_URL = "https://mahvareh-online.github.io/app/";
@@ -300,9 +295,8 @@ public class MainActivity extends BridgeActivity {
         handler.postDelayed(bundledWait, BUNDLED_WAIT_MS);
     }
 
-    // WebResourceError callbacks are API 23+; minSdk is 22, and
-    // the deprecated callback below covers older WebViews.
-    @SuppressLint("NewApi")
+    // Deprecated error callback: works on every API level
+    // (minSdk 22); the timeout covers HTTP errors/hangs.
     private void installLiveLoadClient() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         getBridge().getWebView().setWebViewClient(new BridgeWebViewClient(getBridge()) {
@@ -318,16 +312,6 @@ public class MainActivity extends BridgeActivity {
                 }
             }
 
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request,
-                                        WebResourceError error) {
-                if (request.isForMainFrame() && "remote".equals(phase)
-                        && isLiveUrl(request.getUrl().toString())) {
-                    loadFallback(view);
-                    return;
-                }
-                super.onReceivedError(view, request, error);
-            }
 
             @Override
             @SuppressWarnings("deprecation")
@@ -340,17 +324,6 @@ public class MainActivity extends BridgeActivity {
                 super.onReceivedError(view, errorCode, description, failingUrl);
             }
 
-            @Override
-            public void onReceivedHttpError(WebView view, WebResourceRequest request,
-                                            WebResourceResponse errorResponse) {
-                if (request.isForMainFrame() && "remote".equals(phase)
-                        && isLiveUrl(request.getUrl().toString())
-                        && errorResponse.getStatusCode() >= 400) {
-                    loadFallback(view);
-                    return;
-                }
-                super.onReceivedHttpError(view, request, errorResponse);
-            }
         });
     }
 
