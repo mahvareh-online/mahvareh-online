@@ -398,7 +398,7 @@ public class MainActivity extends BridgeActivity {
         if (migratedJson == null) return;
         try {
             // evaluateJavascript returns a JSON-encoded string.
-            String inner = new JSONObject("{\"v\":" + migratedJson + "}").optString("v", "{}");
+            String inner = new JSONObject("{\\"v\\":" + migratedJson + "}").optString("v", "{}");
             JSONObject data = new JSONObject(inner);
             if (data.length() == 0) return;
             StringBuilder js = new StringBuilder("(function(){try{var wrote=false;");
