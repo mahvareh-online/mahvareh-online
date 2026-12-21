@@ -270,7 +270,7 @@ public class MainActivity extends BridgeActivity {
         String appUrl = getBridge() != null ? getBridge().getAppUrl() : null;
         if (appUrl != null && !appUrl.endsWith("/")) appUrl += "/";
         fallbackUrl = appUrl != null ? appUrl + (tv ? "tv/index.html" : "") : null;
-        installLiveLoadClient();
+        loadLive();
         if (tv && fallbackUrl != null) {
             // Bundled TV UI first (also the migration source), then live.
             getBridge().getWebView().loadUrl(fallbackUrl);
@@ -287,46 +287,6 @@ public class MainActivity extends BridgeActivity {
 
     // Deprecated error callback: works on every API level
     // (minSdk 22); the timeout covers HTTP errors/hangs.
-    private void installLiveLoadClient() {
-        if (getBridge() == null || getBridge().getWebView() == null) return;
-        getBridge().getWebView().setWebViewClient(new BridgeWebViewClient(getBridge()) {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                if ("bundled".equals(phase) && isBundledUrl(url)) {
-                    loadLive();
-                } else if ("remote".equals(phase) && isLiveUrl(url)) {
-                    phase = "done";
-                    cancelTimers();
-                                    }
-            }
-
-
-            @Override
-            @SuppressWarnings("deprecation")
-            public void onReceivedError(WebView view, int errorCode,
-                                        String description, String failingUrl) {
-                if ("remote".equals(phase) && isLiveUrl(failingUrl)) {
-                    loadFallback(view);
-                    return;
-                }
-                super.onReceivedError(view, errorCode, description, failingUrl);
-            }
-
-        });
-    }
-
-    private boolean isLiveUrl(String url) {
-        return url != null && url.startsWith("https://mahvareh-online.github.io/");
-    }
-
-    private boolean isBundledUrl(String url) {
-        if (url == null || fallbackUrl == null) return false;
-        String host = Uri.parse(url).getHost();
-        String fallbackHost = Uri.parse(fallbackUrl).getHost();
-        return host != null && host.equals(fallbackHost);
-    }
-
     private void loadLive() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         phase = "remote";
