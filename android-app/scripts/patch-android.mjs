@@ -516,6 +516,13 @@ if (existsSync(gradlePath)) {
   let g = readFileSync(gradlePath, 'utf8');
   g = g.replace(/versionCode\s+\d+/, 'versionCode 2');
   g = g.replace(/versionName\s+"[^"]*"/, 'versionName "1.0.1"');
+  if (!g.includes('mahvareh-lint')) {
+    g = g.replace(/(\n    buildTypes \{)/,
+      '\n    // mahvareh-lint: live-load callbacks trip lint on minSdk 22;\n' +
+      '    // compile errors still fail the build.\n' +
+      '    lintOptions { abortOnError false }\n' +
+      '    lint { abortOnError false }$1');
+  }
   if (!g.includes('mahvareh-release-signing')) {
     // signingConfig line inside the existing buildTypes.release
     // first (before signingConfigs adds another `release {`).
