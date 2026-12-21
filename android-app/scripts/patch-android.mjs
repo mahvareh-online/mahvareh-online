@@ -205,6 +205,7 @@ const activityPath = join(main, 'java', 'com', 'mahvareh', 'watchtv', 'MainActiv
 mkdirSync(dirname(activityPath), { recursive: true });
 writeFileSync(activityPath, `package com.mahvareh.watchtv;
 
+import android.annotation.SuppressLint;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -298,6 +299,9 @@ public class MainActivity extends BridgeActivity {
         handler.postDelayed(bundledWait, BUNDLED_WAIT_MS);
     }
 
+    // WebResourceError callbacks are API 23+; minSdk is 22, and
+    // the deprecated callback below covers older WebViews.
+    @SuppressLint("NewApi")
     private void installLiveLoadClient() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         getBridge().getWebView().setWebViewClient(new BridgeWebViewClient(getBridge()) {
@@ -322,6 +326,17 @@ public class MainActivity extends BridgeActivity {
                     return;
                 }
                 super.onReceivedError(view, request, error);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onReceivedError(WebView view, int errorCode,
+                                        String description, String failingUrl) {
+                if ("remote".equals(phase) && isLiveUrl(failingUrl)) {
+                    loadFallback(view);
+                    return;
+                }
+                super.onReceivedError(view, errorCode, description, failingUrl);
             }
 
             @Override
