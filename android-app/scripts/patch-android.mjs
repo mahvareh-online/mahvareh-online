@@ -507,8 +507,11 @@ if (existsSync(gradlePath)) {
     g += '\n// mahvareh-ci-diag\n' +
       'gradle.buildFinished { result ->\n' +
       '    if (result.failure) {\n' +
-      '        def msg = result.failure.toString().replaceAll("[\\r\\n]+", " | ")\n' +
-      '        println "::error::BUILDFAIL " + msg.take(900)\n' +
+      '        def chain = []\n' +
+      '        def e = result.failure\n' +
+      '        while (e != null && chain.size() < 6) { chain << e.toString(); e = e.cause }\n' +
+      '        def msg = chain.join(" >> ").replaceAll("[\\r\\n]+", " | ")\n' +
+      '        println "::error::BUILDFAIL " + msg.take(1800)\n' +
       '    }\n' +
       '}\n';
   }
