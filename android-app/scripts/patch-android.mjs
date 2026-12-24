@@ -532,7 +532,7 @@ public class MainActivity extends BridgeActivity {
 
     private String sanitizeFileName(String name) {
         String n = (name == null || name.trim().isEmpty()) ? "recording.mp4" : name.trim();
-        return n.replaceAll("[\\\\/:*?\"<>|]", "_");
+        return n.replaceAll("[\\\\\\\\/:*?\\\"<>|]", "_");
     }
 
     private void publishRecording(RecSave s) {
