@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v39-recsave', swSrc.includes("CACHE = 'mahvareh-v39-recsave'"));
+  check('PWA: sw cache bumped to mahvareh-v40-pill', swSrc.includes("CACHE = 'mahvareh-v40-pill'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -933,6 +933,15 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('source pill: markup in phone+TV headers',
     readFileSync(join(ROOT, 'static', 'index.html'), 'utf-8').includes('id="sourcePill"')
     && readFileSync(join(ROOT, 'static', 'tv', 'index.html'), 'utf-8').includes('id="sourcePill"'));
+  // 2026-12-24 Reza: pill beside the title text, same row (not under subtitle).
+  check('source pill: beside title in brand-row (phone+TV)',
+    ['static/index.html', 'static/tv/index.html'].every((f) => {
+      const h = readFileSync(join(ROOT, f), 'utf-8');
+      const row = h.indexOf('class="brand-row"');
+      return row > -1 && h.indexOf('id="brandTitle"', row) > row
+        && h.indexOf('id="sourcePill"', row) > h.indexOf('id="brandTitle"', row)
+        && h.indexOf('id="brandSub"', row) > h.indexOf('id="sourcePill"', row);
+    }));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -24,16 +24,15 @@
        script in <head> stalls the whole Mini App. -->
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
-  <script src="data.js?v=39"></script>
-  <link rel="stylesheet" href="styles.css?v=39">
+  <script src="data.js?v=40"></script>
+  <link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-title" id="brandTitle">ماهواره آنلاین</span>
+        <span class="brand-row"><span class="brand-title" id="brandTitle">ماهواره آنلاین</span><span class="source-pill" id="sourcePill" hidden></span></span>
         <span class="brand-sub" id="brandSub">پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش</span>
-        <span class="source-pill" id="sourcePill" hidden></span>
       </div>
       <select id="langSelect" class="lang-select" aria-label="Language">
         <option value="fa">🇮🇷 فارسی</option>
@@ -154,9 +153,9 @@
       <button type="button" class="install-modal-close" id="installModalClose"></button>
     </div>
   </div>
-  <script src="mp4-muxer.js?v=39"></script>
-  <script src="rec-mp4.js?v=39"></script>
-  <script src="app.js?v=39"></script>
+  <script src="mp4-muxer.js?v=40"></script>
+  <script src="rec-mp4.js?v=40"></script>
+  <script src="app.js?v=40"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

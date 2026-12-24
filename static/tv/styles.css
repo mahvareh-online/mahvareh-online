@@ -93,10 +93,11 @@ body {
    so header/chips/grid never sit in the TV's cropped edge zone. */
 .app { max-width: 1920px; margin: 0 auto; padding: 48px 64px 64px; }
 .topbar { display: flex; align-items: center; padding-bottom: 28px; }
-.brand { display: flex; flex-direction: column; margin-inline-end: 32px; }
-.brand-title { font-family: Vazirmatn, 'SiteHeadings', 'SiteBody', sans-serif; font-size: 44px; font-weight: 800; line-height: 1.2; }
+.brand { display: flex; flex-direction: column; margin-inline-end: 32px; min-width: 0; }
+.brand-row { display: flex; align-items: center; min-width: 0; }
+.brand-title { font-family: Vazirmatn, 'SiteHeadings', 'SiteBody', sans-serif; font-size: 44px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
 .brand-sub { font-size: 24px; color: var(--muted); }
-.source-pill { align-self: flex-start; margin-top: 6px; font-size: 18px; line-height: 1; color: #4ade80; border: 1px solid rgba(74,222,128,.4); border-radius: 999px; padding: 5px 14px; }
+.source-pill { margin-inline-start: 16px; white-space: nowrap; font-size: 18px; line-height: 1; color: #4ade80; border: 1px solid rgba(74,222,128,.4); border-radius: 999px; padding: 5px 14px; }
 .source-pill.is-local { color: #fbbf24; border-color: rgba(251,191,36,.45); }
 .lang-wrap { margin-inline-start: auto; }
 .lang-select {
