@@ -46,7 +46,10 @@ const once = (marker, insert, anchor) => {
   if (!m.includes(marker)) m = m.replace(anchor, insert + anchor);
 };
 
-// Optional TV features so the same APK installs everywhere.
+once('WRITE_EXTERNAL_STORAGE',
+  '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n',
+  '    <application');
+// Optional TV features
 once('android.software.leanback',
   '    <uses-feature android:name="android.software.leanback" android:required="false" />\n' +
   '    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n',
@@ -205,21 +208,40 @@ const activityPath = join(main, 'java', 'com', 'mahvareh', 'watchtv', 'MainActiv
 mkdirSync(dirname(activityPath), { recursive: true });
 writeFileSync(activityPath, `package com.mahvareh.watchtv;
 
+import android.Manifest;
+import android.app.DownloadManager;
 import android.app.UiModeManager;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
@@ -272,6 +294,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         installFullscreenChromeClient();
+        installRecordingBridge();
         boolean tv = isTelevision();
         liveUrl = tv ? LIVE_TV_URL : LIVE_PHONE_URL;
         String appUrl = getBridge() != null ? getBridge().getAppUrl() : null;
@@ -301,11 +324,17 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if ("bundled".equals(phase) && isBundledUrl(url)) {
+                    injectSource(view, "local");
                     snapshotAndGoLive(view);
                 } else if ("remote".equals(phase) && isLiveUrl(url)) {
                     phase = "done";
                     cancelTimers();
+                    injectSource(view, "online");
                     injectMigration(view);
+                } else if ("done".equals(phase) && isLiveUrl(url)) {
+                    injectSource(view, "online");
+                } else if ("fallback".equals(phase) && isBundledUrl(url)) {
+                    injectSource(view, "local");
                 }
             }
 
@@ -392,6 +421,238 @@ public class MainActivity extends BridgeActivity {
                 + "localStorage.setItem(k,data[k]);wrote=true;}}"
                 + "if(wrote)location.reload();}catch(e){}})()";
         view.evaluateJavascript(js, null);
+    }
+
+
+    // --- Recording save bridge + source indicator ---
+    // Android WebView silently drops blob: a[download] clicks, so
+    // recordings never saved (Reza, 2026-12-24). The page streams
+    // the blob here in base64 chunks; we write a temp file, then
+    // publish to Downloads/Mahvareh Online (MediaStore on API 29+,
+    // public Downloads with legacy permission below that, app
+    // Downloads folder as last resort) and toast the result.
+    private static final int REQ_WRITE_DOWNLOADS = 4711;
+    private RecSave pendingLegacySave;
+
+    private static class RecSave {
+        String name;
+        String mime;
+        File tmp;
+        OutputStream out;
+    }
+
+    public class RecordingBridge {
+        private final Map<String, RecSave> saves = new HashMap<>();
+
+        @JavascriptInterface
+        public String saveRecordingStart(String name, String mime) {
+            try {
+                RecSave s = new RecSave();
+                s.name = sanitizeFileName(name);
+                s.mime = (mime == null || mime.isEmpty()) ? "video/mp4" : mime;
+                s.tmp = File.createTempFile("rec-", ".part", getCacheDir());
+                s.out = new FileOutputStream(s.tmp);
+                String id = UUID.randomUUID().toString();
+                saves.put(id, s);
+                return id;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveRecordingChunk(String id, String base64) {
+            RecSave s = saves.get(id);
+            if (s == null || s.out == null) return false;
+            try {
+                s.out.write(Base64.decode(base64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveRecordingFinish(final String id) {
+            final RecSave s = saves.remove(id);
+            if (s == null) return false;
+            try {
+                if (s.out != null) s.out.close();
+            } catch (Exception e) { /* publish what we have */ }
+            s.out = null;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    publishRecording(s);
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public void saveRecordingAbort(String id) {
+            RecSave s = saves.remove(id);
+            if (s == null) return;
+            try {
+                if (s.out != null) s.out.close();
+            } catch (Exception e) { /* ignore */ }
+            if (s.tmp != null) s.tmp.delete();
+        }
+    }
+
+    private void installRecordingBridge() {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        final WebView webView = getBridge().getWebView();
+        webView.addJavascriptInterface(new RecordingBridge(), "MahvarehNative");
+        // Plain http(s) downloads (not recordings) go through the
+        // system DownloadManager into the same folder.
+        webView.setDownloadListener(new android.webkit.DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent,
+                                        String contentDisposition, String mimeType,
+                                        long contentLength) {
+                if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) return;
+                try {
+                    String name = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType);
+                    DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                    req.setMimeType(mimeType);
+                    req.setNotificationVisibility(
+                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    req.setDestinationInExternalPublicDir(
+                            Environment.DIRECTORY_DOWNLOADS, "Mahvareh Online/" + sanitizeFileName(name));
+                    DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                    if (dm != null) dm.enqueue(req);
+                } catch (Exception e) { /* download is best-effort */ }
+            }
+        });
+    }
+
+    private String sanitizeFileName(String name) {
+        String n = (name == null || name.trim().isEmpty()) ? "recording.mp4" : name.trim();
+        return n.replaceAll("[\\\\/:*?\"<>|]", "_");
+    }
+
+    private void publishRecording(RecSave s) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, s.name);
+                values.put(MediaStore.Downloads.MIME_TYPE, s.mime);
+                values.put(MediaStore.Downloads.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/Mahvareh Online");
+                values.put(MediaStore.Downloads.IS_PENDING, 1);
+                Uri uri = getContentResolver().insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new IllegalStateException("MediaStore insert failed");
+                OutputStream out = getContentResolver().openOutputStream(uri);
+                if (out == null) throw new IllegalStateException("MediaStore open failed");
+                copyFile(s.tmp, out);
+                out.close();
+                values.clear();
+                values.put(MediaStore.Downloads.IS_PENDING, 0);
+                getContentResolver().update(uri, values, null, null);
+                s.tmp.delete();
+                toastSaved(s.name);
+                return;
+            }
+            if (Build.VERSION.SDK_INT < 23
+                    || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            == PackageManager.PERMISSION_GRANTED) {
+                publishLegacy(s);
+                return;
+            }
+            pendingLegacySave = s;
+            requestPermissions(
+                    new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                    REQ_WRITE_DOWNLOADS);
+        } catch (Exception e) {
+            publishAppFolder(s);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_WRITE_DOWNLOADS || pendingLegacySave == null) return;
+        RecSave s = pendingLegacySave;
+        pendingLegacySave = null;
+        if (grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            try {
+                publishLegacy(s);
+                return;
+            } catch (Exception e) { /* fall through */ }
+        }
+        publishAppFolder(s);
+    }
+
+    private void publishLegacy(RecSave s) throws Exception {
+        File dir = new File(Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS), "Mahvareh Online");
+        if (!dir.exists()) dir.mkdirs();
+        File dest = uniqueFile(dir, s.name);
+        OutputStream out = new FileOutputStream(dest);
+        copyFile(s.tmp, out);
+        out.close();
+        s.tmp.delete();
+        MediaScannerConnection.scanFile(this,
+                new String[]{dest.getAbsolutePath()},
+                new String[]{s.mime}, null);
+        toastSaved(dest.getName());
+    }
+
+    private void publishAppFolder(RecSave s) {
+        try {
+            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) dir = getFilesDir();
+            File dest = uniqueFile(dir, s.name);
+            OutputStream out = new FileOutputStream(dest);
+            copyFile(s.tmp, out);
+            out.close();
+            s.tmp.delete();
+            Toast.makeText(this, "ذخیره شد: " + dest.getAbsolutePath(),
+                    Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "ذخیره‌ی ضبط نشد", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private File uniqueFile(File dir, String name) {
+        File dest = new File(dir, name);
+        if (!dest.exists()) return dest;
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        String ext = dot > 0 ? name.substring(dot) : "";
+        for (int i = 1; i < 1000; i++) {
+            dest = new File(dir, base + " (" + i + ")" + ext);
+            if (!dest.exists()) return dest;
+        }
+        return dest;
+    }
+
+    private void copyFile(File src, OutputStream out) throws Exception {
+        InputStream in = new FileInputStream(src);
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        in.close();
+        out.flush();
+    }
+
+    private void toastSaved(String name) {
+        Toast.makeText(this,
+                "ذخیره شد در Downloads/Mahvareh Online: " + name,
+                Toast.LENGTH_LONG).show();
+    }
+
+    // Tell the page whether it is the live (online) UI or the
+    // bundled (local) fallback, for the header source pill.
+    private void injectSource(WebView view, String source) {
+        view.evaluateJavascript(
+                "window.__mahvarehSource='" + source + "';"
+                        + "window.dispatchEvent(new Event('mahvareh-source'));",
+                null);
     }
 
     @Override

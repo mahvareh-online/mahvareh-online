@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v38-channels', swSrc.includes("CACHE = 'mahvareh-v38-channels'"));
+  check('PWA: sw cache bumped to mahvareh-v39-recsave', swSrc.includes("CACHE = 'mahvareh-v39-recsave'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -919,6 +919,20 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('android live-load: back+fullscreen preserved', patch.includes('__mahvarehHandleBack') && patch.includes('onShowCustomView'));
   check('android live-load: allowNavigation live host', capCfg.includes("allowNavigation: ['mahvareh-online.github.io']"));
   check('android version 1.0.1 code 2', patch.includes('versionCode 2') && patch.includes('versionName "1.0.1"'));
+  // 2026-12-24: blob downloads die in Android WebView — native bridge.
+  check('android rec save: JS bridge installed', patch.includes('addJavascriptInterface(new RecordingBridge(), "MahvarehNative")'));
+  check('android rec save: MediaStore Downloads + legacy permission', patch.includes('MediaStore.Downloads') && patch.includes('WRITE_EXTERNAL_STORAGE') && patch.includes('Mahvareh Online'));
+  check('android rec save: chunked bridge protocol', ['saveRecordingStart','saveRecordingChunk','saveRecordingFinish','saveRecordingAbort'].every((k) => patch.includes(k)));
+  check('android source pill: native injects online/local', patch.includes('injectSource(view, "online")') && patch.includes('injectSource(view, "local")'));
+  const appSrc2 = readFileSync(join(ROOT, 'static', 'app.js'), 'utf-8');
+  check('rec save: page streams blob to native bridge in chunks', appSrc2.includes('recSaveBlobNative') && appSrc2.includes('512 * 1024') && appSrc2.includes('window.MahvarehNative'));
+  check('rec save: web anchor download kept as fallback', appSrc2.includes('a.download = name'));
+  check('source pill: labels in all 5 languages (phone+TV)',
+    (appSrc2.match(/sourceOnline:/g) || []).length === 5
+    && (readFileSync(join(ROOT, 'static', 'tv', 'app.js'), 'utf-8').match(/sourceOnline:/g) || []).length === 5);
+  check('source pill: markup in phone+TV headers',
+    readFileSync(join(ROOT, 'static', 'index.html'), 'utf-8').includes('id="sourcePill"')
+    && readFileSync(join(ROOT, 'static', 'tv', 'index.html'), 'utf-8').includes('id="sourcePill"'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

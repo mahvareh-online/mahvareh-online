@@ -99,6 +99,8 @@ body {
 .brand { display: flex; flex-direction: column; }
 .brand-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 22px; font-weight: 800; line-height: 1.2; }
 .brand-sub { font-size: 12px; color: var(--muted); }
+.source-pill { align-self: flex-start; margin-top: 3px; font-size: 10px; line-height: 1; color: #4ade80; border: 1px solid rgba(74,222,128,.4); border-radius: 999px; padding: 3px 8px; }
+.source-pill.is-local { color: #fbbf24; border-color: rgba(251,191,36,.45); }
 .lang-select { margin-inline-start: auto; flex: 0 0 auto; max-width: 118px; padding: 6px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; outline: none; }
 .player { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-bottom: 8px; }
 .video-wrap { position: relative; }

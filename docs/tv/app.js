@@ -51,6 +51,8 @@ const I18N = {
   fa: {
     brandTitle: 'ماهواره آنلاین',
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
+    sourceOnline: 'آنلاین',
+    sourceLocal: 'نسخه داخلی',
     statusPick: 'یه شبکه رو انتخاب کن',
     favChip: '⭐ علاقه‌مندی‌ها',
     searching: 'در حال جستجو…',
@@ -84,6 +86,8 @@ const I18N = {
   en: {
     brandTitle: 'Mahvareh Online',
     brandSub: 'Live satellite TV channels, no dish',
+    sourceOnline: 'Online',
+    sourceLocal: 'Built-in version',
     statusPick: 'Pick a channel',
     favChip: '⭐ Favorites',
     searching: 'Searching…',
@@ -117,6 +121,8 @@ const I18N = {
   zh: {
     brandTitle: '卫星在线',
     brandSub: '卫星电视频道直播，无需卫星锅',
+    sourceOnline: '在线版',
+    sourceLocal: '内置版',
     statusPick: '选择一个频道',
     favChip: '⭐ 收藏',
     searching: '正在搜索…',
@@ -150,6 +156,8 @@ const I18N = {
   ar: {
     brandTitle: 'البث الفضائي عبر الإنترنت',
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
+    sourceOnline: 'متصل',
+    sourceLocal: 'النسخة المدمجة',
     statusPick: 'اختر قناة',
     favChip: '⭐ المفضلة',
     searching: 'جارٍ البحث…',
@@ -183,6 +191,8 @@ const I18N = {
   ru: {
     brandTitle: 'Спутник онлайн',
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
+    sourceOnline: 'Онлайн',
+    sourceLocal: 'Встроенная версия',
     statusPick: 'Выберите канал',
     favChip: '⭐ Избранное',
     searching: 'Поиск…',
@@ -830,6 +840,20 @@ function setPlayerStatus(text, isError) {
   playerStatusEl.classList.toggle('error', !!isError);
 }
 
+function renderSourcePill() {
+  const el = document.getElementById('sourcePill');
+  if (!el) return;
+  if (!(typeof window !== 'undefined' && window.MahvarehNative)) { el.hidden = true; return; }
+  const src = window.__mahvarehSource
+    || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'local' : 'online');
+  el.hidden = false;
+  el.textContent = (src === 'local' ? '○ ' : '● ') + S(src === 'local' ? 'sourceLocal' : 'sourceOnline');
+  if (el.classList) el.classList.toggle('is-local', src === 'local');
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('mahvareh-source', renderSourcePill);
+}
+
 function applyLang(l) {
   if (!I18N[l]) l = 'fa';
   lang = l;
@@ -838,6 +862,7 @@ function applyLang(l) {
   document.title = S('brandTitle') + ' — ' + (l === 'fa' ? 'تلویزیون' : 'TV');
   document.getElementById('brandTitle').textContent = S('brandTitle');
   document.getElementById('brandSub').textContent = S('brandSub');
+  renderSourcePill();
   backBtn.textContent = S('back');
   updateSleepBtn();
   altBtn.textContent = S('tryOther');

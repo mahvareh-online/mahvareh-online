@@ -133,6 +133,10 @@ const I18N = {
     recStop: 'توقف ضبط',
     recRecording: 'در حال ضبط',
     recSaved: 'ضبط ذخیره شد.',
+    recSaving: 'در حال ذخیره‌ی ضبط…',
+    recSaveFail: 'ذخیره‌ی ضبط نشد — دوباره امتحان کن.',
+    sourceOnline: 'آنلاین',
+    sourceLocal: 'نسخه داخلی',
     recFail: 'ضبط ممکن نشد — این مرورگر یا این شبکه ضبط رو پشتیبانی نمی‌کنه.',
     recNotSupported: 'ضبط تو این مرورگر پشتیبانی نمی‌شه.',
     recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
@@ -210,6 +214,10 @@ const I18N = {
     recStop: 'Stop recording',
     recRecording: 'Recording',
     recSaved: 'Recording saved.',
+    recSaving: 'Saving recording…',
+    recSaveFail: 'Couldn’t save the recording — try again.',
+    sourceOnline: 'Online',
+    sourceLocal: 'Built-in version',
     recFail: 'Recording failed — this browser or channel does not support recording.',
     recNotSupported: 'Recording is not supported in this browser.',
     recNoChannel: 'Play a channel first, then tap Record.',
@@ -287,6 +295,10 @@ const I18N = {
     recStop: '停止录制',
     recRecording: '正在录制',
     recSaved: '录制已保存。',
+    recSaving: '正在保存录制…',
+    recSaveFail: '录制保存失败，请重试。',
+    sourceOnline: '在线版',
+    sourceLocal: '内置版',
     recFail: '无法录制——此浏览器或频道不支持录制。',
     recNotSupported: '此浏览器不支持录制。',
     recNoChannel: '请先播放一个频道，再点击录制。',
@@ -364,6 +376,10 @@ const I18N = {
     recStop: 'إيقاف التسجيل',
     recRecording: 'جارٍ التسجيل',
     recSaved: 'تم حفظ التسجيل.',
+    recSaving: 'جارٍ حفظ التسجيل…',
+    recSaveFail: 'تعذّر حفظ التسجيل — حاول مرة أخرى.',
+    sourceOnline: 'متصل',
+    sourceLocal: 'النسخة المدمجة',
     recFail: 'تعذّر التسجيل — هذا المتصفح أو هذه القناة لا يدعم التسجيل.',
     recNotSupported: 'التسجيل غير مدعوم في هذا المتصفح.',
     recNoChannel: 'شغّل قناة أولاً، ثم اضغط «تسجيل».',
@@ -441,6 +457,10 @@ const I18N = {
     recStop: 'Остановить запись',
     recRecording: 'Идёт запись',
     recSaved: 'Запись сохранена.',
+    recSaving: 'Сохранение записи…',
+    recSaveFail: 'Не удалось сохранить запись — попробуйте ещё раз.',
+    sourceOnline: 'Онлайн',
+    sourceLocal: 'Встроенная версия',
     recFail: 'Запись не удалась — этот браузер или канал не поддерживает запись.',
     recNotSupported: 'Запись не поддерживается в этом браузере.',
     recNoChannel: 'Сначала запустите канал, затем нажмите «Запись».',
@@ -900,6 +920,25 @@ function setStatus(text, isError) {
   statusEl.classList.toggle('error', !!isError);
 }
 
+// Online vs built-in indicator (Android app only): the live-load
+// shell injects window.__mahvarehSource ('online' | 'local') and
+// fires 'mahvareh-source'; hostname is the fallback (live site vs
+// bundled https://localhost). Hidden on plain web/iOS.
+function renderSourcePill() {
+  const el = document.getElementById('sourcePill');
+  if (!el) return;
+  const native = typeof window !== 'undefined' && !!window.MahvarehNative;
+  if (!native) { el.hidden = true; return; }
+  const src = window.__mahvarehSource
+    || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'local' : 'online');
+  el.hidden = false;
+  el.textContent = (src === 'local' ? '○ ' : '● ') + S(src === 'local' ? 'sourceLocal' : 'sourceOnline');
+  el.classList.toggle('is-local', src === 'local');
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('mahvareh-source', renderSourcePill);
+}
+
 function applyLang(l) {
   if (!I18N[l]) l = 'fa';
   lang = l;
@@ -908,6 +947,7 @@ function applyLang(l) {
   document.title = S('brandTitle');
   document.getElementById('brandTitle').textContent = S('brandTitle');
   document.getElementById('brandSub').textContent = S('brandSub');
+  renderSourcePill();
   document.getElementById('idleText').textContent = S('idleText');
   reportBtn.textContent = S('reportBtn');
   altBtn.textContent = S('tryOther');
@@ -1871,7 +1911,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=38', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=39', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2747,7 +2787,50 @@ function recWebmFixDuration(buf, durationMs) {
     return null;
   } catch (e) { return null; }
 }
+// Android WebView has no download handling for blob: URLs — an
+// a[download] click silently does nothing (Reza, 2026-12-24:
+// recording ran but never saved). Inside the Android shell, stream
+// the blob to the native bridge in 512 KB base64 chunks; native
+// writes it to Downloads/Mahvareh Online and toasts. Web/iOS keep
+// the plain anchor download below, unchanged.
+let recNativeSaving = false;
+async function recSaveBlobNative(blob, name) {
+  const bridge = window.MahvarehNative;
+  const id = bridge.saveRecordingStart(name, blob.type || 'video/mp4');
+  if (!id) throw new Error('native save unavailable');
+  try {
+    const CHUNK = 512 * 1024;
+    for (let off = 0; off < blob.size; off += CHUNK) {
+      const buf = await blob.slice(off, off + CHUNK).arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 32768) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+      }
+      if (!bridge.saveRecordingChunk(id, btoa(bin))) throw new Error('native chunk failed');
+      // Yield so the UI (and playback) stays responsive on big parts.
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    if (!bridge.saveRecordingFinish(id)) throw new Error('native finish failed');
+  } catch (e) {
+    try { bridge.saveRecordingAbort(id); } catch (e2) { /* already gone */ }
+    throw e;
+  }
+}
 function recSaveBlob(blob, name) {
+  if (typeof window !== 'undefined' && window.MahvarehNative
+      && typeof window.MahvarehNative.saveRecordingStart === 'function') {
+    recNativeSaving = true;
+    setStatus(S('recSaving'));
+    recSaveBlobNative(blob, name).then(() => {
+      recNativeSaving = false;
+      setStatus(S('recSaved'));
+    }).catch(() => {
+      recNativeSaving = false;
+      setStatus(S('recSaveFail'), true);
+    });
+    return;
+  }
   try {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2802,7 +2885,7 @@ function recFinishStop() {
   recStopReason = '';
   updateRecBtn();
   if (reason === 'change') setStatus(S('recStoppedNewChannel'));
-  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'stop' && !recNativeSaving) setStatus(S('recSaved'));
   else if (reason === 'error') setStatus(S('recFail'), true);
 }
 function recSegAddChunk(chunk) {
