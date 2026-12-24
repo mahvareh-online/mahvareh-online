@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v40-pill', swSrc.includes("CACHE = 'mahvareh-v40-pill'"));
+  check('PWA: sw cache bumped to mahvareh-v41-subtitles', swSrc.includes("CACHE = 'mahvareh-v41-subtitles'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -747,6 +747,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   // is exact-zero for native HLS AND hls.js/MMS on Reza's
   // iPhone, so Apple fetches HLS segments directly, demuxes
   // AAC, decodeAudioData; video element never touched.
+  check('subtitles: Android uses segment path too (Nokia tap delivered nothing)',
+    appSrc.includes("return /Android/i.test(navigator.userAgent || '')"));
   check('subtitles: Apple segment path (parsers/demux/decode, no tap)',
     appSrc.includes('function subtitleSegmentMode()')
     && appSrc.includes('function parseSubtitleMaster(')

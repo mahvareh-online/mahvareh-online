@@ -1710,10 +1710,17 @@ function subtitleHlsJsAvailable() {
   try { return !!(window.Hls && window.Hls.isSupported()); } catch (e) { return false; }
 }
 
-// Apple = segment-fetch audio (tap is silent there, proven on
-// Reza's iPhone twice). Everyone else keeps the tap.
+// Apple + Android = segment-fetch audio. The tap is silent on
+// Apple (proven on Reza's iPhone twice) and unreliable in
+// Android WebViews: on Reza's Nokia (2026-12-24) the model
+// downloaded but no caption ever appeared — the capture tap
+// delivered nothing usable, so no window ever reached Whisper
+// and no silence verdict fired either. Segment-fetch is the
+// path proven on iPhone and needs only CORS (already required
+// for the CC button to show). Desktop keeps the tap.
 function subtitleSegmentMode() {
-  return preferNativeHls();
+  if (preferNativeHls()) return true;
+  try { return /Android/i.test(navigator.userAgent || ''); } catch (e) { return false; }
 }
 
 // Reload the current stream through loadStream (which honours
@@ -1911,7 +1918,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=40', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=41', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2439,6 +2446,9 @@ async function subtitleSegmentLoop(gen) {
 }
 
 function startSubtitleSegments() {
+  if (subDecodeCtx && subDecodeCtx.state && subDecodeCtx.state !== 'running') {
+    try { subDecodeCtx.resume().catch(() => {}); } catch (e) { /* decode may still work */ }
+  }
   stopSubtitleSegments();
   resetSubtitleBuffer();
   const gen = subSegGen;

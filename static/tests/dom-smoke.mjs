@@ -661,14 +661,25 @@ check('subtitles: no-CORS channel fails immediately, playback untouched',
   ev('subState') === 'error' && videoEl.src === sandbox.__nocorsCh.url
   && getEl('subtitleText').textContent.includes('در دسترس نیست'));
 sandbox.fetch = __subRealFetch;
-// Android/desktop tap path: hls.js playing, capture tap, silence verdict.
+// Android segment path (2026-12-24, Reza's Nokia): the WebView
+// capture tap delivered nothing — model downloaded, no captions,
+// no silence verdict. Android now fetches segments like Apple.
 sandbox.navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
 ev('currentChannel = __subch; currentStreamUrl = __subch.url; hls = {};');
 videoEl.src = sandbox.__subch.url;
 videoEl.paused = false;
 await ev('toggleSubtitles()');
+check('subtitles: Android uses segment path, no capture tap',
+  ev('subState') === 'on' && ev('subtitleSegmentMode()') === true
+  && ev('subCaptureConnected') === false);
+await ev('toggleSubtitles()');
+check('subtitles: Android toggle off stops segments',
+  ev('subState') === 'off' && ev('subSegTimer') === null);
+// Desktop tap path: hls.js playing, capture tap, silence verdict.
+sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36';
+await ev('toggleSubtitles()');
 const tapCtx = FakeAudioContext.instances[FakeAudioContext.instances.length - 1];
-check('subtitles: Android tap path connects capture, audible path kept',
+check('subtitles: desktop tap path connects capture, audible path kept',
   ev('subState') === 'on' && ev('subtitleSegmentMode()') === false
   && ev('subCaptureConnected') === true
   && tapCtx.source.connections.includes(tapCtx.destination));
