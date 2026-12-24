@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v41-subtitles', swSrc.includes("CACHE = 'mahvareh-v41-subtitles'"));
+  check('PWA: sw cache bumped to mahvareh-v42-subtitles', swSrc.includes("CACHE = 'mahvareh-v42-subtitles'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.

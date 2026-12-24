@@ -15,7 +15,8 @@ import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transfo
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 
-const MODEL_ID = 'onnx-community/whisper-base';
+const MODELS = ['onnx-community/whisper-base', 'onnx-community/whisper-tiny'];
+let modelId = MODELS[0];
 let transcriber = null;
 let loading = null;
 let busy = false;
@@ -30,7 +31,7 @@ async function loadModel() {
   if (loading) return loading;
   loading = (async () => {
     try {
-      transcriber = await pipeline('automatic-speech-recognition', MODEL_ID, {
+      transcriber = await pipeline('automatic-speech-recognition', modelId, {
         device: 'wasm',
         dtype: 'q8',
         progress_callback: (p) => {
@@ -92,6 +93,7 @@ async function transcribe(job) {
 self.onmessage = (event) => {
   const msg = event.data || {};
   if (msg.type === 'load') {
+    if (MODELS.includes(msg.model)) modelId = msg.model;
     loadModel();
   } else if (msg.type === 'transcribe') {
     const job = { id: msg.id, audio: msg.audio, language: msg.language, task: msg.task };

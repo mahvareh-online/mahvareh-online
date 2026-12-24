@@ -672,6 +672,11 @@ await ev('toggleSubtitles()');
 check('subtitles: Android uses segment path, no capture tap',
   ev('subState') === 'on' && ev('subtitleSegmentMode()') === true
   && ev('subCaptureConnected') === false);
+check('subtitles: Android gets tiny model + visible stage line',
+  ev('subtitleModelId()') === 'onnx-community/whisper-tiny'
+  && ev('subtitleWindowS()') === 6
+  && getEl('subStatus').hidden === false
+  && getEl('subStatus').textContent.includes('دریافت صدا'));
 await ev('toggleSubtitles()');
 check('subtitles: Android toggle off stops segments',
   ev('subState') === 'off' && ev('subSegTimer') === null);

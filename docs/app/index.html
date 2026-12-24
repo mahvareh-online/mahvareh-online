@@ -24,8 +24,8 @@
        script in <head> stalls the whole Mini App. -->
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
-  <script src="data.js?v=41"></script>
-  <link rel="stylesheet" href="styles.css?v=41">
+  <script src="data.js?v=42"></script>
+  <link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
   <div class="app">
@@ -111,6 +111,7 @@
               <button type="button" data-sub-size="large" aria-pressed="false"></button>
             </span></div>
         </div>
+        <p class="sub-status" id="subStatus" hidden aria-live="polite"></p>
         <button type="button" class="report-btn" id="reportBtn">پخش نمی‌شه؟ گزارش بده</button>
       </div>
       <p class="np-epg" id="npEpg" hidden></p>
@@ -153,9 +154,9 @@
       <button type="button" class="install-modal-close" id="installModalClose"></button>
     </div>
   </div>
-  <script src="mp4-muxer.js?v=41"></script>
-  <script src="rec-mp4.js?v=41"></script>
-  <script src="app.js?v=41"></script>
+  <script src="mp4-muxer.js?v=42"></script>
+  <script src="rec-mp4.js?v=42"></script>
+  <script src="app.js?v=42"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

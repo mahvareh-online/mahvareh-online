@@ -150,6 +150,12 @@ const I18N = {
     subtitleIosUnsupported: 'زیرنویس زنده روی این آیفون پشتیبانی نمی‌شه — روی اندروید یا دسکتاپ امتحان کن.',
     subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
     subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
+    subStageLoading: 'در حال دانلود مدل زیرنویس…',
+    subStageAudio: 'در حال دریافت صدا…',
+    subStageProcessing: 'در حال پردازش زیرنویس…',
+    subStageEmpty: 'صدا رسید ولی متنی درنیامد؛ ادامه می‌دم…',
+    subStageError: 'خطا: ',
+    subStageRetry: 'دریافت صدا نشد؛ دوباره تلاش می‌کنم… ',
     subtitleSettings: 'تنظیمات زیرنویس',
     subLangLabel: 'زبان شبکه',
     subLangAuto: 'خودکار',
@@ -231,6 +237,12 @@ const I18N = {
     subtitleIosUnsupported: 'Live captions are not supported on this iPhone — try Android or desktop.',
     subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
     subtitleFail: 'Live captions stopped — tap again to restart.',
+    subStageLoading: 'Downloading caption model…',
+    subStageAudio: 'Receiving audio…',
+    subStageProcessing: 'Processing captions…',
+    subStageEmpty: 'Audio received but no text yet; continuing…',
+    subStageError: 'Error: ',
+    subStageRetry: 'Audio fetch failed; retrying… ',
     subtitleSettings: 'Caption settings',
     subLangLabel: 'Channel language',
     subLangAuto: 'Auto',
@@ -312,6 +324,12 @@ const I18N = {
     subtitleIosUnsupported: '此 iPhone 不支持实时字幕——请在 Android 或桌面端试试。',
     subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
     subtitleFail: '实时字幕已停止——再次点击重新开始。',
+    subStageLoading: '正在下载字幕模型…',
+    subStageAudio: '正在接收音频…',
+    subStageProcessing: '正在处理字幕…',
+    subStageEmpty: '已收到音频但暂无文本；继续中…',
+    subStageError: '错误：',
+    subStageRetry: '音频获取失败；重试中… ',
     subtitleSettings: '字幕设置',
     subLangLabel: '频道语言',
     subLangAuto: '自动',
@@ -393,6 +411,12 @@ const I18N = {
     subtitleIosUnsupported: 'الترجمة المباشرة غير مدعومة على هذا الآيفون — جرّب أندرويد أو سطح المكتب.',
     subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
     subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
+    subStageLoading: 'جارٍ تنزيل نموذج الترجمة…',
+    subStageAudio: 'جارٍ استقبال الصوت…',
+    subStageProcessing: 'جارٍ معالجة الترجمة…',
+    subStageEmpty: 'وصل الصوت لكن لا نص بعد؛ أتابع…',
+    subStageError: 'خطأ: ',
+    subStageRetry: 'فشل جلب الصوت؛ أعيد المحاولة… ',
     subtitleSettings: 'إعدادات الترجمة',
     subLangLabel: 'لغة القناة',
     subLangAuto: 'تلقائي',
@@ -474,6 +498,12 @@ const I18N = {
     subtitleIosUnsupported: 'Живые субтитры не поддерживаются на этом iPhone — попробуйте Android или компьютер.',
     subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
     subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
+    subStageLoading: 'Загрузка модели субтитров…',
+    subStageAudio: 'Получение звука…',
+    subStageProcessing: 'Обработка субтитров…',
+    subStageEmpty: 'Звук получен, но текста пока нет; продолжаю…',
+    subStageError: 'Ошибка: ',
+    subStageRetry: 'Не удалось получить звук; повторяю… ',
     subtitleSettings: 'Настройки субтитров',
     subLangLabel: 'Язык канала',
     subLangAuto: 'Авто',
@@ -571,6 +601,7 @@ const subtitleOverlay = document.getElementById('subtitleOverlay');
 const subtitleTextEl = document.getElementById('subtitleText');
 const subtitleProgressEl = document.getElementById('subtitleProgress');
 const subtitleProgressBar = document.getElementById('subtitleProgressBar');
+const subStatusEl = document.getElementById('subStatus');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
 const audioName = document.getElementById('audioName');
@@ -1576,6 +1607,37 @@ let subSegInitBytes = null;
 let subSegSeen = new Set();
 let subSegFailures = 0;
 let subDecodeCtx = null;
+let subStageTimer = null;
+let subJobStartedAt = 0;
+let subLastStageText = '';
+// Visible stage line under the player (2026-12-24 round 2):
+// model download / receiving audio / processing / error+reason,
+// so a screenshot pinpoints where captions stall. No silent fail.
+function setSubStatus(text, isError) {
+  if (!subStatusEl) return;
+  if (!text) { subStatusEl.hidden = true; subStatusEl.textContent = ''; subLastStageText = ''; return; }
+  if (text === subLastStageText && !subStatusEl.hidden) return;
+  subLastStageText = text;
+  subStatusEl.hidden = false;
+  subStatusEl.textContent = text;
+  subStatusEl.classList.toggle('error', !!isError);
+}
+function clearSubStageTimer() { if (subStageTimer) { clearInterval(subStageTimer); subStageTimer = null; } }
+// Whisper-base q8 WASM inference can take minutes (or OOM-hang
+// silently) on old Android phones (Reza's Nokia, 2026-12-24:
+// model downloaded, no caption, no error). Android / low-end
+// devices get whisper-tiny (~3x faster, weaker Persian but it
+// actually returns); iPhone/desktop keep base quality.
+function subtitleModelId() {
+  try {
+    const ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return 'onnx-community/whisper-tiny';
+    if (navigator.deviceMemory && navigator.deviceMemory <= 2) return 'onnx-community/whisper-tiny';
+    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && !preferNativeHls()) return 'onnx-community/whisper-tiny';
+  } catch (e) { /* default below */ }
+  return 'onnx-community/whisper-base';
+}
+function subtitleWindowS() { return subtitleModelId().endsWith('tiny') ? 6 : SUB_WINDOW_S; }
 
 // Subtitle settings (2026-12-14, Reza): channel language
 // (auto-detect default — forced 'fa' garbled English channels),
@@ -1768,7 +1830,7 @@ function stopSubtitleCapture() {
   // connected; it carries the audible channel audio.
 }
 
-function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
+function failSubtitles(messageKey, terminateWorker, restoreReload = true, detail = '') {
   subSession++;
   subState = 'error';
   subBusy = false;
@@ -1787,6 +1849,8 @@ function failSubtitles(messageKey, terminateWorker, restoreReload = true) {
   // duplicated error in Reza's screenshot. Status goes back to
   // the playing channel; the video itself keeps playing.
   setSubtitleOverlay(S(messageKey));
+  clearSubStageTimer();
+  setSubStatus(S('subStageError') + S(messageKey) + (detail ? ' (' + String(detail).slice(0, 160) + ')' : ''), true);
   if (currentChannel) setStatus(S('nowPlaying') + currentChannel.name);
   updateSubtitleBtn();
 }
@@ -1809,6 +1873,8 @@ function stopSubtitles(restoreReload = true) {
     subWorkerReady = false;
   }
   setSubtitleOverlay(null);
+  clearSubStageTimer();
+  setSubStatus(null);
   if (currentChannel) setStatus(S('nowPlaying') + currentChannel.name);
   updateSubtitleBtn();
 }
@@ -1877,12 +1943,26 @@ function handleSubtitleProgress(msg, session) {
   // Download progress lives on the CC button only — no text
   // over the video (Reza, 2026-12-14).
   updateSubtitleBtn();
+  setSubStatus(S('subStageLoading') + ' ' + num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%'));
   armSubtitleLoadTimer(session);
 }
 
 function dispatchSubtitleAudio(audio) {
   if (!subWorker || !subWorkerReady) return;
   subBusy = true;
+  subJobStartedAt = Date.now();
+  setSubStatus(S('subStageProcessing'));
+  clearSubStageTimer();
+  subStageTimer = setInterval(() => {
+    if (subState !== 'on' || !subBusy) { clearSubStageTimer(); return; }
+    const s = Math.round((Date.now() - subJobStartedAt) / 1000);
+    setSubStatus(S('subStageProcessing') + ' (' + num(s) + 's)');
+    if (s >= 180) {
+      // Inference hung (WASM OOM on old phones can hang with no
+      // error event): surface it instead of spinning forever.
+      failSubtitles('subtitleFail', true, true, 'inference timeout ' + s + 's');
+    }
+  }, 5000);
   const id = ++subJobId;
   try {
     subWorker.postMessage({
@@ -1892,12 +1972,13 @@ function dispatchSubtitleAudio(audio) {
     }, [audio.buffer]);
   } catch (e) {
     subBusy = false;
-    failSubtitles('subtitleFail', true);
+    failSubtitles('subtitleFail', true, true, e && e.message);
   }
 }
 
 function handleSubtitleResult(msg, session) {
   subBusy = false;
+  clearSubStageTimer();
   if (session !== subSession || subState !== 'on') return;
   const text = String(msg.text || '').trim();
   if (text) {
@@ -1908,7 +1989,9 @@ function handleSubtitleResult(msg, session) {
     }, 12000);
   } else {
     setSubtitleOverlay(null);
+    setSubStatus(S('subStageEmpty'));
   }
+  if (text) setSubStatus(null);
   if (subPendingAudio) {
     const next = subPendingAudio;
     subPendingAudio = null;
@@ -1918,7 +2001,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=41', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=42', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -1932,18 +2015,19 @@ function ensureSubtitleWorker(session) {
       subProgressPct = 100;
       if (subtitleSegmentMode()) startSubtitleSegments();
       else connectSubtitleCapture();
+      setSubStatus(S('subStageAudio'));
       setSubtitleOverlay(null);
       updateSubtitleBtn();
     } else if (msg.type === 'result') {
       handleSubtitleResult(msg, session);
     } else if (msg.type === 'error') {
       if (session !== subSession) return;
-      failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail', true);
+      failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail', true, true, msg.message || msg.stage);
     }
   };
-  worker.onerror = () => {
+  worker.onerror = (ev) => {
     if (session !== subSession) return;
-    failSubtitles(subWorkerReady ? 'subtitleFail' : 'subtitleLoadFail', true);
+    failSubtitles(subWorkerReady ? 'subtitleFail' : 'subtitleLoadFail', true, true, (ev && ev.message) || 'worker error');
   };
   return worker;
 }
@@ -2128,14 +2212,15 @@ function handleSubtitlePcm(chunk, rateOverride, fromSegments) {
   }
   subPcmChunks.push(chunk);
   subPcmLength += chunk.length;
-  const windowSamples = Math.floor(SUB_WINDOW_S * rate);
-  const dropSamples = Math.floor((SUB_WINDOW_S - SUB_OVERLAP_S) * rate);
+  if (!subBusy) setSubStatus(S('subStageAudio') + ' (' + num(Math.min(subtitleWindowS(), Math.floor(subPcmLength / rate))) + '/' + num(subtitleWindowS()) + 's)');
+  const windowSamples = Math.floor(subtitleWindowS() * rate);
+  const dropSamples = Math.floor((subtitleWindowS() - SUB_OVERLAP_S) * rate);
   while (subPcmLength >= windowSamples && subState === 'on') {
     const win = subtitleTakeWindow(windowSamples, dropSamples);
     let sumSq = 0;
     for (let i = 0; i < win.length; i++) sumSq += win[i] * win[i];
     const rms = Math.sqrt(sumSq / win.length);
-    if (rms < SUB_RMS_MIN) continue; // silence/music bed: don't burn inference
+    if (rms < SUB_RMS_MIN) { setSubStatus(S('subStageEmpty')); continue; } // silence/music bed: don't burn inference
     const audio = subtitleDownsample(win, rate);
     if (subBusy) subPendingAudio = audio; // latest only
     else dispatchSubtitleAudio(audio);
@@ -2331,6 +2416,7 @@ function subtitleDecodeAudio(bytes) {
     let settled = false;
     const ok = (b) => { if (!settled) { settled = true; resolve(b); } };
     const bad = (e) => { if (!settled) { settled = true; reject(e || new Error('decode failed')); } };
+    setTimeout(() => bad(new Error('decode timeout')), 15000);
     try {
       const r = subDecodeCtx.decodeAudioData(buf, ok, bad);
       if (r && typeof r.then === 'function') r.then(ok, bad);
@@ -2379,13 +2465,23 @@ function stopSubtitleSegments() {
 }
 
 async function subtitleFetchBytes(url) {
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await subtitleFetchWithTimeout(url);
   if (!res || !res.ok) throw new Error('fetch failed ' + (res && res.status));
   return new Uint8Array(await res.arrayBuffer());
 }
 
+async function subtitleFetchWithTimeout(url) {
+  let ctrl = null; let timer = null;
+  try {
+    if (typeof AbortController !== 'undefined') {
+      ctrl = new AbortController();
+      timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 20000);
+    }
+    return await fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+  } finally { if (timer) clearTimeout(timer); }
+}
 async function subtitleFetchText(url) {
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await subtitleFetchWithTimeout(url);
   if (!res || !res.ok) throw new Error('fetch failed ' + (res && res.status));
   return res.text();
 }
@@ -2438,9 +2534,10 @@ async function subtitleSegmentLoop(gen) {
     subSegFailures++;
     subSegMediaUrl = ''; // re-resolve variant next try
     if (subSegFailures >= 3) {
-      failSubtitles('subtitleNoAudio', false, false);
+      failSubtitles('subtitleNoAudio', false, false, e && e.message);
       return;
     }
+    setSubStatus(S('subStageRetry') + '(' + String((e && e.message) || e).slice(0, 100) + ')', true);
     subSegTimer = setTimeout(() => { subtitleSegmentLoop(gen); }, 3000);
   }
 }
@@ -2482,6 +2579,7 @@ async function toggleSubtitles() {
   subProgressPct = subWorkerReady ? 100 : 0;
   subProgressFiles = new Map();
   setSubtitleOverlay(null);
+  setSubStatus(S('subStageLoading'));
   updateSubtitleBtn();
   if (session !== subSession || subState !== 'loading') return;
   try {
@@ -2507,13 +2605,14 @@ async function toggleSubtitles() {
       subState = 'on';
       if (subtitleSegmentMode()) startSubtitleSegments();
       else connectSubtitleCapture();
+      setSubStatus(S('subStageAudio'));
       setSubtitleOverlay(null);
       updateSubtitleBtn();
       return;
     }
     const worker = ensureSubtitleWorker(session);
     armSubtitleLoadTimer(session);
-    worker.postMessage({ type: 'load' });
+    worker.postMessage({ type: 'load', model: subtitleModelId() });
   } catch (e) {
     if (session === subSession) failSubtitles('subtitleUnsupported', false);
   }
