@@ -243,6 +243,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
@@ -535,39 +538,45 @@ public class MainActivity extends BridgeActivity {
     private void publishRecording(RecSave s) {
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.Downloads.DISPLAY_NAME, s.name);
-                values.put(MediaStore.Downloads.MIME_TYPE, s.mime);
-                values.put(MediaStore.Downloads.RELATIVE_PATH,
-                        Environment.DIRECTORY_DOWNLOADS + "/Mahvareh Online");
-                values.put(MediaStore.Downloads.IS_PENDING, 1);
-                Uri uri = getContentResolver().insert(
-                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                if (uri == null) throw new IllegalStateException("MediaStore insert failed");
-                OutputStream out = getContentResolver().openOutputStream(uri);
-                if (out == null) throw new IllegalStateException("MediaStore open failed");
-                copyFile(s.tmp, out);
-                out.close();
-                values.clear();
-                values.put(MediaStore.Downloads.IS_PENDING, 0);
-                getContentResolver().update(uri, values, null, null);
-                s.tmp.delete();
-                toastSaved(s.name);
+                publishMediaStore(s);
                 return;
             }
-            if (Build.VERSION.SDK_INT < 23
-                    || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                            == PackageManager.PERMISSION_GRANTED) {
+            if (ContextCompat.checkSelfPermission(this,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    == PackageManager.PERMISSION_GRANTED) {
                 publishLegacy(s);
                 return;
             }
             pendingLegacySave = s;
-            requestPermissions(
+            ActivityCompat.requestPermissions(this,
                     new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
                     REQ_WRITE_DOWNLOADS);
         } catch (Exception e) {
             publishAppFolder(s);
         }
+    }
+
+
+    @android.annotation.TargetApi(29)
+    private void publishMediaStore(RecSave s) throws Exception {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, s.name);
+        values.put(MediaStore.Downloads.MIME_TYPE, s.mime);
+        values.put(MediaStore.Downloads.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/Mahvareh Online");
+        values.put(MediaStore.Downloads.IS_PENDING, 1);
+        Uri uri = getContentResolver().insert(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) throw new IllegalStateException("MediaStore insert failed");
+        OutputStream out = getContentResolver().openOutputStream(uri);
+        if (out == null) throw new IllegalStateException("MediaStore open failed");
+        copyFile(s.tmp, out);
+        out.close();
+        values.clear();
+        values.put(MediaStore.Downloads.IS_PENDING, 0);
+        getContentResolver().update(uri, values, null, null);
+        s.tmp.delete();
+        toastSaved(s.name);
     }
 
     @Override
