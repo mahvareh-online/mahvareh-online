@@ -49,29 +49,29 @@ check('darknama.m3u no Turkish/Arabic groups left', darknamaRows.every((r) => r.
 // Turkey feed. Every row carries the FaTv channel_image as its logo.
 const darknamaAltM3u = readFileSync(join(STATIC, 'darknama-alt.m3u'), 'utf-8');
 const darknamaAltRows = D.parseM3u(darknamaAltM3u);
-check('darknama-alt.m3u parses to 125 channels', darknamaAltRows.length === 125, String(darknamaAltRows.length));
+check('darknama-alt.m3u parses to 179 channels', darknamaAltRows.length === 179, String(darknamaAltRows.length));
 check('darknama-alt.m3u all https', darknamaAltRows.every((r) => r.url.startsWith('https://')));
-check('darknama-alt.m3u no dup urls', new Set(darknamaAltRows.map((r) => r.url)).size === 125);
+check('darknama-alt.m3u no dup urls', new Set(darknamaAltRows.map((r) => r.url)).size === 179);
 // 71 alternate servers added 2026-12-11 (Reza approved): 70 Telewebion
 // Aburayhan «(جایگزین)» rows (playlist + segment verified; iOS-only,
 // CORS restricted to telewebion.ir) + VOA Persian alternate
 // (voaphls.wns.live, CORS *). «(جایگزین ۲)» where an sdm/adabmedia
 // alternate already holds the «(جایگزین)» name. Persiana Sports
 // alternates were all dead on probe — none added.
-check('darknama-alt.m3u 71 alternate-server rows', darknamaAltRows.slice(54).length === 71
-  && darknamaAltRows.slice(54).every((r) => /\(جایگزین( ۲)?\)$/.test(r.name)));
+check('darknama-alt.m3u 71 alternate-server rows', darknamaAltRows.slice(54, 125).length === 71
+  && darknamaAltRows.slice(54, 125).every((r) => /\(جایگزین( ۲)?\)$/.test(r.name)));
 check('darknama-alt.m3u Telewebion alternates on aburayhan hosts',
   darknamaAltRows.slice(54, 124).every((r) => /^https:\/\/live-aburayhan11\d\d\.telewebion\.ir\//.test(r.url)));
 check('darknama-alt.m3u VOA alternate present (CORS *)',
   darknamaAltRows.some((r) => r.name === 'صدای آمریکا (جایگزین)' && r.url === 'https://voaphls.wns.live/hls/stream.m3u8'));
 check('darknama-alt.m3u no new Persiana Sports alternate (all dead on probe)',
-  darknamaAltRows.slice(54).every((r) => !/پرشیانا اسپورت/.test(r.name)));
+  darknamaAltRows.slice(54, 125).every((r) => !/پرشیانا اسپورت/.test(r.name)));
 // First 40 rows are the FaTv alternates (FaTv logo each). The 14 rows
 // added 2026-12-11 (deep Persian search) carry source logos where the
 // source had one; کارون / شبکه مکران / شبکه یک پلاس have none (red tile).
 check('darknama-alt.m3u FaTv rows have FaTv logos', darknamaAltRows.slice(0, 40).every((r) => r.logo && r.logo.includes('DarkNamaTv/FaTv')));
 check('darknama-alt.m3u deep-search rows present', ['سیمای آزادی','ایران پرس','ایرنا','شبکه هادی','FX TV','Arvan TV','کارون','شبکه مکران','شبکه یک پلاس','Kayhan TV','1 TV Afghanistan'].every((n) => darknamaAltRows.some((r) => r.name === n)));
-check('darknama-alt.m3u Afghan rows grouped افغانستان', darknamaAltRows.filter((r) => r.group === 'افغانستان').length === 2);
+check('darknama-alt.m3u Afghan rows grouped افغانستان', darknamaAltRows.filter((r) => r.group === 'افغانستان').length === 6);
 check('darknama-alt.m3u no Turkish group (TRT 1 went to tr)', darknamaAltRows.every((r) => r.group !== 'ترکی'));
 // GEM Series re-added 2026-12-08 at Reza's request with the one working
 // FaTv server (cp12 "سرور مناسب ایران ۱", iOS-only, no CORS) after the
@@ -87,7 +87,7 @@ const darknamaArRows = D.parseM3u(darknamaArM3u);
 check('darknama-ar.m3u parses to 15 channels', darknamaArRows.length === 15, String(darknamaArRows.length));
 check('tr feed has darknama-tr source', D.FEEDS.tr.sources.some((s) => s.key === 'darknama-tr' && s.url === 'https://mahvareh-online.github.io/app/darknama-tr.m3u'));
 check('sa feed has darknama-ar source', D.FEEDS.sa.sources.some((s) => s.key === 'darknama-ar' && s.url === 'https://mahvareh-online.github.io/app/darknama-ar.m3u'));
-check('NO_CORS_HOSTS: 35 entries', D.NO_CORS_HOSTS.length === 35, String(D.NO_CORS_HOSTS.length));
+check('NO_CORS_HOSTS: 27 entries', D.NO_CORS_HOSTS.length === 27, String(D.NO_CORS_HOSTS.length));
 check('isNoCorsUrl: aburayhan telewebion (CORS restricted)', D.isNoCorsUrl('https://live-aburayhan1108.telewebion.ir/ek/karoon/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: aburayhan1113 telewebion (alternate rows)', D.isNoCorsUrl('https://live-aburayhan1113.telewebion.ir/ek/esfahan/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: voaphls.wns.live not flagged (CORS *)', D.isNoCorsUrl('https://voaphls.wns.live/hls/stream.m3u8') === false);
@@ -95,7 +95,8 @@ check('isNoCorsUrl: ncdn telewebion not flagged (parent not listed)', D.isNoCors
 check('isNoCorsUrl: cp12 adabmedia (no CORS)', D.isNoCorsUrl('https://cp12.adabmedia.com/hls/funplus/stream.m3u8') === true);
 check('isNoCorsUrl: cp11 adabmedia (has CORS) not flagged', D.isNoCorsUrl('https://cp11.adabmedia.com/hls2/sport.m3u8') === false);
 check('isNoCorsUrl: piraxy tamashaland (alt, no CORS)', D.isNoCorsUrl('https://piraxy.tamashaland.com/cors?url=https://x.wns.live/hls/stream.m3u8') === true);
-check('isNoCorsUrl: live.playstop.me (alt, no CORS)', D.isNoCorsUrl('https://live.playstop.me/LS-63503-4/index.m3u8') === true);
+check('isNoCorsUrl: live.playstop.me (alt, CORS since 2026-12-14 probe)', D.isNoCorsUrl('https://live.playstop.me/LS-63503-4/index.m3u8') === false);
+check('isNoCorsUrl: Iran International main (cloudfront, CORS * master+variant+segment 2026-12-14)', D.isNoCorsUrl('https://d234zyvf3b6a4t.cloudfront.net/out/v1/abe3211a88b84dafa7a48b8fb2678895/index.m3u8') === false);
 check('isNoCorsUrl: daioncdn.net subdomain', D.isNoCorsUrl('https://trt.daioncdn.net/hls/x.m3u8') === true);
 
 // --- filter unit checks ---
@@ -139,7 +140,7 @@ if (!hasSamples) {
   check('fas: no onetv.app rows', !fas.some((r) => r.url.includes('onetv.app')));
   check('fas: no duplicate urls', fas.length === new Set(fas.map((r) => r.url)).size);
   check('fas: all https', fas.every((r) => r.tier === 'https'));
-  check('fas: 20 abntv rows (no-CORS subset; visibility is capability-based)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 20,
+  check('fas: 19 no-CORS rows (subset; Iran Intl cloudfront gained CORS 2026-12-14)', fas.filter((r) => D.isNoCorsUrl(r.url)).length === 19,
     String(fas.filter((r) => D.isNoCorsUrl(r.url)).length));
 
   const us = D.buildFeedRows('us', { us: usText });
@@ -443,16 +444,112 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('install: Android fallback hint + close key', appSrc.includes('installAndroidHint') && appSrc.includes('installClose'));
   const stylesSrc = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   check('install: modal styles exist', stylesSrc.includes('.install-modal') && stylesSrc.includes('.install-modal-card'));
-  for (const [page, android, ios] of [
-    ['index.html', 'نصب روی اندروید', 'نصب روی iOS'],
-    ['en/index.html', 'Install on Android', 'Install on iOS'],
-  ]) {
+  for (const page of ['index.html', 'en/index.html']) {
     const landing = readFileSync(join(ROOT, 'docs', page), 'utf-8');
-    check(`install: landing ${page} links to /app/?install=android`, landing.includes('/app/?install=android'));
+    // approved 2026-12-15 redesign: Android = direct APK, iOS = install link
+    check(`install: landing ${page} links to the Android APK`, landing.includes('releases/latest/download/mahvareh-online.apk'));
     check(`install: landing ${page} links to /app/?install=ios`, landing.includes('/app/?install=ios'));
-    check(`install: landing ${page} has the Android + iOS icons`, landing.includes('fill-rule="evenodd"') && landing.includes('M12.152 6.896'));
     check(`install: landing ${page} has no leftover landing-page hint`, !landing.includes('id="iosHint"') && !landing.includes('id="installAndroid"'));
   }
+}
+
+// --- landing in 5 languages (fa/en/ar/zh/ru) ---
+{
+  const pages = [['index.html', 'fa'], ['en/index.html', 'en'], ['ar/index.html', 'ar'], ['zh/index.html', 'zh'], ['ru/index.html', 'ru']];
+  for (const [page, code] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${code}: html lang`, html.includes(`<html lang="${code}"`));
+    check(`landing ${code}: hreflang alternates + x-default`,
+      ['fa', 'en', 'ar', 'zh', 'ru', 'x-default'].every((c) => html.includes(`hreflang="${c}"`)));
+    // dropdown switcher (Reza 2026-12-15: «منو کشویی باشه نه اینجوری کنار هم»)
+    check(`landing ${code}: language dropdown (button + menu, current checked)`,
+      html.includes('class="lang-switch"') && html.includes('class="lang-btn"')
+      && html.includes('aria-expanded="false"') && html.includes('class="lang-menu"')
+      && html.includes('aria-current="true"'));
+    check(`landing ${code}: dropdown links all 5 languages, no pill row`,
+      ['https://mahvareh-online.github.io/"', '/en/"', '/ar/"', '/zh/"', '/ru/"'].every((u) => html.includes(`href="https://mahvareh-online.github.io${u === 'https://mahvareh-online.github.io/"' ? '/"' : u}`))
+      && !html.includes('.lang-switch{order:3;flex-basis:100%')
+      && !html.includes('.lang-switch a:not([aria-current]){display:none}'));
+    check(`landing ${code}: 500+ Persian channels stat`, html.includes('۵۰۰') || html.includes('500+'));
+    // header (Reza 2026-12-15: balanced size — between zoomed-out and
+    // zoomed-in; brand name visible on mobile too, in headings font;
+    // header CTA is text «تماشای آنلاین», no play icon; ~14px mobile buttons).
+    check(`landing ${code}: header balanced + brand headings font + text CTA`,
+      html.includes('<span class="brand-name">')
+      && html.includes(".brand{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto;overflow:hidden;font-family:'SiteHeadings'")
+      && !html.includes('.brand-name{display:none}')
+      && html.includes('.nav-cta{height:38px;min-height:38px;padding:0 12px;font-size:13.5px}')
+      && html.includes('height:42px;padding:0 18px')
+      && html.includes('class="cta-label"')
+      && !html.includes('cta-play')
+      && html.includes('.lang-btn{height:38px;min-height:38px;padding:0 9px;font-size:0;gap:4px}')
+      // Reza 2026-12-15: logo + brand text a bit bigger
+      && html.includes('font-size:21px;text-decoration:none}')
+      && html.includes('.brand img{width:42px;height:42px')
+      && html.includes('.brand{gap:8px;font-size:18px}.brand img{width:38px;height:38px')
+      && html.includes('.brand{gap:5px;font-size:16px}.brand img{width:38px;height:38px}'));
+    check(`landing ${code}: buttons (app/apk/tv)`,
+      html.includes('https://mahvareh-online.github.io/app/')
+      && html.includes('releases/latest/download/mahvareh-online.apk')
+      && html.includes('https://mahvareh-online.github.io/tv/'));
+  }
+  const ar = readFileSync(join(ROOT, 'docs', 'ar/index.html'), 'utf-8');
+  check('landing ar: RTL', ar.includes('<html lang="ar" dir="rtl">'));
+  // approved 2026-12-15 taste-skill redesign: phone mock, no 3D globe
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${page}: redesign (phone mock, no hero-3d)`,
+      html.includes('class="phone"') && !html.includes('hero-3d'));
+  }
+  // approved 2026-12-15 preview2 (frontend-design/guidelines/sleek): orbit rings,
+  // channel ticker, skip link, theme-color — all 5 languages
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${page}: preview2 (ticker + skip + orbit + theme)`,
+      html.includes('class="ticker"') && html.includes('class="skip" href="#main"')
+      && html.includes('<main id="main">') && html.includes('.hero::after')
+      && html.includes('name="theme-color"') && html.includes('width="42" height="42"'));
+  }
+  // 2026-12-15 Reza: ticker shows channel logos, not names (16 logos x2 loop)
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    const ticker = html.match(/<div class="ticker"[\s\S]*?<\/div><\/div>/)?.[0] || '';
+    check(`landing ${page}: ticker logos (32 imgs, lazy, onerror-hide)`,
+      (ticker.match(/<img /g) || []).length === 32
+      && ticker.includes('loading="lazy"') && ticker.includes('onerror=')
+      && ticker.includes('class="logo light"'));
+  }
+  // 2026-12-15 Reza: counter effect + live «نصب فعال» from Worker stats.json
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${page}: installs stat + counter (live fetch, fallback, IO, reduced-motion)`,
+      html.includes('class="stat installs"')
+      && html.includes('data-installs')
+      && (html.match(/data-count=/g) || []).length === 5
+      && html.includes("fetch('https://mahvareh-online.reza-shakeri.workers.dev/stats.json')")
+      && html.includes('totalUsers')
+      && html.includes('IntersectionObserver')
+      && html.includes('prefers-reduced-motion: reduce')
+      && html.includes('tabular-nums')
+      && html.includes('grid-template-columns:repeat(5,1fr)'));
+  }
+  // 2026-12-15 Reza: donation wallets + Iranian card, collapsible, copy buttons
+  // (9 rows: TON, grouped EVM, Solana, BTC, LTC, BCH, DOGE, Tron, card)
+  for (const [page] of pages) {
+    const html = readFileSync(join(ROOT, 'docs', page), 'utf-8');
+    check(`landing ${page}: donate section (9 copy rows, details, EVM grouped)`,
+      html.includes('<section class="donate" id="donate">')
+      && (html.match(/class="dcopy"/g) || []).length === 9
+      && (html.match(/data-copy="/g) || []).length === 9
+      && html.includes('Ethereum · BNB Chain')
+      && html.includes('Avalanche')
+      && html.includes("querySelectorAll('.dcopy')")
+      && html.indexOf('class="donate"') < html.indexOf('<section class="closing">'));
+  }
+  const sitemap = readFileSync(join(ROOT, 'docs', 'sitemap.xml'), 'utf-8');
+  check('sitemap: all 5 landing URLs + hreflang',
+    ['https://mahvareh-online.github.io/', '/en/', '/ar/', '/zh/', '/ru/'].every((u) => sitemap.includes(u))
+    && sitemap.includes('xhtml:link'));
 }
 
 // --- sdm.telewebion.com IRIB alternates (unverified, phone test needed) ---
@@ -529,7 +626,27 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v32-subtitles-segments', swSrc.includes("CACHE = 'mahvareh-v32-subtitles-segments'"));
+  check('PWA: sw cache bumped to mahvareh-v43-tv-live-ready', swSrc.includes("CACHE = 'mahvareh-v43-tv-live-ready'"));
+  // Asset version tokens must match the SW cache version, so a fresh
+  // index.html never loads stale cached app.js/styles.css (dead gear
+  // button, 2026-12-14). Bump both together on every release.
+  const swVer = (swSrc.match(/CACHE = 'mahvareh-v(\d+)-/) || [])[1];
+  const idxHtml34 = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  check('PWA: asset ?v= tokens match sw cache version',
+    !!swVer && ['app.js', 'styles.css', 'data.js'].every((f) => idxHtml34.includes(f + '?v=' + swVer))
+    && appSrc.includes('subtitles-worker.js?v=' + swVer));
+  // Player tool buttons: inline SVG icons, no emoji (2026-12-14).
+  const tvIdxHtml = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  const tvAppSrcIcons = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const toolBtnIds = ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'subSettingsBtn', 'vlcBtn', 'fsBtn'];
+  check('icons: every player tool button carries an inline SVG icon',
+    toolBtnIds.every((id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(idxHtml34))
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'exitBtn', 'fullscreenBtn'].every(
+      (id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(tvIdxHtml)));
+  check('icons: no emoji left in player buttons (markup or JS labels)',
+    !/(?:⏰|🎧|⚙|⧉|↗|●|⛶)/u.test(idxHtml34 + tvIdxHtml)
+    && !/textContent = '[^']*(?:⏰|🎧|⚙|⧉|↗|●|⛶|☆|★)/u.test(appSrc + tvAppSrcIcons)
+    && appSrc.includes('function setBtnBadge') && tvAppSrcIcons.includes('function setBtnBadge'));
   const stylesSrc2 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
   // Skeleton loader (2026-12-12): initial/feed/search loading shows
   // placeholder rows, never the «چیزی پیدا نشد» empty text.
@@ -548,11 +665,23 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'vlcBtn']
       .every((id) => indexHtml.indexOf('class="np-tools"') < indexHtml.indexOf('id="' + id + '"')
         && indexHtml.indexOf('id="' + id + '"') < indexHtml.indexOf('id="reportBtn"')));
-  check('tools bar: justified rows in CSS (4+4, hidden buttons re-justify)',
-    stylesSrc2.includes('.np-tools > button { flex: 1 1 22%')
+  check('tools bar: icon-only justified rows (5 per row, 44px targets)',
+    stylesSrc2.includes('.np-tools > button { flex: 1 1 16%')
+    && stylesSrc2.includes('height: 44px')
     && stylesSrc2.includes('.subtitle-overlay'));
+  // Icon-only buttons (2026-12-14): no visible label text; only the
+  // record timer span remains, badges carry sleep/subtitle values,
+  // quality flashes a toast.
+  check('icon-only: no btn-label except record timer, badges + toast present',
+    (idxHtml34.match(/class="btn-label"/g) || []).length === 1
+    && idxHtml34.includes('id="recBtn"') && idxHtml34.indexOf('class="btn-label"') > idxHtml34.indexOf('id="recBtn"')
+    && (idxHtml34.match(/class="btn-badge"/g) || []).length === 2
+    && !tvIdxHtml.includes('class="btn-label"')
+    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 1
+    && idxHtml34.includes('id="qualityToast"')
+    && appSrc.includes('showQualityToast') && appSrc.includes('function setBtnName'));
   check('PWA: rec scripts in sw shell precache',
-    swSrc.includes("'./mp4-muxer.js'") && swSrc.includes("'./rec-mp4.js'"));
+    swSrc.includes("'./mp4-muxer.js?v=") && swSrc.includes("'./rec-mp4.js?v="));
 }
 
 // --- 2026-12-12 recording (morteza08 PR #1, merged into code repo;
@@ -561,8 +690,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   check('recording: button + scripts in shell',
     indexHtml.includes('id="recBtn"')
-    && indexHtml.includes('<script src="mp4-muxer.js"></script>')
-    && indexHtml.includes('<script src="rec-mp4.js"></script>'));
+    && indexHtml.includes('<script src="mp4-muxer.js?v=')
+    && indexHtml.includes('<script src="rec-mp4.js?v='));
   check('recording: capture paths present (FRAG_LOADED + MediaRecorder fallback)',
     appSrc.includes('FRAG_LOADED') && appSrc.includes('MediaRecorder')
     && appSrc.includes('startRecording') && appSrc.includes('stopRecording'));
@@ -589,19 +718,23 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     !indexHtml.includes('subtitles-worker') && !indexHtml.includes('transformers')
     && !indexHtml.includes('huggingface'));
   check('subtitles: worker created only from the toggle path',
-    appSrc.includes("new Worker('subtitles-worker.js', { type: 'module' })")
+    appSrc.includes("new Worker('subtitles-worker.js?v=")
     && appSrc.includes('async function toggleSubtitles()')
     && !appSrc.includes('@huggingface/transformers'));
-  check('subtitles: whisper-base q8, Persian forced, CDN import in worker',
+  check('subtitles: whisper-base q8, per-request language/task, CDN import in worker',
     workerSrc.includes('onnx-community/whisper-base') && workerSrc.includes("dtype: 'q8'")
-    && workerSrc.includes("language: 'fa'")
+    && !workerSrc.includes("language: 'fa'")
+    && workerSrc.includes("job.language !== 'auto'")
+    && workerSrc.includes("job.task === 'translate'")
     && workerSrc.includes('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1'));
   check('subtitles: model/worker NOT in sw precache',
     !swSrc.includes("'./subtitles-worker.js'") && !swSrc.includes('jsdelivr')
     && !swSrc.includes('huggingface.co'));
   check('subtitles: strings in all 5 languages',
-    ['subtitleLabel', 'subtitleLoading', 'subtitleListening', 'subtitleNoAudio', 'subtitleIosUnsupported',
-     'subtitleLoadFail', 'subtitleUnsupported'].every(
+    ['subtitleLabel', 'subtitleNoAudio', 'subtitleIosUnsupported',
+     'subtitleLoadFail', 'subtitleUnsupported', 'subtitleSettings', 'subLangLabel',
+     'subLangAuto', 'subOutputLabel', 'subOutputSame', 'subOutputEn',
+     'subSizeLabel', 'subSizeSmall', 'subSizeMedium', 'subSizeLarge'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   check('subtitles: audible path kept, only capture tap disconnects',
     appSrc.includes('subSourceNode.connect(subAudioCtx.destination)')
@@ -614,6 +747,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   // is exact-zero for native HLS AND hls.js/MMS on Reza's
   // iPhone, so Apple fetches HLS segments directly, demuxes
   // AAC, decodeAudioData; video element never touched.
+  check('subtitles: Android uses segment path too (Nokia tap delivered nothing)',
+    appSrc.includes("return /Android/i.test(navigator.userAgent || '')"));
   check('subtitles: Apple segment path (parsers/demux/decode, no tap)',
     appSrc.includes('function subtitleSegmentMode()')
     && appSrc.includes('function parseSubtitleMaster(')
@@ -622,6 +757,27 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && appSrc.includes('function subtitleWrapAacMp4(')
     && appSrc.includes('decodeAudioData')
     && !appSrc.includes("video.crossOrigin = 'anonymous'"));
+  // Settings (2026-12-14): language auto default, translate-to-
+  // English output, size; persisted; no listening overlay.
+  check('subtitles: settings persisted, auto default, gear+panel in HTML',
+    appSrc.includes("SUB_SETTINGS_KEY = 'msat_sub_settings_v1'")
+    && appSrc.includes("let subSettings = { lang: 'auto', output: 'same', size: 'medium' }")
+    && appSrc.includes('localStorage.setItem(SUB_SETTINGS_KEY')
+    && indexHtml.includes('id="subSettingsBtn"')
+    && indexHtml.includes('id="subSettings"')
+    && indexHtml.includes('id="subLangSelect"')
+    && indexHtml.includes('data-sub-size="large"'));
+  check('subtitles: dispatch carries language/task, size applies to overlay',
+    appSrc.includes('language: subSettings.lang')
+    && appSrc.includes("task: subSettings.output === 'en' ? 'translate' : 'transcribe'")
+    && appSrc.includes('subtitleTextEl.style.fontSize'));
+  check('subtitles: no listening/loading overlay text over video',
+    !appSrc.includes('subtitleListening') && !appSrc.includes('در حال گوش دادن')
+    && !appSrc.includes('subtitleLoadingText'));
+  check('subtitles: gear visibility follows CC (Iran Intl CORS shows both)',
+    appSrc.includes('subSettingsBtn.hidden = !dataAccess || isEmbed')
+    && appSrc.includes('subtitleBtn.hidden = !dataAccess || isEmbed')
+    && appSrc.includes('recBtn.hidden = !dataAccess || isEmbed'));
   check('subtitles: segment loop stops on toggle/fail, error not duplicated',
     appSrc.includes('stopSubtitleSegments()')
     && appSrc.includes("failSubtitles('subtitleNoAudio', false, false)")
@@ -747,12 +903,58 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('proxy: worker is mahvareh-proxy, separate from stats worker',
     proxyToml.includes('name = "mahvareh-proxy"')
     && !proxySrc.includes('analytics') && !proxySrc.includes('/event'));
-  check('proxy: allowlist mirrors NO_CORS_HOSTS (35 entries)',
-    D.NO_CORS_HOSTS.length === 35
+  check('proxy: allowlist mirrors NO_CORS_HOSTS (27 entries)',
+    D.NO_CORS_HOSTS.length === 27
     && D.NO_CORS_HOSTS.every((h) => proxySrc.includes("'" + h + "'")));
   check('proxy: signed rewritten URLs + https/private rejection',
     proxySrc.includes('HMAC') && proxySrc.includes('isPrivateHost')
     && proxySrc.includes("u.protocol !== 'https:'"));
+}
+
+// --- 2026-12-21 Android live-load UI ---
+{
+  const patch = readFileSync(join(ROOT, 'android-app', 'scripts', 'patch-android.mjs'), 'utf-8');
+  const capCfg = readFileSync(join(ROOT, 'android-app', 'capacitor.config.ts'), 'utf-8');
+  check('android live-load: phone+TV live URLs', patch.includes('https://mahvareh-online.github.io/app/') && patch.includes('https://mahvareh-online.github.io/tv/'));
+  check('android live-load: bundled fallback on error/timeout', patch.includes('loadFallback') && patch.includes('REMOTE_TIMEOUT_MS'));
+  check('android live-load: localStorage migration keys', ['msat_favs_v1','msat_history_v1','msat_lang','msat_user'].every((k) => patch.includes(k)));
+  check('android live-load: back+fullscreen preserved', patch.includes('__mahvarehHandleBack') && patch.includes('onShowCustomView'));
+  check('android live-load: allowNavigation live host', capCfg.includes("allowNavigation: ['mahvareh-online.github.io']"));
+  check('android version 1.0.1 code 2', patch.includes('versionCode 2') && patch.includes('versionName "1.0.1"'));
+  // 2026-12-24: blob downloads die in Android WebView — native bridge.
+  check('android rec save: JS bridge installed', patch.includes('addJavascriptInterface(new RecordingBridge(), "MahvarehNative")'));
+  check('android rec save: MediaStore Downloads + legacy permission', patch.includes('MediaStore.Downloads') && patch.includes('WRITE_EXTERNAL_STORAGE') && patch.includes('Mahvareh Online'));
+  check('android rec save: chunked bridge protocol', ['saveRecordingStart','saveRecordingChunk','saveRecordingFinish','saveRecordingAbort'].every((k) => patch.includes(k)));
+  // 2026-12-25 TV false fallback: rendered online UI was yanked to
+  // bundled by the 12s watchdog / subresource errors.
+  check('android live-load: ready signal locks online, generous timeout',
+    patch.includes('pageReady') && patch.includes('onLiveReady')
+    && patch.includes('REMOTE_TIMEOUT_MS = 30000'));
+  check('android live-load: fallback only on live main-document error',
+    patch.includes('isLiveMainUrl(failingUrl)') && patch.includes('request.isForMainFrame()')
+    && !patch.includes('isLiveUrl(failingUrl)'));
+  check('live pages signal pageReady to shell (phone+TV)',
+    readFileSync(join(ROOT, 'static', 'app.js'), 'utf-8').includes('MahvarehNative.pageReady')
+    && readFileSync(join(ROOT, 'static', 'tv', 'app.js'), 'utf-8').includes('MahvarehNative.pageReady'));
+  check('android source pill: native injects online/local', patch.includes('injectSource(view, "online")') && patch.includes('injectSource(view, "local")'));
+  const appSrc2 = readFileSync(join(ROOT, 'static', 'app.js'), 'utf-8');
+  check('rec save: page streams blob to native bridge in chunks', appSrc2.includes('recSaveBlobNative') && appSrc2.includes('512 * 1024') && appSrc2.includes('window.MahvarehNative'));
+  check('rec save: web anchor download kept as fallback', appSrc2.includes('a.download = name'));
+  check('source pill: labels in all 5 languages (phone+TV)',
+    (appSrc2.match(/sourceOnline:/g) || []).length === 5
+    && (readFileSync(join(ROOT, 'static', 'tv', 'app.js'), 'utf-8').match(/sourceOnline:/g) || []).length === 5);
+  check('source pill: markup in phone+TV headers',
+    readFileSync(join(ROOT, 'static', 'index.html'), 'utf-8').includes('id="sourcePill"')
+    && readFileSync(join(ROOT, 'static', 'tv', 'index.html'), 'utf-8').includes('id="sourcePill"'));
+  // 2026-12-24 Reza: pill beside the title text, same row (not under subtitle).
+  check('source pill: beside title in brand-row (phone+TV)',
+    ['static/index.html', 'static/tv/index.html'].every((f) => {
+      const h = readFileSync(join(ROOT, f), 'utf-8');
+      const row = h.indexOf('class="brand-row"');
+      return row > -1 && h.indexOf('id="brandTitle"', row) > row
+        && h.indexOf('id="sourcePill"', row) > h.indexOf('id="brandTitle"', row)
+        && h.indexOf('id="brandSub"', row) > h.indexOf('id="sourcePill"', row);
+    }));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

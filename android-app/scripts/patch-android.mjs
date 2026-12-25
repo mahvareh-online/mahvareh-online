@@ -230,6 +230,8 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.Toast;
@@ -258,8 +260,13 @@ import com.getcapacitor.BridgeWebViewClient;
 // the app loads the same live UI as web/iOS from GitHub Pages
 // (phone: /app/, TV: /tv/), so site updates reach Android without
 // an APK update. The bundled www/ UI stays as fallback: if the
-// remote page errors or does not finish within REMOTE_TIMEOUT_MS,
-// the bundled copy loads instead. Capacitor's server.url was not
+// remote page never signals ready (pageReady bridge / page
+// finished) within REMOTE_TIMEOUT_MS, or its main document errors
+// before ready, the bundled copy loads instead. Once the live page
+// has rendered, NEVER switch: on TV the page renders long before
+// onPageFinished (slow subresources), so the old 12s watchdog +
+// any-subresource error yanked a working online UI back to the
+// bundled copy seconds after it appeared (Reza, 2026-12-25). Capacitor's server.url was not
 // used: it is a single URL (no phone/TV split) and its errorPath
 // cannot carry the localStorage migration below.
 //
@@ -272,7 +279,7 @@ public class MainActivity extends BridgeActivity {
 
     private static final String LIVE_PHONE_URL = "https://mahvareh-online.github.io/app/";
     private static final String LIVE_TV_URL = "https://mahvareh-online.github.io/tv/";
-    private static final long REMOTE_TIMEOUT_MS = 12000;
+    private static final long REMOTE_TIMEOUT_MS = 30000;
     private static final long BUNDLED_WAIT_MS = 4000;
     private static final String[] MIGRATE_KEYS = {
             "msat_favs_v1", "msat_history_v1", "msat_lang",
@@ -346,11 +353,27 @@ public class MainActivity extends BridgeActivity {
             @SuppressWarnings("deprecation")
             public void onReceivedError(WebView view, int errorCode,
                                         String description, String failingUrl) {
-                if ("remote".equals(phase) && isLiveUrl(failingUrl)) {
+                // Deprecated callback fires for SUBRESOURCES too;
+                // only the live main document failing before ready
+                // means fallback. A dead logo/font/script on an
+                // otherwise rendered page must not switch UIs.
+                if ("remote".equals(phase) && isLiveMainUrl(failingUrl)) {
                     loadFallback(view);
                     return;
                 }
                 super.onReceivedError(view, errorCode, description, failingUrl);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        WebResourceError error) {
+                if ("remote".equals(phase) && request != null
+                        && request.isForMainFrame()
+                        && isLiveMainUrl(String.valueOf(request.getUrl()))) {
+                    loadFallback(view);
+                    return;
+                }
+                super.onReceivedError(view, request, error);
             }
 
         });
@@ -358,6 +381,28 @@ public class MainActivity extends BridgeActivity {
 
     private boolean isLiveUrl(String url) {
         return url != null && url.startsWith("https://mahvareh-online.github.io/");
+    }
+
+    // The live main document itself (not a subresource on the host).
+    private boolean isLiveMainUrl(String url) {
+        if (url == null || liveUrl == null) return false;
+        String clean = url.split("[?#]")[0];
+        return clean.equals(liveUrl) || clean.equals(liveUrl + "index.html");
+    }
+
+    // Live page rendered (bridge pageReady): lock in online mode.
+    // After this, no timer or subresource error may switch to the
+    // bundled UI. Migration still runs exactly once here if the
+    // page beat onPageFinished to it.
+    private void onLiveReady() {
+        if (!"remote".equals(phase)) return;
+        phase = "done";
+        cancelTimers();
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView view = getBridge().getWebView();
+            injectSource(view, "online");
+            injectMigration(view);
+        }
     }
 
     private boolean isBundledUrl(String url) {
@@ -446,6 +491,19 @@ public class MainActivity extends BridgeActivity {
 
     public class RecordingBridge {
         private final Map<String, RecSave> saves = new HashMap<>();
+
+        // Live phone/TV page calls this as soon as its UI renders,
+        // long before onPageFinished on a slow TV. Bundled/fallback
+        // pages calling it are ignored (phase guard in onLiveReady).
+        @JavascriptInterface
+        public void pageReady() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    onLiveReady();
+                }
+            });
+        }
 
         @JavascriptInterface
         public String saveRecordingStart(String name, String mime) {

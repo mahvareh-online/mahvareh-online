@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v42-subtitles', swSrc.includes("CACHE = 'mahvareh-v42-subtitles'"));
+  check('PWA: sw cache bumped to mahvareh-v43-tv-live-ready', swSrc.includes("CACHE = 'mahvareh-v43-tv-live-ready'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -925,6 +925,17 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('android rec save: JS bridge installed', patch.includes('addJavascriptInterface(new RecordingBridge(), "MahvarehNative")'));
   check('android rec save: MediaStore Downloads + legacy permission', patch.includes('MediaStore.Downloads') && patch.includes('WRITE_EXTERNAL_STORAGE') && patch.includes('Mahvareh Online'));
   check('android rec save: chunked bridge protocol', ['saveRecordingStart','saveRecordingChunk','saveRecordingFinish','saveRecordingAbort'].every((k) => patch.includes(k)));
+  // 2026-12-25 TV false fallback: rendered online UI was yanked to
+  // bundled by the 12s watchdog / subresource errors.
+  check('android live-load: ready signal locks online, generous timeout',
+    patch.includes('pageReady') && patch.includes('onLiveReady')
+    && patch.includes('REMOTE_TIMEOUT_MS = 30000'));
+  check('android live-load: fallback only on live main-document error',
+    patch.includes('isLiveMainUrl(failingUrl)') && patch.includes('request.isForMainFrame()')
+    && !patch.includes('isLiveUrl(failingUrl)'));
+  check('live pages signal pageReady to shell (phone+TV)',
+    readFileSync(join(ROOT, 'static', 'app.js'), 'utf-8').includes('MahvarehNative.pageReady')
+    && readFileSync(join(ROOT, 'static', 'tv', 'app.js'), 'utf-8').includes('MahvarehNative.pageReady'));
   check('android source pill: native injects online/local', patch.includes('injectSource(view, "online")') && patch.includes('injectSource(view, "local")'));
   const appSrc2 = readFileSync(join(ROOT, 'static', 'app.js'), 'utf-8');
   check('rec save: page streams blob to native bridge in chunks', appSrc2.includes('recSaveBlobNative') && appSrc2.includes('512 * 1024') && appSrc2.includes('window.MahvarehNative'));

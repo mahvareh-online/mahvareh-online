@@ -963,6 +963,14 @@ function renderSourcePill() {
   const src = window.__mahvarehSource
     || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'local' : 'online');
   el.hidden = false;
+  // Tell the Android shell the live UI rendered, so its fallback
+  // watchdog stands down even if the page load event is still
+  // pending (slow TV subresources — Reza, 2026-12-25).
+  if (src !== 'local') {
+    try {
+      if (typeof window.MahvarehNative.pageReady === 'function') window.MahvarehNative.pageReady();
+    } catch (e) { /* older shell without pageReady */ }
+  }
   el.textContent = (src === 'local' ? '○ ' : '● ') + S(src === 'local' ? 'sourceLocal' : 'sourceOnline');
   el.classList.toggle('is-local', src === 'local');
 }
@@ -2001,7 +2009,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=42', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=43', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
