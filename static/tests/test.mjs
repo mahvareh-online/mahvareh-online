@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v45-sponsor', swSrc.includes("CACHE = 'mahvareh-v45-sponsor'"));
+  check('PWA: sw cache bumped to mahvareh-v46-sponsor', swSrc.includes("CACHE = 'mahvareh-v46-sponsor'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -981,6 +981,10 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     validate({ event: 'sponsor_impression', session: 's', detail: 'house' }) === null
     && validate({ event: 'sponsor_click', session: 's', detail: 'acme' }) === null
     && validate({ event: 'sponsor_click', session: 's', detail: 'x'.repeat(65) }) !== null);
+  check('sponsor: subtitle justified when wrapping, last line start (phone+TV)',
+    readFileSync(join(STATIC,'styles.css'),'utf-8').includes('.sponsor-text { white-space: normal; text-align: justify; text-align-last: start; }')
+    && readFileSync(join(STATIC,'tv','styles.css'),'utf-8').includes('text-align: justify; text-align-last: start;')
+    && tvSrc.includes("group.className = 'tile-group sponsor-text'"));
   check('landing: sponsor section all 5 languages',
     ['docs/index.html','docs/en/index.html','docs/ar/index.html','docs/zh/index.html','docs/ru/index.html']
       .every((f) => readFileSync(join(ROOT, f), 'utf-8').includes('id="sponsors"')));

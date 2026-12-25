@@ -277,5 +277,5 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
    pill so it never passes as a channel (clearly labeled). */
 .sponsor-card { text-decoration: none; border-color: rgba(245,197,66,.55); background: linear-gradient(135deg, var(--surface), #2d2410); }
 .sponsor-pill { flex: 0 0 auto; font-size: 10px; font-weight: 800; line-height: 1; color: #f5c542; border: 1px solid rgba(245,197,66,.55); border-radius: 999px; padding: 3px 8px; }
-.sponsor-text { white-space: normal; }
+.sponsor-text { white-space: normal; text-align: justify; text-align-last: start; }
 .sponsor-icon svg { width: 22px; height: 22px; margin-inline-start: 0; }

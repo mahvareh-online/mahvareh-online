@@ -1101,7 +1101,7 @@ function insertSponsorTile(rowCount) {
   const body = document.createElement('div'); body.className = 'tile-body';
   const name = document.createElement('div'); name.className = 'tile-name';
   name.textContent = sponsor ? sponsor.name : S('sponsorHouseTitle');
-  const group = document.createElement('div'); group.className = 'tile-group';
+  const group = document.createElement('div'); group.className = 'tile-group sponsor-text';
   group.textContent = sponsor ? (sponsor.text || '') : S('sponsorHouseText');
   const pillRow = document.createElement('div'); pillRow.className = 'tile-badge-row';
   const pill = document.createElement('span'); pill.className = 'sponsor-pill';

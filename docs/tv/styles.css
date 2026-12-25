@@ -424,3 +424,4 @@ body {
 .sponsor-tile { border-color: rgba(245,197,66,.55) !important; }
 .sponsor-pill { display: inline-block; font-size: 14px; font-weight: 800; line-height: 1; color: #f5c542; border: 1px solid rgba(245,197,66,.55); border-radius: 999px; padding: 4px 10px; }
 .sponsor-icon svg { width: 30px; height: 30px; }
+.sponsor-text { white-space: normal; overflow: visible; text-overflow: clip; text-align: justify; text-align-last: start; }
