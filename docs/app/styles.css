@@ -272,3 +272,10 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 /* Subtitle stage line (2026-12-24): download/receiving/processing/error */
 .sub-status { margin: 8px 2px 0; font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
 .sub-status.error { color: #ff9a9a; }
+
+/* Sponsor card: same shape as a channel row, gold-tinted border +
+   pill so it never passes as a channel (clearly labeled). */
+.sponsor-card { text-decoration: none; border-color: rgba(245,197,66,.55); background: linear-gradient(135deg, var(--surface), #2d2410); }
+.sponsor-pill { flex: 0 0 auto; font-size: 10px; font-weight: 800; line-height: 1; color: #f5c542; border: 1px solid rgba(245,197,66,.55); border-radius: 999px; padding: 3px 8px; }
+.sponsor-text { white-space: normal; }
+.sponsor-icon svg { width: 22px; height: 22px; margin-inline-start: 0; }

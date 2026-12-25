@@ -957,5 +957,34 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     }));
 }
 
+
+// --- sponsor card (2026-12-25) ---
+{
+  const sp = JSON.parse(readFileSync(join(STATIC, 'sponsors.json'), 'utf-8'));
+  check('sponsors.json: sponsors array, max 3', Array.isArray(sp.sponsors) && sp.sponsors.length <= 3);
+  const tvSrc = readFileSync(join(ROOT, 'static', 'tv', 'app.js'), 'utf-8');
+  check('sponsor: labels in all 5 languages (phone+TV)',
+    (appSrc.match(/sponsorHouseTitle:/g) || []).length === 5
+    && (tvSrc.match(/sponsorHouseTitle:/g) || []).length === 5);
+  check('sponsor: phone card labeled, house card, not fav/search',
+    appSrc.includes("sponsor-pill") && appSrc.includes('جای اسپانسر شما اینجاست')
+    && appSrc.includes("currentFeed === 'fav'") && appSrc.includes('insertSponsorCard'));
+  check('sponsor: TV tile, not fav/recent/search',
+    tvSrc.includes('sponsor-tile') && tvSrc.includes("currentFeed === 'recent'"));
+  check('sponsor: random position 3-8 both apps',
+    appSrc.includes('2 + Math.floor(Math.random() * 6)')
+    && tvSrc.includes('2 + Math.floor(Math.random() * 6)'));
+  check('sponsor: impression+click events wired',
+    appSrc.includes("sendEvent('sponsor_impression'") && appSrc.includes("sendEvent('sponsor_click'")
+    && tvSrc.includes("sendEvent('sponsor_click'"));
+  check('validate: sponsor events + detail ok',
+    validate({ event: 'sponsor_impression', session: 's', detail: 'house' }) === null
+    && validate({ event: 'sponsor_click', session: 's', detail: 'acme' }) === null
+    && validate({ event: 'sponsor_click', session: 's', detail: 'x'.repeat(65) }) !== null);
+  check('landing: sponsor section all 5 languages',
+    ['docs/index.html','docs/en/index.html','docs/ar/index.html','docs/zh/index.html','docs/ru/index.html']
+      .every((f) => readFileSync(join(ROOT, f), 'utf-8').includes('id="sponsors"')));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

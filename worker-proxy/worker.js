@@ -78,8 +78,8 @@ async function handleFont(request, env) {
 // --- /event: validation (pure, unit-tested in static/tests/test.mjs) ---
 // The app reports exactly ONE event — 'app_open', once per tab.
 // That is the only stat the app collects: how many users it has.
-export const EVENT_ALLOWLIST = new Set(['app_open']);
-const EVENT_FIELDS = new Set(['event', 'session']);
+export const EVENT_ALLOWLIST = new Set(['app_open', 'sponsor_impression', 'sponsor_click']);
+const EVENT_FIELDS = new Set(['event', 'session', 'detail']);
 const MAX_BODY_CHARS = 1024; // ~1 KB size cap
 
 // Returns an error string, or null when the payload is valid.
@@ -90,6 +90,7 @@ export function validateEventPayload(body) {
   }
   if (!EVENT_ALLOWLIST.has(body.event)) return 'bad event';
   if (typeof body.session !== 'string' || body.session.length < 1 || body.session.length > 64) return 'bad session';
+  if (body.detail !== undefined && (typeof body.detail !== 'string' || body.detail.length > 64)) return 'bad detail';
   return null;
 }
 
@@ -112,7 +113,7 @@ async function handleEvent(request, env) {
     try {
       env.EVENTS.writeDataPoint({
         indexes: [body.event],
-        blobs: [body.session, '', '', country],
+        blobs: [body.session, body.detail || '', '', country],
         doubles: [1],
       });
     } catch (e) { /* analytics must never break the response */ }

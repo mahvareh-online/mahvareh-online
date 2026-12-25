@@ -335,6 +335,16 @@ section[id]{scroll-margin-top:84px}
 .dcopy:active{transform:scale(.97)}
 .donate .note{color:var(--muted);font-size:13px;margin-top:14px}
 @media(max-width:640px){.drow{flex-wrap:wrap}.drow .who{min-width:0;flex:1}.drow code{flex-basis:100%;order:3}.donate .box{padding:22px 18px}}
+
+.sponsors{padding:20px 0 10px}
+.sponsors .box{border:1px solid rgba(245,197,66,.45);border-radius:18px;background:var(--panel);padding:28px}
+.sponsors h2{font-size:clamp(24px,3.4vw,34px);font-weight:900}
+.sponsor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:18px}
+.sponsor-card{display:block;border:1px solid var(--line);border-radius:14px;padding:18px;text-decoration:none;color:inherit;background:rgba(255,255,255,.02)}
+.sponsor-card img{width:52px;height:52px;border-radius:10px;object-fit:contain;background:#fff;margin-bottom:10px}
+.sponsor-card b{display:block;font-size:18px}
+.sponsor-card span{color:var(--muted);display:block;margin-top:6px;line-height:1.7}
+.sponsor-cta{display:inline-block;margin-top:16px;font-weight:800;color:#f5c542}
 </style>
 </head>
 <body>
@@ -450,6 +460,14 @@ section[id]{scroll-margin-top:84px}
 </div></section>
 
 
+
+<section class="sponsors" id="sponsors"><div class="wrap"><div class="box">
+  <h2>我们的赞助商</h2>
+  <div class="sponsor-grid" id="sponsorGrid">
+    <a class="sponsor-card" href="https://t.me/ai_ba_reza_tg" target="_blank" rel="sponsored noopener"><b>这里是您的赞助位</b><span>让数万名 Mahvareh Online 观众看到您的品牌 — 频道列表中的赞助卡，手机和电视均可展示。试用月 30 USDT，6 个月 150 USDT，1 年 300 USDT。最多 3 位赞助商。</span><span class="sponsor-cta">私信预订</span></a>
+  </div>
+</div></div></section>
+
 <section class="donate" id="donate"><div class="wrap"><div class="box">
   <h2>支持本项目</h2>
   <p class="lead">本项目完全免费，并将永远免费。如果你愿意，可以自愿支持它的持续开发——没有任何强制要求，也没有任何付费功能。</p>
@@ -525,6 +543,22 @@ io.observe(document.querySelector('.stats'));})();
   function fallback(){var t=document.createElement('textarea');t.value=v;t.style.position='fixed';t.style.opacity='0';
    document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){}t.remove()}
  });});})();
+</script>
+
+<script>
+(function(){var g=document.getElementById('sponsorGrid');if(!g||!window.fetch)return;
+fetch('../app/sponsors.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
+ if(!d||!Array.isArray(d.sponsors))return;
+ var today=new Date().toISOString().slice(0,10);
+ var list=d.sponsors.filter(function(s){return s&&s.name&&s.url&&(!s.until||s.until>=today)}).slice(0,3);
+ if(!list.length)return;
+ g.innerHTML='';
+ list.forEach(function(s){var a=document.createElement('a');a.className='sponsor-card';
+  a.href=s.url;a.target='_blank';a.rel='sponsored noopener';
+  if(s.logo){var i=document.createElement('img');i.src=s.logo;i.alt='';i.loading='lazy';a.appendChild(i)}
+  var b=document.createElement('b');b.textContent=s.name;a.appendChild(b);
+  if(s.text){var sp=document.createElement('span');sp.textContent=s.text;a.appendChild(sp)}
+  g.appendChild(a)});}).catch(function(){})})();
 </script>
 </body>
 </html>

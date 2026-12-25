@@ -17,7 +17,7 @@
 
 // --- Anonymous usage analytics (Cloudflare only) ---
 // Exactly ONE event: 'app_open', once per tab. Same as the phone app.
-const EVENT_ALLOWLIST = new Set(['app_open']);
+const EVENT_ALLOWLIST = new Set(['app_open', 'sponsor_impression', 'sponsor_click']);
 const SESSION_KEY = 'msat_user';
 let sessionId = '';
 try { sessionId = localStorage.getItem(SESSION_KEY) || ''; } catch (e) { sessionId = ''; }
@@ -32,10 +32,11 @@ if (!sessionId) {
   try { localStorage.setItem(SESSION_KEY, sessionId); } catch (e) { /* in-memory only */ }
 }
 
-function sendEvent(name) {
+function sendEvent(name, detail) {
   try {
     if (!EVENT_ALLOWLIST.has(name)) return;
     const body = { event: name, session: sessionId };
+    if (detail) body.detail = String(detail).slice(0, 64);
     fetch('https://mahvareh-online.reza-shakeri.workers.dev/event', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -53,6 +54,9 @@ const I18N = {
     brandSub: 'پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش',
     sourceOnline: 'آنلاین',
     sourceLocal: 'نسخه داخلی',
+    sponsorLabel: 'اسپانسر',
+    sponsorHouseTitle: 'جای اسپانسر شما اینجاست',
+    sponsorHouseText: 'برندت رو به ده‌ها هزار بیننده‌ی ماهواره آنلاین نشون بده — برای رزرو پیام بده',
     statusPick: 'یه شبکه رو انتخاب کن',
     favChip: '⭐ علاقه‌مندی‌ها',
     searching: 'در حال جستجو…',
@@ -88,6 +92,9 @@ const I18N = {
     brandSub: 'Live satellite TV channels, no dish',
     sourceOnline: 'Online',
     sourceLocal: 'Built-in version',
+    sponsorLabel: 'Sponsor',
+    sponsorHouseTitle: 'Your sponsor spot is here',
+    sponsorHouseText: 'Show your brand to tens of thousands of Mahvareh Online viewers — message us to book',
     statusPick: 'Pick a channel',
     favChip: '⭐ Favorites',
     searching: 'Searching…',
@@ -123,6 +130,9 @@ const I18N = {
     brandSub: '卫星电视频道直播，无需卫星锅',
     sourceOnline: '在线版',
     sourceLocal: '内置版',
+    sponsorLabel: '赞助商',
+    sponsorHouseTitle: '这里是您的赞助位',
+    sponsorHouseText: '让数万名 Mahvareh Online 观众看到您的品牌 — 私信预订',
     statusPick: '选择一个频道',
     favChip: '⭐ 收藏',
     searching: '正在搜索…',
@@ -158,6 +168,9 @@ const I18N = {
     brandSub: 'قنوات فضائية مباشرة، بدون طبق',
     sourceOnline: 'متصل',
     sourceLocal: 'النسخة المدمجة',
+    sponsorLabel: 'راعٍ',
+    sponsorHouseTitle: 'مكان الراعي الخاص بك هنا',
+    sponsorHouseText: 'اعرض علامتك لعشرات الآلاف من مشاهدي ماهواره آنلاین — راسلنا للحجز',
     statusPick: 'اختر قناة',
     favChip: '⭐ المفضلة',
     searching: 'جارٍ البحث…',
@@ -193,6 +206,9 @@ const I18N = {
     brandSub: 'Спутниковые каналы в прямом эфире, без антенны',
     sourceOnline: 'Онлайн',
     sourceLocal: 'Встроенная версия',
+    sponsorLabel: 'Спонсор',
+    sponsorHouseTitle: 'Здесь место вашего спонсора',
+    sponsorHouseText: 'Покажите бренд десяткам тысяч зрителей Mahvareh Online — напишите нам',
     statusPick: 'Выберите канал',
     favChip: '⭐ Избранное',
     searching: 'Поиск…',
@@ -1034,6 +1050,80 @@ function appendSkeletonTiles() {
   }
 }
 
+
+// --- Sponsor tile (2026-12-25): same sponsors.json as the phone
+// app (sponsors.json in source, sponsors.json in docs/tv).
+// One tile, random position 3-8, never in favorites/recent/search.
+// Empty list -> house card selling the spot. Enter opens the link.
+let sponsors = [];
+let sponsorPick = null;
+const sponsorSeen = new Set();
+async function loadSponsors() {
+  try {
+    const res = await fetch('sponsors.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const today = new Date().toISOString().slice(0, 10);
+    sponsors = (Array.isArray(data.sponsors) ? data.sponsors : [])
+      .filter((s) => s && s.name && s.url && (!s.until || s.until >= today))
+      .slice(0, 3);
+  } catch (e) { sponsors = []; }
+  sponsorPick = null;
+  renderGrid();
+}
+function currentSponsor() {
+  if (!sponsorPick) {
+    const pool = sponsors.length ? sponsors : [null];
+    sponsorPick = {
+      sponsor: pool[Math.floor(Math.random() * pool.length)],
+      pos: 2 + Math.floor(Math.random() * 6),
+    };
+  }
+  return sponsorPick;
+}
+function insertSponsorTile(rowCount) {
+  if (currentFeed === 'fav' || currentFeed === 'recent') return;
+  if (searchQuery.trim().length >= 2 || rowCount < 3) return;
+  const { sponsor, pos } = currentSponsor();
+  const li = document.createElement('li');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'tile sponsor-tile';
+  const logoEl = sponsor && sponsor.logo ? document.createElement('img') : document.createElement('span');
+  if (sponsor && sponsor.logo) {
+    logoEl.className = 'tile-logo'; logoEl.alt = ''; logoEl.loading = 'lazy';
+    logoEl.src = sponsor.logo;
+    logoEl.onerror = () => { logoEl.className = 'tile-play sponsor-icon'; logoEl.removeAttribute('src'); };
+  } else {
+    logoEl.className = 'tile-play sponsor-icon';
+    logoEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>';
+  }
+  const body = document.createElement('div'); body.className = 'tile-body';
+  const name = document.createElement('div'); name.className = 'tile-name';
+  name.textContent = sponsor ? sponsor.name : S('sponsorHouseTitle');
+  const group = document.createElement('div'); group.className = 'tile-group';
+  group.textContent = sponsor ? (sponsor.text || '') : S('sponsorHouseText');
+  const pillRow = document.createElement('div'); pillRow.className = 'tile-badge-row';
+  const pill = document.createElement('span'); pill.className = 'sponsor-pill';
+  pill.textContent = S('sponsorLabel');
+  pillRow.appendChild(pill);
+  body.appendChild(name); body.appendChild(group); body.appendChild(pillRow);
+  const inner = document.createElement('div'); inner.className = 'tile-inner';
+  inner.appendChild(logoEl); inner.appendChild(body);
+  btn.appendChild(inner);
+  const sid = sponsor ? (sponsor.id || sponsor.name) : 'house';
+  const url = sponsor ? sponsor.url : 'https://t.me/ai_ba_reza_tg';
+  btn.addEventListener('click', () => {
+    sendEvent('sponsor_click', sid);
+    try { window.open(url, '_blank'); } catch (e) { location.href = url; }
+  });
+  li.appendChild(btn);
+  const at = Math.min(pos, gridEl.children.length);
+  gridEl.insertBefore(li, gridEl.children[at] || null);
+  tileEls.splice(at, 0, btn);
+  if (!sponsorSeen.has(sid)) { sponsorSeen.add(sid); sendEvent('sponsor_impression', sid); }
+}
+
 function renderGrid() {
   const phase = searchQuery.trim().length >= 2 ? searchPhase : feedPhase;
   gridEl.innerHTML = '';
@@ -1047,7 +1137,7 @@ function renderGrid() {
   renderedCount = Math.min(PAGE_SIZE, channels.length);
   hasMore = renderedCount < channels.length;
   if (phase === 'loading' && channels.length === 0) appendSkeletonTiles();
-  else appendRows(channels.slice(0, renderedCount));
+  else { appendRows(channels.slice(0, renderedCount)); if (phase === 'ready') insertSponsorTile(renderedCount); }
   fillEpgLines();
   renderFocus();
 }
@@ -2156,7 +2246,7 @@ function detectLang() {
   applyLang(detectLang());
   sendEvent('app_open');
   if (searchClearBtn) searchClearBtn.hidden = true;
-  await Promise.all([loadHidden(), loadQualityMap()]);
+  await Promise.all([loadHidden(), loadQualityMap(), loadSponsors()]);
   loadFavorites();
   renderChips();
   await loadFeed();

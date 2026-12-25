@@ -39,7 +39,7 @@ const pagesTv = join(root, 'docs', 'tv');
 rmSync(pagesTv, { recursive: true, force: true });
 mkdirSync(pagesTv, { recursive: true });
 cpSync(join(root, 'static', 'tv'), pagesTv, { recursive: true });
-for (const f of ['data.js', 'hls.min.js', 'hidden.json', 'quality.json', 'icon-192.png', 'icon-512.png']) {
+for (const f of ['data.js', 'hls.min.js', 'hidden.json', 'quality.json', 'sponsors.json', 'icon-192.png', 'icon-512.png']) {
   copyFileSync(join(root, 'static', f), join(pagesTv, f));
 }
 // Bundled Vazirmatn fallback font (TV styles.css references
@@ -56,6 +56,7 @@ for (const f of ['index.html', 'manifest.webmanifest', 'app.js', 'styles.css']) 
     .replaceAll('../hls.min.js', 'hls.min.js')
     .replaceAll('../hidden.json', 'hidden.json')
     .replaceAll('../quality.json', 'quality.json')
+    .replaceAll('../sponsors.json', 'sponsors.json')
     .replaceAll('../icon-192.png', 'icon-192.png')
     .replaceAll('../icon-512.png', 'icon-512.png')
     .replaceAll('../fonts/', 'fonts/');
