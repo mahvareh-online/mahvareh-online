@@ -140,7 +140,7 @@ const I18N = {
     sourceLocal: 'نسخه داخلی',
     sponsorLabel: 'اسپانسر',
     sponsorHouseTitle: 'جای اسپانسر شما اینجاست',
-    sponsorHouseText: 'برندت رو به ده‌ها هزار بیننده نشون بده، برای رزرو پیام بده',
+    sponsorHouseText: 'برندت رو به ده‌ها هزار بیننده‌ی ماهواره آنلاین نشون بده - برای رزرو پیام بده',
     recFail: 'ضبط ممکن نشد — این مرورگر یا این شبکه ضبط رو پشتیبانی نمی‌کنه.',
     recNotSupported: 'ضبط تو این مرورگر پشتیبانی نمی‌شه.',
     recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
@@ -2111,7 +2111,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=46', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=47', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};

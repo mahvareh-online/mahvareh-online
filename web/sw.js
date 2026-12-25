@@ -3,22 +3,22 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v46-sponsor';
+const CACHE = 'mahvareh-v47-sponsor';
 // NOTE: subtitles-worker.js and the Whisper model are deliberately
 // NOT precached — live subtitles load lazily on first tap only.
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=46',
-  './data.js?v=46',
+  './app.js?v=47',
+  './data.js?v=47',
   './quality.json',
-  './styles.css?v=46',
+  './styles.css?v=47',
   './fonts/vazirmatn-vf.woff2',
   './fonts/vazirmatn-regular.woff2',
   './fonts/vazirmatn-bold.woff2',
   './hls.min.js',
-  './mp4-muxer.js?v=46',
-  './rec-mp4.js?v=46',
+  './mp4-muxer.js?v=47',
+  './rec-mp4.js?v=47',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',

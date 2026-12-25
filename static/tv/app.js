@@ -56,7 +56,7 @@ const I18N = {
     sourceLocal: 'نسخه داخلی',
     sponsorLabel: 'اسپانسر',
     sponsorHouseTitle: 'جای اسپانسر شما اینجاست',
-    sponsorHouseText: 'برندت رو به ده‌ها هزار بیننده نشون بده، برای رزرو پیام بده',
+    sponsorHouseText: 'برندت رو به ده‌ها هزار بیننده‌ی ماهواره آنلاین نشون بده - برای رزرو پیام بده',
     statusPick: 'یه شبکه رو انتخاب کن',
     favChip: '⭐ علاقه‌مندی‌ها',
     searching: 'در حال جستجو…',
