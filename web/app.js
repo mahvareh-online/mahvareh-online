@@ -140,7 +140,7 @@ const I18N = {
     sourceLocal: 'نسخه داخلی',
     sponsorLabel: 'اسپانسر',
     sponsorHouseTitle: 'جای اسپانسر شما اینجاست',
-    sponsorHouseText: 'برندت رو به ده‌ها هزار بیننده‌ی ماهواره آنلاین نشون بده — برای رزرو پیام بده',
+    sponsorHouseText: 'برندت رو به ده‌ها هزار بیننده نشون بده، برای رزرو پیام بده',
     recFail: 'ضبط ممکن نشد — این مرورگر یا این شبکه ضبط رو پشتیبانی نمی‌کنه.',
     recNotSupported: 'ضبط تو این مرورگر پشتیبانی نمی‌شه.',
     recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
@@ -230,7 +230,7 @@ const I18N = {
     sourceLocal: 'Built-in version',
     sponsorLabel: 'Sponsor',
     sponsorHouseTitle: 'Your sponsor spot is here',
-    sponsorHouseText: 'Show your brand to tens of thousands of Mahvareh Online viewers — message us to book',
+    sponsorHouseText: 'Show your brand to tens of thousands of viewers, message us to book',
     recFail: 'Recording failed — this browser or channel does not support recording.',
     recNotSupported: 'Recording is not supported in this browser.',
     recNoChannel: 'Play a channel first, then tap Record.',
@@ -320,7 +320,7 @@ const I18N = {
     sourceLocal: '内置版',
     sponsorLabel: '赞助商',
     sponsorHouseTitle: '这里是您的赞助位',
-    sponsorHouseText: '让数万名 Mahvareh Online 观众看到您的品牌 — 私信预订',
+    sponsorHouseText: '让数万名观众看到您的品牌，私信预订',
     recFail: '无法录制——此浏览器或频道不支持录制。',
     recNotSupported: '此浏览器不支持录制。',
     recNoChannel: '请先播放一个频道，再点击录制。',
@@ -410,7 +410,7 @@ const I18N = {
     sourceLocal: 'النسخة المدمجة',
     sponsorLabel: 'راعٍ',
     sponsorHouseTitle: 'مكان الراعي الخاص بك هنا',
-    sponsorHouseText: 'اعرض علامتك لعشرات الآلاف من مشاهدي ماهواره آنلاین — راسلنا للحجز',
+    sponsorHouseText: 'اعرض علامتك لعشرات الآلاف من المشاهدين، راسلنا للحجز',
     recFail: 'تعذّر التسجيل — هذا المتصفح أو هذه القناة لا يدعم التسجيل.',
     recNotSupported: 'التسجيل غير مدعوم في هذا المتصفح.',
     recNoChannel: 'شغّل قناة أولاً، ثم اضغط «تسجيل».',
@@ -500,7 +500,7 @@ const I18N = {
     sourceLocal: 'Встроенная версия',
     sponsorLabel: 'Спонсор',
     sponsorHouseTitle: 'Здесь место вашего спонсора',
-    sponsorHouseText: 'Покажите бренд десяткам тысяч зрителей Mahvareh Online — напишите нам',
+    sponsorHouseText: 'Покажите бренд десяткам тысяч зрителей, напишите нам',
     recFail: 'Запись не удалась — этот браузер или канал не поддерживает запись.',
     recNotSupported: 'Запись не поддерживается в этом браузере.',
     recNoChannel: 'Сначала запустите канал, затем нажмите «Запись».',
@@ -2111,7 +2111,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=44', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=45', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
