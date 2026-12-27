@@ -450,6 +450,14 @@ const EXTRA_FAS = [
   { name: 'وایز هیومن', logo: '', group: 'عمومی', url: 'https://avr.host247.net/live/WiseHumanTv/playlist.m3u8' },
   // Same sweep, HTTP 200 but NO CORS — iPhone native HLS only.
   { name: 'نگاه', logo: 'https://www.livefarsi.com/uploads/tv_image/negah-tv.jpg', group: 'عمومی', url: 'https://hls.ashena.live/hls/stream.m3u8' },
+  // شبکه هدهد (added 2026-12-27, support request): Persian kids
+  // channel. Only public stream found (iptv-org fas + FaTv both
+  // list it): northtelecom.b-cdn.net/hodhodtv.m3u8. UNVERIFIED
+  // from this VM — the zone returns a Bunny Shield challenge
+  // (403) to datacenter IPs; residential/device test pending.
+  // Host is in NO_CORS_HOSTS (native HLS only). The old
+  // livekadeh mirror is 404 and hodhodfarsi.ir/live is gone.
+  { name: 'هدهد', logo: 'https://i.imgur.com/l8XMKTT.png', group: 'کودک', url: 'https://northtelecom.b-cdn.net/hodhodtv.m3u8' },
 ];
 
 // fas feed: only these 142 stream URLs (live probe 2026-11-25).
@@ -689,6 +697,11 @@ const NO_CORS_HOSTS = [
   // flagging the whole ncdn host would also hide the existing fas
   // TV rows on Android/TV and distort their counts.
   'ncdn.telewebion.ir/radio',
+  // Added 2026-12-27 (support request: شبکه هدهد): northtelecom
+  // Bunny CDN zone answers datacenter probes with a Bunny Shield
+  // bot challenge (403), so CORS is unverifiable from here —
+  // native HLS only until a device test proves otherwise.
+  'northtelecom.b-cdn.net',
 ];
 
 // Feed cache TTL (same as the server's REFRESH_AFTER_S).

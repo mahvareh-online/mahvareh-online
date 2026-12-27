@@ -29,7 +29,7 @@ const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIAN
 // --- data integrity ---
 check('FEEDS: 195 feeds', Object.keys(D.FEEDS).length === 195, String(Object.keys(D.FEEDS).length));
 check('fetchableFeeds: 194 (other dropped)', D.fetchableFeeds().length === 194);
-check('EXTRA_FAS: 108 rows', D.EXTRA_FAS.length === 108);
+check('EXTRA_FAS: 109 rows', D.EXTRA_FAS.length === 109);
 check('PLAYABLE_FAS: 142 urls', D.PLAYABLE_FAS.size === 142);
 check('PERSIANA_DEAD: 19 urls', D.PERSIANA_DEAD.size === 19);
 
@@ -87,7 +87,7 @@ const darknamaArRows = D.parseM3u(darknamaArM3u);
 check('darknama-ar.m3u parses to 15 channels', darknamaArRows.length === 15, String(darknamaArRows.length));
 check('tr feed has darknama-tr source', D.FEEDS.tr.sources.some((s) => s.key === 'darknama-tr' && s.url === 'https://mahvareh-online.github.io/app/darknama-tr.m3u'));
 check('sa feed has darknama-ar source', D.FEEDS.sa.sources.some((s) => s.key === 'darknama-ar' && s.url === 'https://mahvareh-online.github.io/app/darknama-ar.m3u'));
-check('NO_CORS_HOSTS: 27 entries', D.NO_CORS_HOSTS.length === 27, String(D.NO_CORS_HOSTS.length));
+check('NO_CORS_HOSTS: 28 entries', D.NO_CORS_HOSTS.length === 28, String(D.NO_CORS_HOSTS.length));
 check('isNoCorsUrl: aburayhan telewebion (CORS restricted)', D.isNoCorsUrl('https://live-aburayhan1108.telewebion.ir/ek/karoon/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: aburayhan1113 telewebion (alternate rows)', D.isNoCorsUrl('https://live-aburayhan1113.telewebion.ir/ek/esfahan/live/576p/index.m3u8') === true);
 check('isNoCorsUrl: voaphls.wns.live not flagged (CORS *)', D.isNoCorsUrl('https://voaphls.wns.live/hls/stream.m3u8') === false);
@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v47-sponsor', swSrc.includes("CACHE = 'mahvareh-v47-sponsor'"));
+  check('PWA: sw cache bumped to mahvareh-v48-hodhod', swSrc.includes("CACHE = 'mahvareh-v48-hodhod'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -903,8 +903,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('proxy: worker is mahvareh-proxy, separate from stats worker',
     proxyToml.includes('name = "mahvareh-proxy"')
     && !proxySrc.includes('analytics') && !proxySrc.includes('/event'));
-  check('proxy: allowlist mirrors NO_CORS_HOSTS (27 entries)',
-    D.NO_CORS_HOSTS.length === 27
+  check('proxy: allowlist mirrors NO_CORS_HOSTS (28 entries)',
+    D.NO_CORS_HOSTS.length === 28
     && D.NO_CORS_HOSTS.every((h) => proxySrc.includes("'" + h + "'")));
   check('proxy: signed rewritten URLs + https/private rejection',
     proxySrc.includes('HMAC') && proxySrc.includes('isPrivateHost')
