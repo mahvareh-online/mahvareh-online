@@ -73,7 +73,6 @@ export const ALLOW_HOSTS = [
   'live-aburayhan1112.telewebion.ir',
   'live-aburayhan1113.telewebion.ir',
   'ncdn.telewebion.ir/radio',
-  'northtelecom.b-cdn.net',
 ];
 
 const CORS_HEADERS = {
