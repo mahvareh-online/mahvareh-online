@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v53-subtitle-416-fix', swSrc.includes("CACHE = 'mahvareh-v53-subtitle-416-fix'"));
+  check('PWA: sw cache bumped to mahvareh-v54-subtitle-sync', swSrc.includes("CACHE = 'mahvareh-v54-subtitle-sync'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -1031,6 +1031,27 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && tinySrc.includes("CACHE_NAME = 'mahvareh-tinytest-v1'")
     && tinySrc.includes('requestPersist')
     && tinySrc.includes('not-stored'));
+  { // playback-sync pacing (Reza 2026-12-30: captions ahead
+    // of heard audio): start index + release time pure helpers
+    const grab = (name) => {
+      const m = appSrc.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
+      return m ? new Function(m[0] + '; return ' + name + ';')() : null;
+    };
+    const startIdx = grab('subtitleSegStartIndex');
+    const releaseAt = grab('subtitleSegReleaseAt');
+    const segs = Array.from({ length: 20 }, (_, i) => ({ seq: i, dur: 3.84 }));
+    // delay 12s + lead 4s = 16s back from live edge = 5 segments
+    const idx = startIdx ? startIdx(segs, 12, 4) : -1;
+    const rel = releaseAt ? releaseAt(100000, 12, 0, 3.84, 4) : 0;
+    check('subsync: start at player position minus lead, release paced to playback',
+      idx === 15
+      && startIdx(segs, null, 4) === 18
+      && Math.abs(rel - (100000 + (12 - 3.84 - 4) * 1000)) < 1
+      && releaseAt(100000, null, 0, 3.84, 4) === 100000
+      && appSrc.includes('subtitleQueueSegmentPcm')
+      && appSrc.includes('SUB_SYNC_LEAD_S = 4'),
+      'idx=' + idx + ' rel=' + rel);
+  }
   check('subv2: sentence split + bounded queue + lag guard in app',
     appSrc.includes('function tinySplitSentences(')
     && appSrc.includes('function tinyEnqueue(')

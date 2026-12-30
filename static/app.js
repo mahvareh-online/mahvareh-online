@@ -1776,6 +1776,20 @@ let subSegMediaUrl = '';
 let subSegInitBytes = null;
 let subSegSeen = new Set();
 let subSegFailures = 0;
+// Playback-sync pacing (2026-12-30, Reza: «صدا و زیرنویس با هم
+// نمی خونه حتی با تاخیر»): segment audio comes from the live
+// edge, but the player hears it seconds later (Safari native
+// HLS sits ~3 segment durations behind), so captions ran
+// AHEAD of the heard audio. Decoded PCM is queued and
+// released on the playback clock: each chunk is fed
+// SUB_SYNC_LEAD_S before the moment the player reaches it,
+// giving the ASR time to commit so text lands with speech.
+const SUB_SYNC_LEAD_S = 4;
+let subSegQueue = []; // {pcm, rate, releaseAt} wall-clock ms
+let subSegQueueTimer = null;
+let subSegDelaySec = null; // measured player live delay
+let subSegQueueLastCt = null;
+let subSegQueueLastAt = 0;
 let subDecodeCtx = null;
 let subStageTimer = null;
 let subJobStartedAt = 0;
@@ -2194,7 +2208,8 @@ function handleTinyAsr(msg, session) {
     if (!tinyTranslating) {
       const lag = Math.max(0, Math.round(tinySentSec - tinyAckSec));
       setSubStatus(S('subStageAudio') + ' · ' + planLabel()
-        + (lag > 3 ? ' (lag ' + num(lag) + 's)' : ''));
+        + (lag > 3 ? ' (lag ' + num(lag) + 's)'
+          : (subSegDelaySec ? ' (sync ' + num(Math.round(subSegDelaySec)) + 's)' : '')));
     }
     tinyRenderCaption(false);
   }
@@ -2828,7 +2843,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=53', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=54', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2857,7 +2872,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=53', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=54', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3432,10 +3447,110 @@ async function subtitleSegmentToPcm(segBytes, isFmp4) {
 function stopSubtitleSegments() {
   subSegGen++;
   if (subSegTimer) { clearTimeout(subSegTimer); subSegTimer = null; }
+  if (subSegQueueTimer) { clearInterval(subSegQueueTimer); subSegQueueTimer = null; }
+  subSegQueue = [];
+  subSegDelaySec = null;
+  subSegQueueLastCt = null;
   subSegMediaUrl = '';
   subSegInitBytes = null;
   subSegSeen = new Set();
   subSegFailures = 0;
+}
+
+// Player live delay in seconds (live edge minus picture
+// position), or null when unknowable. Same measurement the
+// segment recorder uses (recFragLiveDelayMs).
+function subtitleLiveDelaySec() {
+  try {
+    const t = video.currentTime;
+    if (typeof t !== 'number' || isNaN(t)) return null;
+    let edge = null;
+    try {
+      if (typeof hls !== 'undefined' && hls
+          && typeof hls.liveSyncPosition === 'number'
+          && !isNaN(hls.liveSyncPosition)) edge = hls.liveSyncPosition;
+    } catch (e) { edge = null; }
+    if (edge === null && video.seekable && video.seekable.length) {
+      const e2 = video.seekable.end(video.seekable.length - 1);
+      if (typeof e2 === 'number' && isFinite(e2)) edge = e2;
+    }
+    if (edge === null) return null;
+    const d = edge - t;
+    return (d > 0 && d < 120) ? d : null;
+  } catch (e) { return null; }
+}
+
+// Pure: first segment to feed so audio starts at the player
+// position minus the ASR lead. Segments carry dur (s); the
+// last segment ends at the live edge. Unknown delay keeps
+// the old behaviour (last two segments).
+function subtitleSegStartIndex(segments, delaySec, leadSec) {
+  if (!segments.length) return 0;
+  if (delaySec === null || delaySec === undefined) {
+    return Math.max(0, segments.length - 2);
+  }
+  let acc = 0;
+  for (let i = segments.length - 1; i >= 0; i--) {
+    acc += segments[i].dur || 0;
+    if (acc >= delaySec + leadSec) return i;
+  }
+  return 0;
+}
+
+// Pure: wall-clock release time for a segment's first sample.
+// pollAt = when the playlist was read (its last segment ends
+// ~at the live edge then); afterSec = summed durations of the
+// segments after this one; the player hears this segment's
+// start delaySec-afterSec-dur seconds after pollAt, and we
+// feed it leadSec before that moment.
+function subtitleSegReleaseAt(pollAt, delaySec, afterSec, durSec, leadSec) {
+  if (delaySec === null || delaySec === undefined) return pollAt;
+  return pollAt + (delaySec - afterSec - durSec - leadSec) * 1000;
+}
+
+function subtitleQueueSegmentPcm(pcm, rate, releaseAt) {
+  const step = Math.max(1, Math.floor(rate / 2)); // 0.5 s chunks
+  for (let off = 0; off < pcm.length; off += step) {
+    subSegQueue.push({
+      pcm: pcm.slice(off, off + step), rate,
+      releaseAt: releaseAt + (off / rate) * 1000,
+    });
+  }
+  // Bound the queue (~2 min of audio): a player jump or a
+  // long stall must not pile up stale speech.
+  const maxChunks = 240;
+  if (subSegQueue.length > maxChunks) {
+    subSegQueue.splice(0, subSegQueue.length - maxChunks);
+  }
+  if (!subSegQueueTimer) {
+    subSegQueueLastCt = null;
+    subSegQueueLastAt = Date.now();
+    subSegQueueTimer = setInterval(subtitleReleaseQueuedPcm, 200);
+  }
+}
+
+function subtitleReleaseQueuedPcm() {
+  const now = Date.now();
+  // Playback stall/pause: hold the queue with the picture,
+  // so captions never run ahead while nothing is heard.
+  try {
+    const ct = video.currentTime;
+    if (typeof ct === 'number' && subSegQueueLastCt !== null
+        && (video.paused || ct - subSegQueueLastCt < 0.05)) {
+      const shift = now - subSegQueueLastAt;
+      for (const item of subSegQueue) item.releaseAt += shift;
+    }
+    if (typeof ct === 'number') subSegQueueLastCt = ct;
+  } catch (e) { /* release on wall clock */ }
+  subSegQueueLastAt = now;
+  while (subSegQueue.length && subSegQueue[0].releaseAt <= now) {
+    const item = subSegQueue.shift();
+    handleSubtitlePcm(item.pcm, item.rate, true);
+  }
+  if (!subSegQueue.length && subSegQueueTimer) {
+    clearInterval(subSegQueueTimer);
+    subSegQueueTimer = null;
+  }
 }
 
 async function subtitleFetchBytes(url) {
@@ -3481,12 +3596,23 @@ async function subtitleSegmentLoop(gen) {
       subSegInitBytes = await subtitleFetchBytes(media.mapUrl);
       if (!alive()) return;
     }
-    // First poll: start near the live edge (last two segments)
-    // so captions begin quickly without a data burst.
+    const pollAt = Date.now();
+    subSegDelaySec = subtitleLiveDelaySec();
+    // First poll: start at the player position minus the ASR
+    // lead (not the live edge — captions there run ahead of
+    // the heard audio by the player's live delay).
     if (!subSegSeen.size && media.segments.length > 2) {
-      for (const s of media.segments.slice(0, -2)) subSegSeen.add(s.seq);
+      const startIdx = subtitleSegStartIndex(
+        media.segments, subSegDelaySec, SUB_SYNC_LEAD_S);
+      for (const s of media.segments.slice(0, startIdx)) subSegSeen.add(s.seq);
     }
-    for (const seg of media.segments) {
+    // Durations after each segment, for release timing.
+    const afterSec = new Array(media.segments.length).fill(0);
+    for (let i = media.segments.length - 2; i >= 0; i--) {
+      afterSec[i] = afterSec[i + 1] + (media.segments[i + 1].dur || 0);
+    }
+    for (let i = 0; i < media.segments.length; i++) {
+      const seg = media.segments[i];
       if (!alive()) return;
       if (subSegSeen.has(seg.seq)) continue;
       subSegSeen.add(seg.seq);
@@ -3495,7 +3621,8 @@ async function subtitleSegmentLoop(gen) {
       const { pcm, rate } = await subtitleSegmentToPcm(bytes, !!media.mapUrl);
       if (!alive()) return;
       subSegFailures = 0;
-      handleSubtitlePcm(pcm, rate, true);
+      subtitleQueueSegmentPcm(pcm, rate, subtitleSegReleaseAt(
+        pollAt, subSegDelaySec, afterSec[i], seg.dur || 0, SUB_SYNC_LEAD_S));
     }
     // Keep the seen-set bounded on long sessions.
     if (subSegSeen.size > 200) {
