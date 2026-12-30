@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v55-caption-tail', swSrc.includes("CACHE = 'mahvareh-v55-caption-tail'"));
+  check('PWA: sw cache bumped to mahvareh-v56-line-pager', swSrc.includes("CACHE = 'mahvareh-v56-line-pager'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -1062,6 +1062,22 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && out.startsWith('… ') && out.endsWith('twelve')
       && out.length <= 34 && !out.includes('one'),
       out);
+  }
+  { // line pager: complete lines, sentence-aware, reading time
+    const m1 = appSrc.match(/function takeCaptionLine\([\s\S]*?\n\}/);
+    const m2 = appSrc.match(/function captionReadMs\([\s\S]*?\n\}/);
+    const take = m1 ? new Function(m1[0] + '; return takeCaptionLine;')() : null;
+    const read = m2 ? new Function(m2[0] + '; return captionReadMs;')() : null;
+    const words = 'the quick brown fox jumps over the lazy dog near the river bank today'.split(' ');
+    const [line1, rest1] = take ? take(words, 30) : ['', []];
+    const [line2] = take ? take('this is a full sentence. and then more words follow here now'.split(' '), 60) : [''];
+    check('subsync: caption pager takes complete lines with reading time',
+      !!take && !!read
+      && line1.length <= 30 && rest1.join(' ').startsWith('the lazy')
+      && line2 === 'this is a full sentence.'
+      && read(10, 0) >= 1800 && read(60, 0) <= 3600
+      && read(60, 5) < read(60, 0),
+      line1 + ' | ' + line2);
   }
   check('subv2: sentence split + bounded queue + lag guard in app',
     appSrc.includes('function tinySplitSentences(')

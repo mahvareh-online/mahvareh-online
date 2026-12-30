@@ -2014,6 +2014,100 @@ let tinyAckSec = 0;
 let tinyLastAckAt = 0;
 let tinyDroppedSec = 0;
 let tinyLastRenderAt = 0;
+// Line pager (Reza, 2026-12-30): rolling word-by-word text
+// made him lose the words. A complete line appears whole,
+// stays for its reading time, then the next complete line
+// replaces it. No reflow, no partials once lines flow.
+let tinyPagerWords = [];
+let tinyPagerCurrent = '';
+let tinyPagerShownAt = 0;
+let tinyPagerPendingSince = 0;
+let tinyPagerTimer = null;
+let tinyPagerStarted = false;
+
+function captionLineLimit() {
+  return Math.max(28, Math.min(90, Math.floor(captionMaxChars() / 2)));
+}
+
+function takeCaptionLine(words, limit) {
+  const line = [];
+  let len = 0;
+  let i = 0;
+  while (i < words.length) {
+    const w = words[i];
+    const next = len ? len + 1 + w.length : w.length;
+    if (line.length && next > limit) break;
+    line.push(w);
+    len = next;
+    i += 1;
+    if (len >= 20 && /[.!?…؟۔]["'”’)]*$/.test(w)) break;
+  }
+  return [line.join(' '), words.slice(i)];
+}
+
+function captionReadMs(len, backlogLines) {
+  const base = Math.max(1800, Math.min(3600, 1400 + len * 40));
+  return backlogLines > 2 ? Math.round(base / 2) : base;
+}
+
+function tinyPagerReset() {
+  tinyPagerWords = [];
+  tinyPagerCurrent = '';
+  tinyPagerShownAt = 0;
+  tinyPagerPendingSince = 0;
+  tinyPagerStarted = false;
+  if (tinyPagerTimer) { clearInterval(tinyPagerTimer); tinyPagerTimer = null; }
+}
+
+function tinyPagerPush(text) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+  if (!tinyPagerWords.length) tinyPagerPendingSince = Date.now();
+  tinyPagerWords.push(...words);
+  if (!tinyPagerTimer) {
+    tinyPagerTimer = setInterval(tinyPagerPump, 200);
+  }
+  tinyPagerPump();
+}
+
+function tinyPagerPump() {
+  if (subState !== 'on' || !subPlan) return;
+  const now = Date.now();
+  const limit = captionLineLimit();
+  // Backlog guard: drop oldest pending lines so captions
+  // stay near the speech instead of drifting minutes behind.
+  let pendingChars = tinyPagerWords.join(' ').length;
+  while (pendingChars > limit * 5 && tinyPagerWords.length) {
+    const [, rest] = takeCaptionLine(tinyPagerWords, limit);
+    if (rest.length === tinyPagerWords.length) break;
+    tinyPagerWords = rest;
+    pendingChars = tinyPagerWords.join(' ').length;
+  }
+  const backlogLines = Math.ceil(pendingChars / limit);
+  const canTake = tinyPagerWords.length && (
+    pendingChars >= limit
+    || /[.!?…؟۔]/.test(tinyPagerWords.join(' '))
+    || now - tinyPagerPendingSince > 1500);
+  if (!tinyPagerCurrent && canTake) {
+    const [line, rest] = takeCaptionLine(tinyPagerWords, limit);
+    tinyPagerWords = rest;
+    tinyPagerCurrent = line;
+    tinyPagerShownAt = now;
+    tinyPagerStarted = true;
+    if (tinyPagerWords.length) tinyPagerPendingSince = now;
+    tinyRenderCaption(true);
+    return;
+  }
+  if (tinyPagerCurrent && canTake
+      && now - tinyPagerShownAt >= captionReadMs(tinyPagerCurrent.length, backlogLines)) {
+    const [line, rest] = takeCaptionLine(tinyPagerWords, limit);
+    tinyPagerWords = rest;
+    tinyPagerCurrent = line;
+    tinyPagerShownAt = now;
+    if (tinyPagerWords.length) tinyPagerPendingSince = now;
+    tinyRenderCaption(true);
+  }
+}
 
 // Split committed text into sentence-final pieces. A sentence
 // ends at . ! ? … ؟ ۔ । followed by space/end (abbreviations
@@ -2091,10 +2185,15 @@ function tinyRenderCaption(force) {
   if (!force && now - tinyLastRenderAt < 150) return;
   tinyLastRenderAt = now;
   const translating = subPlan.translate === 'tiny';
-  const srcText = tinyCurrentSrc || tinyPartialText;
-  const main = translating
-    ? (tinyLastMain || srcText)
-    : [tinyLastMain, tinyPartialText].filter(Boolean).join(' ');
+  // Source line is sentence-level only; partials made both
+  // lines reflow word by word (Reza, 2026-12-30).
+  const srcText = translating ? tinyCurrentSrc : '';
+  // Main line comes from the pager: one complete line at a
+  // time. Before the first line lands, show the partial so
+  // the user sees captions are alive; after that, partials
+  // never touch the screen.
+  const main = tinyPagerCurrent
+    || (tinyPagerStarted ? '' : (translating ? '' : tinyPartialText));
   if (!main && !srcText) return;
   const mainLang = subPlan.target === 'same' ? (subPlan.src || '') : subPlan.target;
   if (subtitleOverlay) {
@@ -2111,7 +2210,12 @@ function tinyRenderCaption(force) {
       srcEl.lang = subPlan.src || '';
     }
   }
-  setSubtitleOverlay(main || srcText);
+  if (main) {
+    setSubtitleOverlay(main);
+  } else if (subtitleOverlay && subtitleTextEl) {
+    subtitleOverlay.hidden = false;
+    subtitleTextEl.textContent = '';
+  }
 }
 
 function tinyClearState() {
@@ -2127,6 +2231,7 @@ function tinyClearState() {
   tinyAckSec = 0;
   tinyDroppedSec = 0;
   if (tinyFlushTimer) { clearTimeout(tinyFlushTimer); tinyFlushTimer = null; }
+  tinyPagerReset();
   if (tinySrcEl) { tinySrcEl.textContent = ''; tinySrcEl.hidden = true; }
 }
 
@@ -2170,9 +2275,8 @@ function tinyHandleCommitted(delta, session) {
   if (subPlan.translate !== 'tiny') {
     const text = String(delta || '').trim();
     if (!text) return;
-    tinyLastMain = (tinyLastMain ? tinyLastMain + ' ' : '') + text;
-    if (tinyLastMain.length > 220) tinyLastMain = tinyLastMain.slice(-220);
-    tinyRenderCaption(true);
+    tinyLastMain = text;
+    tinyPagerPush(text);
     return;
   }
   tinyPendingText += (tinyPendingText && !/^\s/.test(delta)
@@ -2198,6 +2302,7 @@ function handleTinyAsr(msg, session) {
     tinyQueue = [];
     tinyCurrentSrc = '';
     tinyLastMain = '';
+    tinyPagerReset();
     tinySentSec = 0;
     tinyAckSec = 0;
     return;
@@ -2220,7 +2325,11 @@ function handleTinyTranslation(msg, session, isPartial) {
   if (msg.id !== tinyTranslateSeq) return; // stale sentence
   if (msg.text) {
     tinyLastMain = String(msg.text);
-    tinyRenderCaption(!isPartial);
+    // Only the finished sentence reaches the screen, as
+    // complete lines; partial translations reflowed the
+    // text word by word (Reza, 2026-12-30).
+    if (!isPartial) tinyPagerPush(tinyLastMain);
+    else tinyRenderCaption(false);
   }
   if (isPartial) return;
   tinyTranslating = false;
@@ -2866,7 +2975,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=55', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=56', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2895,7 +3004,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=55', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=56', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
