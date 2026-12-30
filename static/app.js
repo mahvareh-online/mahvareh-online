@@ -153,6 +153,7 @@ const I18N = {
     subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
     subtitleIosUnsupported: 'زیرنویس زنده روی این آیفون پشتیبانی نمی‌شه — روی اندروید یا دسکتاپ امتحان کن.',
     subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
+    subtitleLoadFailGeneric: 'دانلود مدل زیرنویس نشد — دوباره بزن.',
     subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
     subStageLoading: 'در حال دانلود مدل زیرنویس…',
     subStageAudio: 'در حال دریافت صدا…',
@@ -254,6 +255,7 @@ const I18N = {
     subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
     subtitleIosUnsupported: 'Live captions are not supported on this iPhone — try Android or desktop.',
     subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
+    subtitleLoadFailGeneric: 'Couldn’t download the caption model — tap again.',
     subtitleFail: 'Live captions stopped — tap again to restart.',
     subStageLoading: 'Downloading caption model…',
     subStageAudio: 'Receiving audio…',
@@ -355,6 +357,7 @@ const I18N = {
     subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
     subtitleIosUnsupported: '此 iPhone 不支持实时字幕——请在 Android 或桌面端试试。',
     subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
+    subtitleLoadFailGeneric: '字幕模型下载失败——请重试。',
     subtitleFail: '实时字幕已停止——再次点击重新开始。',
     subStageLoading: '正在下载字幕模型…',
     subStageAudio: '正在接收音频…',
@@ -456,6 +459,7 @@ const I18N = {
     subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
     subtitleIosUnsupported: 'الترجمة المباشرة غير مدعومة على هذا الآيفون — جرّب أندرويد أو سطح المكتب.',
     subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
+    subtitleLoadFailGeneric: 'تعذّر تنزيل نموذج الترجمة — حاول مجدداً.',
     subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
     subStageLoading: 'جارٍ تنزيل نموذج الترجمة…',
     subStageAudio: 'جارٍ استقبال الصوت…',
@@ -557,6 +561,7 @@ const I18N = {
     subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
     subtitleIosUnsupported: 'Живые субтитры не поддерживаются на этом iPhone — попробуйте Android или компьютер.',
     subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
+    subtitleLoadFailGeneric: 'Не удалось загрузить модель субтитров — попробуйте ещё раз.',
     subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
     subStageLoading: 'Загрузка модели субтитров…',
     subStageAudio: 'Получение звука…',
@@ -1827,14 +1832,32 @@ const TINY_FLUSH_MS = 7000; // untranslated tail with no new commit
 const SUB_RING_MAX_SAMPLES = 12 * 16000; // detection replay buffer
 
 // Settings migration (pure, unit-tested): v1 {lang, output,
-// size} -> v2 {lang, engine, target, size}. Existing users
-// keep Whisper and their output (same -> 'same', en -> 'en');
-// tinytest users with no saved output land on Telegram +
-// Persian, exactly what they tested. Nobody's engine changes
-// silently.
-function migrateSubSettings(saved, tinyFlag) {
+// size} -> v2 {lang, engine, target, targetExplicit, size}.
+// Existing users keep Whisper and their output (same ->
+// 'same', en -> 'en'); tinytest users with no saved output
+// land on Telegram + Persian, exactly what they tested.
+// Nobody's engine changes silently.
+//
+// Target-default rule (2026-12-30, Reza's iPhone: Telegram
+// engine + target 'same' in a context without the tinytest
+// flag — PWA storage is separate — so CNN captions would
+// have stayed English): the Telegram engine exists to
+// translate into the user's language, so when it is in use
+// and the target is still 'same' WITHOUT an explicit user
+// choice, the target defaults to the UI language (fa for
+// the Persian UI). An explicit target choice
+// (targetExplicit, set by the target select) is never
+// overridden. Legacy saved 'same' counts as NOT explicit:
+// before this fix it was also the untouched default written
+// on any settings save, so it cannot be told apart from a
+// deliberate pick; a deliberate 'same' from now on is
+// recorded and respected.
+function migrateSubSettings(saved, tinyFlag, uiLang) {
   const s = saved && typeof saved === 'object' ? saved : {};
-  const out = { lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' };
+  const out = {
+    lang: 'auto', engine: 'whisper', target: 'same',
+    targetExplicit: false, size: 'medium',
+  };
   if (SUB_LANGS.includes(s.lang)) out.lang = s.lang;
   if (SUB_SIZES[s.size]) out.size = s.size;
   if (s.engine === 'tiny' || s.engine === 'whisper') out.engine = s.engine;
@@ -1843,6 +1866,25 @@ function migrateSubSettings(saved, tinyFlag) {
   else if (s.output === 'en') out.target = 'en';
   else if (s.output === 'same') out.target = 'same';
   else if (tinyFlag) out.target = 'fa';
+  // A saved language target was a real choice (or the
+  // tinytest seed); 'same' only counts when recorded.
+  out.targetExplicit = s.targetExplicit === true || out.target !== 'same';
+  if (out.engine === 'tiny' && out.target === 'same'
+      && !out.targetExplicit && TT_LANGS.includes(uiLang)) {
+    out.target = uiLang;
+  }
+  return out;
+}
+
+// Engine select (pure, unit-tested): switching to the
+// Telegram engine applies the same target-default rule;
+// switching to Whisper never touches the target.
+function applyEngineChoice(settings, engine, uiLang) {
+  const out = { ...settings, engine };
+  if (engine === 'tiny' && out.target === 'same'
+      && !out.targetExplicit && TT_LANGS.includes(uiLang)) {
+    out.target = uiLang;
+  }
   return out;
 }
 
@@ -1891,16 +1933,30 @@ function planSubtitles(settings, detectedSrc) {
   return plan;
 }
 
-// Rough first-download size (MB) for the preload button and
-// the loading status. Exact bytes are reported by the workers
-// during the actual download; cached files download 0.
-function estimatePlanMB(plan, whisperTiny) {
+// Rough first-download size (MB, wire bytes) for the preload
+// button and the loading status. Exact bytes are reported by
+// the workers during the actual download; cached files
+// download 0. phase 'preload' counts only what the preload
+// button actually fetches: for an 'auto' (detect) plan that
+// is tinylid + TinyTranslate core/target packs — the ASR
+// pack and source packs wait for the detected language, so
+// the old label (~40 MB for a ~4 MB preload) lied.
+function estimatePlanMB(plan, whisperTiny, phase) {
   let mb = 0;
+  const preload = phase === 'preload';
   if (plan.asr === 'whisper') mb += whisperTiny ? 40 : 79;
-  if (plan.asr === 'tiny' || plan.detect) mb += 2; // wasm + VAD
-  if (plan.asr === 'tiny') mb += 34; // ASR pack (31-36 MB by language)
-  if (plan.detect) mb += 4; // tinylid
-  if (plan.translate === 'tiny') mb += 25 + 3.4 + 7 + 3.4 + 7.5; // core+src+in+tgt+out
+  if (plan.detect) {
+    mb += 4.2; // tinylid 3.9 + ASR wasm ~0.3 (gzip wire)
+    if (plan.translate === 'tiny') {
+      mb += preload
+        ? 0.2 + 25.4 + 3.4 + 7.5 // TT wasm+core+target base/out
+        : 0.2 + 25.4 + 3.4 + 7 + 3.4 + 7.5; // + source base/in
+    }
+    if (!preload && plan.asr === 'tiny') mb += 34 + 1.9; // ASR pack + VAD, post-detect
+    return Math.round(mb);
+  }
+  if (plan.asr === 'tiny') mb += 0.3 + 1.9 + 34; // wasm + VAD + ASR pack
+  if (plan.translate === 'tiny') mb += 0.2 + 25.4 + 3.4 + 7 + 3.4 + 7.5;
   return Math.round(mb);
 }
 
@@ -2280,10 +2336,11 @@ function subtitleWindowS() { return subtitleModelId().endsWith('tiny') ? 6 : SUB
 // shape without changing existing users' engine/output. The
 // legacy `output` field is still written for downgrade compat.
 const SUB_SETTINGS_KEY = 'msat_sub_settings_v1';
-let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' };
+let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' };
 try {
   subSettings = migrateSubSettings(
-    JSON.parse(localStorage.getItem(SUB_SETTINGS_KEY) || '{}'), TINY_TEST);
+    JSON.parse(localStorage.getItem(SUB_SETTINGS_KEY) || '{}'), TINY_TEST,
+    typeof detectLang === 'function' ? detectLang() : lang);
 } catch (e) { /* defaults */ }
 
 function saveSubtitleSettings() {
@@ -2365,7 +2422,7 @@ function renderSubtitleSettings() {
     subPreloadBtn.disabled = subPreloading || subState === 'loading';
     subPreloadBtn.textContent = ready
       ? S('subPreloadReady')
-      : S('subPreload') + ' (~' + num(estimatePlanMB(plan, subtitleModelId().endsWith('tiny')))
+      : S('subPreload') + ' (~' + num(estimatePlanMB(plan, subtitleModelId().endsWith('tiny'), 'preload'))
         + ' MB)';
   }
   applySubtitleSettings();
@@ -2629,11 +2686,19 @@ function onSubtitleChannelChange() {
   }
 }
 
+// 'Check your internet' is only honest for a real network
+// failure; integrity/HTTP/compile failures get the generic
+// retry text and the detail line names file+attempts+reason.
+function subLoadFailKey(kind) {
+  return kind === 'network' ? 'subtitleLoadFail' : 'subtitleLoadFailGeneric';
+}
+
 function armSubtitleLoadTimer(session) {
   if (subLoadTimer) clearTimeout(subLoadTimer);
   subLoadTimer = setTimeout(() => {
     if (session === subSession && (subState === 'loading' || subPreloading)) {
-      failSubtitles('subtitleLoadFail', true);
+      failSubtitles('subtitleLoadFailGeneric', true, true,
+        'no progress for ' + Math.round(SUB_LOAD_IDLE_MS / 1000) + 's');
     }
   }, SUB_LOAD_IDLE_MS);
 }
@@ -2763,7 +2828,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=51', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=52', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2784,7 +2849,7 @@ function ensureWhisperWorker() {
   };
   worker.onerror = (ev) => {
     if (subState !== 'loading' && subState !== 'on' && !subPreloading) return;
-    failSubtitles(subWhisperReady ? 'subtitleFail' : 'subtitleLoadFail',
+    failSubtitles(subWhisperReady ? 'subtitleFail' : 'subtitleLoadFailGeneric',
       true, true, (ev && ev.message) || 'worker error');
   };
   return worker;
@@ -2792,7 +2857,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=51', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=52', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2842,14 +2907,14 @@ function ensureTinyWorker() {
       if (msg.stage === 'detect') {
         failSubtitles('subDetectFail', false, true, msg.message || 'detect');
       } else {
-        failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail',
+        failSubtitles(msg.stage === 'load' ? subLoadFailKey(msg.kind) : 'subtitleFail',
           true, true, msg.message || msg.stage);
       }
     }
   };
   worker.onerror = (ev) => {
     if (subState !== 'loading' && subState !== 'on' && !subPreloading) return;
-    failSubtitles(subTinyReady ? 'subtitleFail' : 'subtitleLoadFail',
+    failSubtitles(subTinyReady ? 'subtitleFail' : 'subtitleLoadFailGeneric',
       true, true, (ev && ev.message) || 'worker error');
   };
   return worker;
@@ -3542,7 +3607,7 @@ function preloadSubtitleModels() {
     }
   } catch (e) { /* best effort */ }
   setSubStatus(S('subStageLoading') + ' · ' + planLabel()
-    + ' (~' + num(estimatePlanMB(subPlan, subtitleModelId().endsWith('tiny'))) + ' MB)');
+    + ' (~' + num(estimatePlanMB(subPlan, subtitleModelId().endsWith('tiny'), 'preload')) + ' MB)');
   renderSubtitleSettings();
   if (subPlan.detect) {
     subPendingReady = new Set(['tiny']);
@@ -3586,7 +3651,9 @@ function onSubtitleSettingChanged() {
 }
 if (subEngineSelect) subEngineSelect.addEventListener('change', () => {
   if (subEngineSelect.value === 'tiny' || subEngineSelect.value === 'whisper') {
-    subSettings.engine = subEngineSelect.value;
+    // Telegram engine + untouched 'same' target -> UI language
+    // (never overrides an explicit target choice).
+    subSettings = applyEngineChoice(subSettings, subEngineSelect.value, lang);
     onSubtitleSettingChanged();
   }
 });
@@ -3599,6 +3666,7 @@ if (subLangSelect) subLangSelect.addEventListener('change', () => {
 if (subTargetSelect) subTargetSelect.addEventListener('change', () => {
   if (subTargetSelect.value === 'same' || TT_LANGS.includes(subTargetSelect.value)) {
     subSettings.target = subTargetSelect.value;
+    subSettings.targetExplicit = true; // deliberate pick, never auto-changed
     onSubtitleSettingChanged();
   }
 });

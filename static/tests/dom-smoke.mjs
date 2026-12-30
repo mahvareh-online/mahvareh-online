@@ -742,17 +742,38 @@ check('subv2: all 82 TinyTranslate languages, unique, ps+yue included',
   && ev("TT_LANGS.includes('ps') && TT_LANGS.includes('yue') && TT_LANGS.includes('fa')"));
 check('subv2: migration keeps existing users on Whisper + saved output',
   JSON.stringify(ev("migrateSubSettings({lang:'fa',output:'en',size:'large'}, false)"))
-    === JSON.stringify({ lang: 'fa', engine: 'whisper', target: 'en', size: 'large' })
+    === JSON.stringify({ lang: 'fa', engine: 'whisper', target: 'en', targetExplicit: true, size: 'large' })
   && JSON.stringify(ev("migrateSubSettings({output:'same'}, false)"))
-    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' })
+    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' })
   && JSON.stringify(ev('migrateSubSettings({}, false)'))
-    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' }));
+    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' }));
 check('subv2: migration seeds tinytest users to Telegram + Persian only',
   JSON.stringify(ev('migrateSubSettings({}, true)'))
-    === JSON.stringify({ lang: 'auto', engine: 'tiny', target: 'fa', size: 'medium' })
+    === JSON.stringify({ lang: 'auto', engine: 'tiny', target: 'fa', targetExplicit: true, size: 'medium' })
   && ev("migrateSubSettings({output:'same'}, true).target") === 'same'
   && ev("migrateSubSettings({engine:'whisper',target:'ar'}, true).engine") === 'whisper'
   && ev("migrateSubSettings({engine:'tiny',target:'xx'}, false).target") === 'same');
+check('subv2fix: telegram engine + untouched same target defaults to UI language',
+  ev("migrateSubSettings({engine:'tiny',target:'same'}, false, 'fa').target") === 'fa'
+  && ev("migrateSubSettings({engine:'tiny'}, false, 'fa').target") === 'fa'
+  && ev("applyEngineChoice({engine:'whisper',target:'same',targetExplicit:false}, 'tiny', 'fa').target") === 'fa'
+  && ev("applyEngineChoice({engine:'whisper',target:'same',targetExplicit:false}, 'tiny', 'en').target") === 'en');
+check('subv2fix: explicit target choice is never overridden',
+  ev("migrateSubSettings({engine:'tiny',target:'same',targetExplicit:true}, false, 'fa').target") === 'same'
+  && ev("applyEngineChoice({engine:'whisper',target:'same',targetExplicit:true}, 'tiny', 'fa').target") === 'same'
+  && ev("applyEngineChoice({engine:'tiny',target:'ar',targetExplicit:true}, 'tiny', 'fa').target") === 'ar'
+  && ev("migrateSubSettings({engine:'whisper',target:'same'}, false, 'fa').target") === 'same'
+  && ev("applyEngineChoice({engine:'tiny',target:'same',targetExplicit:false}, 'whisper', 'fa').target") === 'same');
+check('subv2fix: preload label counts only what preload fetches',
+  ev("estimatePlanMB(planSubtitles({lang:'auto',engine:'tiny',target:'same'}, null), false, 'preload')") <= 5
+  && ev("estimatePlanMB(planSubtitles({lang:'auto',engine:'tiny',target:'fa'}, null), false, 'preload')") >= 38
+  && ev("estimatePlanMB(planSubtitles({lang:'auto',engine:'tiny',target:'fa'}, null), false, 'preload')")
+    < ev("estimatePlanMB(planSubtitles({lang:'auto',engine:'tiny',target:'fa'}, null), false)"));
+check('subv2fix: load-fail text says check-internet only for network kind',
+  ev("subLoadFailKey('network')") === 'subtitleLoadFail'
+  && ev("subLoadFailKey('integrity')") === 'subtitleLoadFailGeneric'
+  && ev("subLoadFailKey('http')") === 'subtitleLoadFailGeneric'
+  && ev("subLoadFailKey(undefined)") === 'subtitleLoadFailGeneric');
 check('subv2: plan — whisper same/English fast path, no tiny worker needed',
   ev("planSubtitles({lang:'fa',engine:'whisper',target:'same'}, null).translate") === 'none'
   && ev("planSubtitles({lang:'fa',engine:'whisper',target:'en'}, null).translate") === 'whisper-en'

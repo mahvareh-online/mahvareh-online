@@ -23,7 +23,18 @@
 // Storage 'mahvareh-tinytest-v1' (the hidden-test cache; a hit
 // there is migrated into OPFS, never re-downloaded) -> network
 // -> store in OPFS, or back into Cache Storage if OPFS is
-// unavailable/fails. Storage failures are REPORTED in the
+// unavailable/fails. WASM binaries go through the same store,
+// so they are not re-downloaded every session either.
+// Downloads retry 3x with backoff (Range-resume when the body
+// is not transport-encoded), at most 2 large files at once
+// (Safari chokes on wider parallelism), and validate by magic
+// bytes + consistent size accounting: GitHub Pages serves the
+// .wasm files gzip-encoded (Content-Length = compressed wire
+// size, e.g. tinyasr.wasm 303900) while fetch transparently
+// decodes the body (885977 bytes) — comparing those two
+// numbers was the 2026-12-30 iPhone 'short download
+// 885977/303900' failure on a perfectly good download.
+// Storage failures are REPORTED in the
 // ready message, never swallowed (v1 swallowed cache.put
 // errors, so on Reza's iPhone the model silently re-downloaded
 // every run). navigator.storage.persist() is requested on
@@ -69,15 +80,21 @@ const ASR_PACKS = {
 // fetch, these only announce progress totals up front.
 const TT_SIZES = { core: 25417297, base: 3400000, in: 7050000, out: 7450000 };
 
-function fileDef(url, size, gz) {
-  return { url, size: size || 0, gz: !!gz, name: url.split('/').pop() };
+// size = bytes fetch hands us: the DECODED size for .wasm
+// (Pages gzip-encodes them on the wire; identity sizes below,
+// HEAD-verified 2026-12-30), the .gz file size for packs
+// (served as application/gzip, no transport encoding).
+// exact=true only where size is byte-exact (WASM); TT pack
+// sizes are sampled approximations, progress-only.
+function fileDef(url, size, gz, exact) {
+  return { url, size: size || 0, gz: !!gz, exact: !!exact, name: url.split('/').pop() };
 }
 const WASM_FILES = {
-  asrWasm: fileDef(ASR_BASE + 'web/tinyasr-relaxed.wasm', 881201, false),
-  asrWasmPlain: fileDef(ASR_BASE + 'web/tinyasr.wasm', 885977, false),
-  ttWasm: fileDef(TT_BASE + 'web/tinytranslate-relaxed.wasm', 574915, false),
-  ttWasmPlain: fileDef(TT_BASE + 'web/tinytranslate.wasm', 573742, false),
-  ttWasmScalar: fileDef(TT_BASE + 'web/tinytranslate-scalar.wasm', 447901, false),
+  asrWasm: fileDef(ASR_BASE + 'web/tinyasr-relaxed.wasm', 881201, false, true),
+  asrWasmPlain: fileDef(ASR_BASE + 'web/tinyasr.wasm', 885977, false, true),
+  ttWasm: fileDef(TT_BASE + 'web/tinytranslate-relaxed.wasm', 574915, false, true),
+  ttWasmPlain: fileDef(TT_BASE + 'web/tinytranslate.wasm', 573742, false, true),
+  ttWasmScalar: fileDef(TT_BASE + 'web/tinytranslate-scalar.wasm', 447901, false, true),
 };
 const VAD_FILE = fileDef(ASR_BASE + 'models/silero_vad.onnx.gz', 1936861, true);
 const LID_FILE = fileDef(ASR_BASE + 'models/tinylid.bin.gz', 3878012, true);
@@ -100,6 +117,63 @@ function createModelStore(env) {
     stores: new Set(), errors: [], persisted: null,
   };
   let opfsDirPromise = null;
+  const sleep = typeof env.sleep === 'function'
+    ? env.sleep : (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // At most 2 network downloads at once: v2 fired up to ~7 in
+  // parallel (ASR pack + VAD + lid + TT core + 4 packs) and
+  // Safari is the first to truncate under that pressure.
+  // Storage hits never take a slot.
+  let downloadSlots = 2;
+  const downloadQueue = [];
+  async function withDownloadSlot(fn) {
+    if (downloadSlots <= 0) await new Promise((r) => downloadQueue.push(r));
+    else downloadSlots--;
+    try { return await fn(); } finally {
+      const next = downloadQueue.shift();
+      if (next) next(); else downloadSlots++;
+    }
+  }
+
+  function hasWasmMagic(buf) {
+    const h = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+    return h[0] === 0x00 && h[1] === 0x61 && h[2] === 0x73 && h[3] === 0x6d; // \0asm
+  }
+  function hasGzipMagic(buf) {
+    const h = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+    return h[0] === 0x1f && h[1] === 0x8b;
+  }
+  // Integrity of a DECODED buffer (what fetch/OPFS/Cache hand
+  // us). Returns a reason string or null. Exact-size only for
+  // WASM; packs are checked by magic + non-empty, and their
+  // loaders reject truncated content downstream.
+  function validateDecoded(def, buf) {
+    if (!buf || buf.byteLength === 0) return 'empty download';
+    if (def.name.endsWith('.wasm')) {
+      if (!hasWasmMagic(buf)) return 'not a WASM binary (bad magic)';
+      if (def.exact && def.size > 0 && buf.byteLength !== def.size) {
+        return 'size mismatch ' + buf.byteLength + '/' + def.size;
+      }
+    }
+    return null;
+  }
+  // Integrity of a stored/downloaded .gz-origin buffer BEFORE
+  // gunzip: it must still carry the gzip magic (a raw model
+  // here means a half-written or wrong-format entry).
+  function validateStored(def, buf) {
+    if (!buf || buf.byteLength === 0) return 'empty entry';
+    if (def.gz && !hasGzipMagic(buf)) return 'missing gzip magic';
+    if (!def.gz) return validateDecoded(def, buf);
+    return null;
+  }
+  function downloadError(def, kind, reason, attempts) {
+    const e = new Error(def.name + ': ' + reason
+      + (attempts > 1 ? ' (after ' + attempts + ' attempts)' : ''));
+    e.kind = kind; // 'network' | 'http' | 'integrity'
+    e.file = def.name;
+    e.attempts = attempts;
+    return e;
+  }
 
   function opfsDir() {
     if (!opfsDirPromise) {
@@ -125,12 +199,13 @@ function createModelStore(env) {
       if (!meta || meta.url !== def.url || !(meta.rawSize > 0)) return null;
       const handle = await dir.getFileHandle(def.name + '.raw');
       const buf = await (await handle.getFile()).arrayBuffer();
-      // Integrity: exact recorded size, and a .gz-origin file
-      // must not still carry the gzip magic (half-written or
-      // wrong-format entries are treated as misses, reported).
-      const head = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+      // Integrity: exact recorded size, a .gz-origin file must
+      // not still carry the gzip magic, WASM must carry its
+      // magic + exact size (half-written or wrong-format
+      // entries are treated as misses, reported, re-fetched).
       if (buf.byteLength !== meta.rawSize
-          || (def.gz && head[0] === 0x1f && head[1] === 0x8b)) {
+          || (def.gz && hasGzipMagic(buf))
+          || validateDecoded(def, buf)) {
         stats.errors.push('opfs-corrupt: ' + def.name);
         return null;
       }
@@ -175,11 +250,39 @@ function createModelStore(env) {
       const hit = await cache.match(def.url);
       if (!hit) return null;
       const buf = await hit.arrayBuffer();
-      return buf.byteLength > 0 ? buf : null;
+      // A corrupt/partial cached entry must not poison every
+      // future run: validate, evict, and fall through to the
+      // network instead of handing garbage to the loaders.
+      const bad = validateStored(def, buf);
+      if (bad) {
+        stats.errors.push('cache-corrupt: ' + def.name + ' (' + bad + ')');
+        try { if (cache.delete) await cache.delete(def.url); } catch (e) { /* refetch anyway */ }
+        return null;
+      }
+      return buf;
     } catch (e) {
       stats.errors.push('cache-read: ' + errText(e));
       return null;
     }
+  }
+
+  // Drop every stored copy of a file (OPFS + Cache). Used when
+  // a stored WASM passes magic/size but fails to compile —
+  // the next get() re-downloads instead of failing forever.
+  async function evict(def) {
+    try {
+      const dir = await opfsDir();
+      if (dir && dir.removeEntry) {
+        await dir.removeEntry(def.name + '.meta').catch(() => {});
+        await dir.removeEntry(def.name + '.raw').catch(() => {});
+      }
+    } catch (e) { /* best effort */ }
+    try {
+      if (env.caches) {
+        const cache = await env.caches.open(CACHE_NAME);
+        if (cache.delete) await cache.delete(def.url);
+      }
+    } catch (e) { /* best effort */ }
   }
 
   async function cacheWrite(def, gzBuf) {
@@ -201,38 +304,127 @@ function createModelStore(env) {
       .pipeThrough(new env.DecompressionStream('gzip'))).arrayBuffer();
   }
 
-  async function fetchNetwork(def, onProgress) {
-    const res = await env.fetch(def.url);
-    if (!res || !res.ok) throw new Error(def.name + ': HTTP ' + (res && res.status));
-    const total = Number(res.headers.get('content-length')) || def.size;
-    let buf;
-    if (res.body && typeof res.body.getReader === 'function') {
-      const reader = res.body.getReader();
-      const parts = [];
-      let got = 0;
-      let lastPost = 0;
-      if (onProgress) onProgress(0, total);
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        parts.push(value);
-        got += value.length;
-        const now = Date.now();
-        if (onProgress && (now - lastPost >= 250 || got >= total)) {
-          lastPost = now;
-          onProgress(got, total);
-        }
-      }
-      buf = await new Blob(parts).arrayBuffer();
-    } else {
-      buf = await res.arrayBuffer();
-      if (onProgress) onProgress(buf.byteLength, total);
+  // One download attempt. `resume` carries partial chunks from
+  // a previous attempt (only for bodies WITHOUT transport
+  // encoding — Range applies to the encoded representation,
+  // and fetch decodes transparently, so resuming a gzip body
+  // by decoded offset would corrupt it; those restart clean).
+  async function fetchOnce(def, onProgress, resume) {
+    const headers = {};
+    if (resume.len > 0) headers.Range = 'bytes=' + resume.len + '-';
+    let res;
+    try {
+      res = await env.fetch(def.url, Object.keys(headers).length ? { headers } : undefined);
+    } catch (e) {
+      throw downloadError(def, 'network', 'network error (' + errText(e) + ')', 0);
     }
-    const declared = Number(res.headers.get('content-length'));
-    if (declared > 0 && buf.byteLength !== declared) {
-      throw new Error(def.name + ': short download ' + buf.byteLength + '/' + declared);
+    if (!res || !res.ok) {
+      const status = res && res.status;
+      const e = downloadError(def, 'http', 'HTTP ' + status, 0);
+      e.retryable = status === 429 || status >= 500;
+      throw e;
+    }
+    // Transport encoding (gzip/br/deflate): Content-Length is
+    // the COMPRESSED wire size while the body fetch hands us
+    // is already DECODED — the two must never be compared
+    // (tinyasr.wasm: header 303900, body 885977; comparing
+    // them failed every WASM download on Reza's iPhone).
+    const encoding = String(res.headers.get('content-encoding') || '').toLowerCase();
+    const transportEncoded = /(^|,)\s*(gzip|br|deflate|x-gzip)\s*(,|$)/.test(encoding);
+    const declared = Number(res.headers.get('content-length')) || 0;
+    const ranged = resume.len > 0 && res.status === 206;
+    if (resume.len > 0 && !ranged) { resume.parts = []; resume.len = 0; }
+    const resumeBefore = resume.len;
+    // Progress total in the same units as the body bytes:
+    // decoded size when transport-encoded (def.size is the
+    // decoded size), declared length otherwise.
+    const total = transportEncoded
+      ? (def.size || 0)
+      : ((declared > 0 ? declared + (ranged ? resume.len : 0) : 0) || def.size);
+    let buf;
+    try {
+      if (res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        const parts = resume.parts;
+        let got = resume.len;
+        let lastPost = 0;
+        if (onProgress) onProgress(got, total);
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value);
+          got += value.length;
+          resume.len = got;
+          const now = Date.now();
+          if (onProgress && (now - lastPost >= 250 || got >= total)) {
+            lastPost = now;
+            onProgress(got, total);
+          }
+        }
+        buf = await new Blob(parts).arrayBuffer();
+      } else {
+        const body = await res.arrayBuffer();
+        buf = ranged
+          ? await new Blob([...resume.parts, new Uint8Array(body)]).arrayBuffer()
+          : body;
+        if (onProgress) onProgress(buf.byteLength, total);
+      }
+    } catch (e) {
+      // Mid-stream drop: keep resume.parts/len for the retry
+      // (dropped by fetchNetwork if transport-encoded).
+      const err = downloadError(def, 'network',
+        'connection dropped at ' + resume.len + ' bytes (' + errText(e) + ')', 0);
+      err.transportEncoded = transportEncoded;
+      throw err;
+    }
+    if (!transportEncoded && declared > 0) {
+      const expected = declared + (ranged ? resumeBefore : 0);
+      if (buf.byteLength !== expected) {
+        const err = downloadError(def, 'integrity',
+          (buf.byteLength < expected ? 'short download ' : 'size mismatch ')
+          + buf.byteLength + '/' + expected, 0);
+        err.transportEncoded = false;
+        throw err;
+      }
+    }
+    // A .gz pack must arrive as gzip bytes; a WASM must carry
+    // its magic + exact decoded size. (Transport-encoded .gz
+    // would already be decoded once — accept raw model bytes
+    // then; upstream does not do this today.)
+    const bad = (def.gz && !transportEncoded)
+      ? validateStored(def, buf) : validateDecoded(def, buf);
+    if (bad) {
+      const err = downloadError(def, 'integrity', bad, 0);
+      err.transportEncoded = transportEncoded;
+      throw err;
     }
     return buf;
+  }
+
+  // 3 attempts, backoff 0.6s/1.8s, Range-resume for plain
+  // bodies. The final error names the file, the attempt
+  // count and the real reason; kind tells app.js whether
+  // 'check your internet' is honest ('network' only).
+  async function fetchNetwork(def, onProgress) {
+    return withDownloadSlot(async () => {
+      const resume = { parts: [], len: 0 };
+      let lastErr = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          return await fetchOnce(def, onProgress, resume);
+        } catch (e) {
+          lastErr = e;
+          if (e && e.transportEncoded) { resume.parts = []; resume.len = 0; }
+          const retryable = !e || e.kind !== 'http' || e.retryable;
+          if (!retryable || attempt === 3) {
+            const reason = String((e && e.message) || e).replace(def.name + ': ', '');
+            throw downloadError(def, (e && e.kind) || 'network', reason, attempt);
+          }
+          await sleep(attempt === 1 ? 600 : 1800);
+        }
+      }
+      throw lastErr; // unreachable
+    });
   }
 
   // Returns the DECOMPRESSED buffer. onProgress(loaded,total)
@@ -247,7 +439,18 @@ function createModelStore(env) {
     }
     const fromCache = await cacheRead(def);
     if (fromCache) {
-      const raw = await gunzip(fromCache, def);
+      let raw = null;
+      try {
+        raw = await gunzip(fromCache, def);
+        if (!raw || raw.byteLength === 0) throw new Error('empty after gunzip');
+      } catch (e) {
+        // Corrupt cached gzip: evict and re-download below
+        // instead of failing every run on the same entry.
+        stats.errors.push('cache-corrupt: ' + def.name + ' (' + errText(e) + ')');
+        await evict(def);
+        raw = null;
+      }
+      if (raw) {
       stats.cachedBytes += def.size || fromCache.byteLength;
       stats.stores.add('cache');
       if (onProgress) onProgress(def.size || fromCache.byteLength, def.size || fromCache.byteLength);
@@ -262,6 +465,7 @@ function createModelStore(env) {
         stats.errors.push('opfs-migrate ' + def.name + ': ' + errText(e));
       }
       return raw;
+      }
     }
     const downloaded = await fetchNetwork(def, onProgress);
     stats.downloadedBytes += downloaded.byteLength;
@@ -325,7 +529,7 @@ function createModelStore(env) {
     return out;
   }
 
-  return { get, requestPersist, report, stats };
+  return { get, evict, requestPersist, report, stats };
 }
 
 function errText(e) {
@@ -386,22 +590,43 @@ function makeHelpers(ex, allocName, deallocName) {
   };
 }
 
-async function pickWasm(defs, imports, label) {
-  let lastErr = null;
+// Try WASM variants in order (relaxed-SIMD -> plain SIMD ->
+// scalar where it exists). A variant that downloads fine but
+// fails WebAssembly.validate is simply unsupported here
+// (old Safari) — fall through without re-downloading. A
+// variant that validates but fails to compile is corrupt:
+// evict its stored copy and re-fetch ONCE before falling
+// through, so a poisoned cache entry cannot fail every run.
+// The final error names every variant and its real reason.
+async function pickWasm(defs, imports, label, getFn, evictFn) {
+  const get = getFn || getFile;
+  const evict = evictFn || ((def) => store.evict(def));
+  const failures = [];
   for (const def of defs) {
-    try {
-      const buf = await getFile(def);
-      if (!WebAssembly.validate(buf)) {
-        lastErr = new Error(label + ' build ' + def.name + ' not supported by this browser');
-        continue;
+    for (let round = 0; round < 2; round++) {
+      try {
+        const buf = await get(def);
+        if (!WebAssembly.validate(buf)) {
+          failures.push(def.name + ': not supported by this browser');
+          break;
+        }
+        try {
+          const module = await WebAssembly.compile(buf);
+          return new WebAssembly.Instance(module, imports).exports;
+        } catch (e) {
+          if (round === 0) { await evict(def); continue; }
+          failures.push(def.name + ': compile failed (' + errText(e) + ')');
+        }
+      } catch (e) {
+        failures.push(String((e && e.message) || e));
+        break;
       }
-      const module = await WebAssembly.compile(buf);
-      return new WebAssembly.Instance(module, imports).exports;
-    } catch (e) {
-      lastErr = e;
     }
   }
-  throw lastErr || new Error(label + ' WASM unavailable');
+  const err = new Error(label + ' WASM failed — ' + failures.join('; '));
+  err.kind = failures.some((f) => f.includes('network error')
+    || f.includes('connection dropped')) ? 'network' : 'integrity';
+  throw err;
 }
 
 async function ensureAsrWasm() {
@@ -671,7 +896,7 @@ async function startDetect(ttTgt) {
       maybeDetect(); // audio may have arrived during the download
     } catch (e) {
       detectState = null;
-      post({ type: 'error', stage: 'detect', message: String((e && e.message) || e) });
+      post({ type: 'error', stage: 'detect', kind: (e && e.kind) || 'load', message: String((e && e.message) || e) });
     } finally {
       loading = null;
       runQueuedLoad();
@@ -722,7 +947,7 @@ async function loadEngines(cfg) {
           cfg.tt ? cfg.tt.src + '>' + cfg.tt.tgt : ''].join('|'),
       });
     } catch (e) {
-      post({ type: 'error', stage: 'load', message: String((e && e.message) || e) });
+      post({ type: 'error', stage: 'load', kind: (e && e.kind) || 'load', message: String((e && e.message) || e) });
     } finally {
       loading = null;
       runQueuedLoad();
@@ -760,6 +985,6 @@ self.onmessage = (event) => {
 if (typeof globalThis !== 'undefined') {
   globalThis.__mahvarehTiny = {
     createModelStore, ASR_PACKS, TT_SIZES, CACHE_NAME, OPFS_DIR,
-    asrPackFile, ttPackFile, VAD_FILE, LID_FILE, TT_CORE_FILE,
+    asrPackFile, ttPackFile, VAD_FILE, LID_FILE, TT_CORE_FILE, WASM_FILES, pickWasm,
   };
 }

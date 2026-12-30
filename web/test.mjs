@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v51-subtitle-v2', swSrc.includes("CACHE = 'mahvareh-v51-subtitle-v2'"));
+  check('PWA: sw cache bumped to mahvareh-v52-subtitle-v2-fix', swSrc.includes("CACHE = 'mahvareh-v52-subtitle-v2-fix'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -767,7 +767,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   // English output, size; persisted; no listening overlay.
   check('subtitles: settings persisted, auto default, gear+panel in HTML',
     appSrc.includes("SUB_SETTINGS_KEY = 'msat_sub_settings_v1'")
-    && appSrc.includes("let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' }")
+    && appSrc.includes("let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' }")
     && appSrc.includes('migrateSubSettings(')
     && indexHtml.includes('id="subEngineSelect"')
     && indexHtml.includes('id="subTargetSelect"')
@@ -1121,6 +1121,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
             return buf ? { arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) } : null;
           },
           async put(url, res) { map.set(url, new Uint8Array(await res.arrayBuffer())); },
+          async delete(url) { return map.delete(url); },
         };
       },
     };
@@ -1136,7 +1137,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   };
   const envOf = (opfs, caches, fetchFn) => ({
     navigator: opfs ? { storage: opfs.storage } : {},
-    caches, fetch: fetchFn,
+    caches, fetch: fetchFn, sleep: async () => {},
     DecompressionStream: globalThis.DecompressionStream,
   });
 
@@ -1200,6 +1201,171 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && rep.errors.some((e) => e.startsWith('cache-write'))
       && rep.errors.some((e) => e.startsWith('not-stored')),
       JSON.stringify(rep));
+  }
+  // --- 2026-12-30 iPhone fix: gzip accounting, retry/resume,
+  // variant fallback, corrupt-cache eviction, concurrency cap.
+  // Root cause: Pages serves .wasm gzip-encoded (Content-
+  // Length = compressed 303900 for tinyasr.wasm) while fetch
+  // hands over the decoded 885977 bytes; v2 compared them
+  // and called a good download 'short'.
+  const fakeWasm = new Uint8Array(64);
+  fakeWasm.set([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+  const wasmDef = {
+    url: 'https://example.com/web/tinyasr.wasm', size: fakeWasm.length,
+    gz: false, exact: true, name: 'tinyasr.wasm',
+  };
+  const respOf = (bytes, headers, status = 200) => ({
+    ok: status >= 200 && status < 300, status,
+    headers: { get: (h) => (headers && headers[h.toLowerCase()]) || null },
+    body: null,
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  });
+  { // gzip transport encoding: header is compressed size, body decoded
+    const opfs = makeOpfs();
+    let n = 0;
+    const fetchFn = async () => {
+      n++;
+      return respOf(fakeWasm, {
+        'content-length': '21', 'content-encoding': 'gzip',
+      });
+    };
+    const store = T.createModelStore(envOf(opfs, makeCaches(), fetchFn));
+    const buf = await store.get(wasmDef);
+    const store2 = T.createModelStore(envOf(opfs, makeCaches(), fetchFn));
+    const buf2 = await store2.get(wasmDef);
+    check('subv2fix: gzip-encoded wasm accepted (decoded body vs compressed header), cached in OPFS',
+      n === 1 && buf.byteLength === fakeWasm.length
+      && buf2.byteLength === fakeWasm.length
+      && opfs.dir.files.has('tinyasr.wasm.raw'));
+  }
+  { // short download, then success on retry
+    let n = 0;
+    const fetchFn = async () => {
+      n++;
+      return n === 1
+        ? respOf(gzModel.slice(0, 5), { 'content-length': String(gzModel.length) })
+        : respOf(new Uint8Array(gzModel), { 'content-length': String(gzModel.length) });
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const buf = await store.get(def);
+    check('subv2fix: short download retried, then succeeds',
+      n === 2 && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789');
+  }
+  { // mid-stream drop resumes with Range, 206 appends
+    const seenRanges = [];
+    let n = 0;
+    const fetchFn = async (url, opts) => {
+      n++;
+      seenRanges.push(opts && opts.headers && opts.headers.Range);
+      if (n === 1) {
+        let sent = false;
+        return {
+          ok: true, status: 200,
+          headers: { get: (h) => (h === 'content-length' ? String(gzModel.length) : null) },
+          body: {
+            getReader: () => ({
+              async read() {
+                if (!sent) { sent = true; return { done: false, value: new Uint8Array(gzModel.slice(0, 10)) }; }
+                throw new Error('connection reset');
+              },
+            }),
+          },
+        };
+      }
+      return respOf(new Uint8Array(gzModel.slice(10)),
+        { 'content-length': String(gzModel.length - 10) }, 206);
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const buf = await store.get(def);
+    check('subv2fix: dropped stream resumes via Range and completes',
+      n === 2 && seenRanges[1] === 'bytes=10-'
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789',
+      JSON.stringify(seenRanges));
+  }
+  { // network failure: 3 attempts, error names file + attempts + kind
+    let n = 0;
+    const fetchFn = async () => { n++; throw new Error('offline'); };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    let err = null;
+    try { await store.get(def); } catch (e) { err = e; }
+    check('subv2fix: network error after 3 attempts names file/reason/kind',
+      n === 3 && err && err.kind === 'network' && err.attempts === 3
+      && err.message.includes('fa.tzf.gz') && err.message.includes('3 attempts'),
+      err && err.message);
+  }
+  { // HTTP 404 is not retried and is not a 'check internet' error
+    let n = 0;
+    const fetchFn = async () => { n++; return respOf(new Uint8Array(0), {}, 404); };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    let err = null;
+    try { await store.get(def); } catch (e) { err = e; }
+    check('subv2fix: HTTP 404 fails once, kind=http',
+      n === 1 && err && err.kind === 'http' && err.message.includes('HTTP 404'),
+      err && err.message);
+  }
+  { // corrupt Cache Storage entry evicted + re-downloaded
+    const counter = { n: 0 };
+    const caches = makeCaches([[def.url, new Uint8Array([9, 9, 9, 9])]]);
+    const store = T.createModelStore(envOf(makeOpfs(), caches, okFetch(counter)));
+    const buf = await store.get(def);
+    const rep = store.report();
+    check('subv2fix: corrupt cache entry detected, evicted, re-fetched',
+      counter.n === 1
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789'
+      && rep.errors.some((e) => e.startsWith('cache-corrupt')));
+  }
+  { // corrupt OPFS wasm (bad magic, meta agrees) re-downloaded
+    const opfs = makeOpfs();
+    opfs.dir.files.set('tinyasr.wasm.raw', new Uint8Array(64).fill(7));
+    opfs.dir.files.set('tinyasr.wasm.meta', new TextEncoder().encode(
+      JSON.stringify({ url: wasmDef.url, rawSize: 64 })));
+    let n = 0;
+    const fetchFn = async () => {
+      n++;
+      return respOf(fakeWasm, { 'content-length': String(fakeWasm.length) });
+    };
+    const store = T.createModelStore(envOf(opfs, makeCaches(), fetchFn));
+    const buf = await store.get(wasmDef);
+    check('subv2fix: corrupt OPFS wasm detected by magic, re-fetched',
+      n === 1 && buf.byteLength === 64 && new Uint8Array(buf)[1] === 0x61);
+  }
+  { // variant fallback: relaxed unsupported -> plain loads
+    const badModule = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 9, 9, 9, 9]);
+    const emptyModule = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+    const defs = [
+      { name: 'tinyasr-relaxed.wasm', url: 'x/relaxed', size: 8, gz: false, exact: true },
+      { name: 'tinyasr.wasm', url: 'x/plain', size: 8, gz: false, exact: true },
+    ];
+    const getFn = async (d) => (d.name.includes('relaxed') ? badModule.buffer : emptyModule.buffer);
+    const exportsObj = await T.pickWasm(defs, {}, 'TinyASR', getFn, async () => {});
+    let err = null;
+    try {
+      await T.pickWasm(defs, {}, 'TinyASR',
+        async () => { throw new Error('tinyasr.wasm: network error (offline) (after 3 attempts)'); },
+        async () => {});
+    } catch (e) { err = e; }
+    check('subv2fix: wasm variant fallback + aggregated failure reasons',
+      !!exportsObj && err && err.kind === 'network'
+      && err.message.includes('TinyASR WASM failed')
+      && err.message.includes('network error'));
+  }
+  { // at most 2 downloads in flight at once
+    let active = 0;
+    let maxActive = 0;
+    const fetchFn = async () => {
+      active++; maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 15));
+      active--;
+      return respOf(new Uint8Array(gzModel), { 'content-length': String(gzModel.length) });
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const defs = [0, 1, 2, 3, 4].map((i) => ({
+      url: 'https://example.com/models/m' + i + '.tzf.gz',
+      size: gzModel.length, gz: true, name: 'm' + i + '.tzf.gz',
+    }));
+    await Promise.all(defs.map((d) => store.get(d)));
+    check('subv2fix: download parallelism capped at 2', maxActive === 2,
+      'maxActive=' + maxActive);
   }
 }
 
