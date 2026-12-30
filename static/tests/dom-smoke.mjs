@@ -703,6 +703,37 @@ check('subtitles: retry after silence restarts tap', ev('subState') === 'on'
 await ev('toggleSubtitles()');
 ev('hls = null');
 check('subtitles: final toggle off clean', ev('subState') === 'off');
+
+// --- Hidden tinytest en->fa (2026-12-30): flag gating + pure logic.
+// This sandbox has no ?tinytest=1 and no stored flag, so TINY_TEST
+// must be off and every toggle above used the Whisper worker.
+check('tinytest: flag off by default (Whisper path untouched)',
+  ev('TINY_TEST') === false
+  && FakeSubtitleWorker.instances.every((w) => w.url.startsWith('subtitles-worker.js?v=')));
+check('tinytest: flag decision (?tinytest=1 stores, =0 clears, stored persists)',
+  ev("tinyFlagDecision('?tinytest=1', null)") === 'on-store'
+  && ev("tinyFlagDecision('?ch=x&tinytest=1', null)") === 'on-store'
+  && ev("tinyFlagDecision('?tinytest=0', '1')") === 'off-clear'
+  && ev("tinyFlagDecision('', '1')") === 'on'
+  && ev("tinyFlagDecision('', null)") === 'off'
+  && ev("tinyFlagDecision('?tinytest=10', null)") === 'off');
+check('tinytest: sentence split (final punctuation, rest kept)',
+  JSON.stringify(ev("tinySplitSentences('Good evening. Welcome to the news! And now the weather')"))
+    === JSON.stringify({ sentences: ['Good evening.', 'Welcome to the news!'], rest: 'And now the weather' })
+  && JSON.stringify(ev("tinySplitSentences('No terminator yet')"))
+    === JSON.stringify({ sentences: [], rest: 'No terminator yet' })
+  && ev("tinySplitSentences('Really? Yes… ok.').sentences.length") === 3);
+check('tinytest: run-on rest cut at 220 chars so captions cannot stall',
+  ev("tinySplitSentences('word '.repeat(80)).sentences.length") >= 1
+  && ev("tinySplitSentences('word '.repeat(80)).rest.length") <= 220);
+check('tinytest: translation queue bounded, oldest stale dropped',
+  JSON.stringify(ev("tinyEnqueue(tinyEnqueue(tinyEnqueue(tinyEnqueue([], 'a'), 'b'), 'c'), 'd')"))
+    === JSON.stringify(['b', 'c', 'd'])
+  && JSON.stringify(ev("tinyEnqueue(['x'], '  ')")) === JSON.stringify(['x']));
+check('tinytest: audio lag guard (skip beyond 25s unacked)',
+  ev('tinyShouldDropAudio(30, 10)') === false
+  && ev('tinyShouldDropAudio(36, 10)') === true
+  && ev('tinyShouldDropAudio(10, 10)') === false);
 sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
 
 // --- 2026-12-12 CORS fallback chain (behavior) ---

@@ -1720,6 +1720,276 @@ let subDecodeCtx = null;
 let subStageTimer = null;
 let subJobStartedAt = 0;
 let subLastStageText = '';
+
+// --- HIDDEN TEST: English -> Persian live subtitles (2026-12-30) ---
+// Reza: «یه تست مخفی انگلیسی به فارسی روی ماهواره آنلاین بساز».
+// Whisper can only translate TO English, never Persian, so this
+// test swaps the worker for tiny-subtitles-worker.js (TinyASR
+// streaming English ASR + TinyTranslate en->fa, ~83 MB first
+// download, Cache Storage afterwards). Gated behind ?tinytest=1
+// (stored in localStorage so the flag survives navigation;
+// ?tinytest=0 clears it). Flag off: this block never runs, the
+// Whisper worker/path below is byte-identical in behavior, and
+// nothing extra is downloaded or shown. Audio reuses the exact
+// same segment-fetch / tap pipeline; only the windowing differs
+// (streaming 0.5 s chunks at 16 kHz instead of 6-8 s windows).
+function tinyFlagDecision(search, stored) {
+  const m = /(?:^|[?&])tinytest=([01])(?:&|$)/.exec(String(search || ''));
+  if (m) return m[1] === '1' ? 'on-store' : 'off-clear';
+  return stored === '1' ? 'on' : 'off';
+}
+const TINY_TEST = (() => {
+  try {
+    const decision = tinyFlagDecision(
+      (typeof location !== 'undefined' && location.search) || '',
+      localStorage.getItem('msat_tinytest'));
+    if (decision === 'on-store') localStorage.setItem('msat_tinytest', '1');
+    if (decision === 'off-clear') localStorage.removeItem('msat_tinytest');
+    return decision === 'on' || decision === 'on-store';
+  } catch (e) { return false; }
+})();
+const TINY_MAX_QUEUE = 3; // stale sentences are dropped, never lag
+const TINY_MAX_LAG_S = 25; // unacked audio beyond this is skipped
+const TINY_FLUSH_MS = 7000; // untranslated tail with no new commit
+let tinyEnEl = null;
+let tinyPendingText = ''; // committed English not yet translated
+let tinyPartialText = '';
+let tinyQueue = [];
+let tinyTranslating = false;
+let tinyTranslateSeq = 0;
+let tinyCurrentEn = '';
+let tinyLastFa = '';
+let tinyFlushTimer = null;
+let tinyPcmChunks = [];
+let tinyPcmLength = 0;
+let tinySentSec = 0;
+let tinyAckSec = 0;
+let tinyLastAckAt = 0;
+let tinyDroppedSec = 0;
+
+// Split committed English into sentence-final pieces. A sentence
+// ends at . ! ? … followed by space/end (abbreviations like
+// "U.S." may split early — acceptable for the test). A rest
+// longer than 220 chars is cut at the last space so a run-on
+// sentence cannot stall captions forever.
+function tinySplitSentences(text) {
+  const sentences = [];
+  let rest = String(text || '');
+  const re = /^\s*([^.!?…]+[.!?…]+["'”’)]*)(?=\s|$)\s*/;
+  let m;
+  while ((m = re.exec(rest))) {
+    if (m[1].trim()) sentences.push(m[1].trim());
+    rest = rest.slice(m[0].length);
+    if (!rest) break;
+  }
+  rest = rest.trim();
+  while (rest.length > 220) {
+    let cut = rest.lastIndexOf(' ', 220);
+    if (cut < 80) cut = 220;
+    sentences.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  return { sentences, rest };
+}
+
+// Bounded FIFO: when translation falls behind speech, the oldest
+// queued sentence is dropped so captions stay near-live.
+function tinyEnqueue(queue, sentence, max) {
+  const clean = String(sentence || '').trim();
+  if (!clean) return queue;
+  queue.push(clean);
+  while (queue.length > (max || TINY_MAX_QUEUE)) queue.shift();
+  return queue;
+}
+
+function tinyShouldDropAudio(sentSec, ackSec) {
+  return sentSec - ackSec > TINY_MAX_LAG_S;
+}
+
+function tinyEnsureEnEl() {
+  if (tinyEnEl || !subtitleOverlay || !subtitleTextEl
+      || typeof document === 'undefined' || !document.createElement) return tinyEnEl;
+  tinyEnEl = document.createElement('span');
+  tinyEnEl.className = 'subtitle-text';
+  tinyEnEl.dir = 'ltr';
+  tinyEnEl.lang = 'en';
+  tinyEnEl.style.fontSize = '13px';
+  tinyEnEl.style.fontWeight = '400';
+  tinyEnEl.style.opacity = '0.88';
+  if (typeof subtitleOverlay.insertBefore === 'function') {
+    subtitleOverlay.insertBefore(tinyEnEl, subtitleTextEl);
+  } else if (typeof subtitleOverlay.appendChild === 'function') {
+    subtitleOverlay.appendChild(tinyEnEl);
+  }
+  return tinyEnEl;
+}
+
+// Persian caption (main, existing overlay) with the English
+// sentence smaller above it; before the first translation lands,
+// the live English partial shows so the test visibly listens.
+function tinyRenderCaption() {
+  if (!TINY_TEST || subState !== 'on') return;
+  const en = tinyCurrentEn || tinyPartialText;
+  if (!tinyLastFa && !en) return;
+  if (subtitleOverlay) subtitleOverlay.dir = 'rtl';
+  const enEl = tinyEnsureEnEl();
+  if (enEl) {
+    enEl.textContent = en || '';
+    enEl.hidden = !en;
+  }
+  setSubtitleOverlay(tinyLastFa || en);
+}
+
+function tinyClearState() {
+  tinyPendingText = '';
+  tinyPartialText = '';
+  tinyQueue = [];
+  tinyTranslating = false;
+  tinyCurrentEn = '';
+  tinyLastFa = '';
+  tinyPcmChunks = [];
+  tinyPcmLength = 0;
+  tinySentSec = 0;
+  tinyAckSec = 0;
+  tinyDroppedSec = 0;
+  if (tinyFlushTimer) { clearTimeout(tinyFlushTimer); tinyFlushTimer = null; }
+  if (tinyEnEl) { tinyEnEl.textContent = ''; tinyEnEl.hidden = true; }
+}
+
+function tinyDispatchTranslation() {
+  if (!TINY_TEST || tinyTranslating || !tinyQueue.length || !subWorker) return;
+  const sentence = tinyQueue.shift();
+  tinyTranslating = true;
+  tinyCurrentEn = sentence;
+  const id = ++tinyTranslateSeq;
+  setSubStatus(S('subStageProcessing') + ' · tinytest en→fa');
+  tinyRenderCaption();
+  try {
+    subWorker.postMessage({ type: 'translate', id, text: sentence });
+  } catch (e) {
+    tinyTranslating = false;
+    failSubtitles('subtitleFail', true, true, e && e.message);
+  }
+}
+
+function tinyArmFlushTimer(session) {
+  if (tinyFlushTimer) clearTimeout(tinyFlushTimer);
+  tinyFlushTimer = setTimeout(() => {
+    tinyFlushTimer = null;
+    if (session !== subSession || subState !== 'on') return;
+    // No sentence-final punctuation for a while: translate the
+    // committed tail as-is instead of holding captions hostage.
+    if (tinyPendingText.trim().length >= 12) {
+      tinyEnqueue(tinyQueue, tinyPendingText, TINY_MAX_QUEUE);
+      tinyPendingText = '';
+      tinyDispatchTranslation();
+    }
+  }, TINY_FLUSH_MS);
+}
+
+function handleTinyAsr(msg, session) {
+  if (session !== subSession || subState !== 'on') return;
+  if (typeof msg.ackSec === 'number' && msg.ackSec >= tinyAckSec) {
+    if (msg.ackSec > tinyAckSec) tinyLastAckAt = Date.now();
+    tinyAckSec = msg.ackSec;
+  }
+  if (msg.reset) {
+    tinyPendingText = '';
+    tinyPartialText = '';
+    tinyQueue = [];
+    tinyCurrentEn = '';
+    tinyLastFa = '';
+    tinySentSec = 0;
+    tinyAckSec = 0;
+    return;
+  }
+  if (msg.committed) {
+    const delta = String(msg.committed);
+    tinyPendingText += (tinyPendingText && !/^\s/.test(delta)
+      && !/^[.!?…,;:]/.test(delta) ? ' ' : '') + delta;
+    const split = tinySplitSentences(tinyPendingText);
+    tinyPendingText = split.rest;
+    for (const sentence of split.sentences) {
+      tinyEnqueue(tinyQueue, sentence, TINY_MAX_QUEUE);
+    }
+    if (split.sentences.length) tinyDispatchTranslation();
+    tinyArmFlushTimer(session);
+  }
+  if (typeof msg.partial === 'string') {
+    tinyPartialText = msg.partial;
+    if (!tinyTranslating) {
+      const lag = Math.max(0, Math.round(tinySentSec - tinyAckSec));
+      setSubStatus(S('subStageAudio') + ' · tinytest en→fa'
+        + (lag > 3 ? ' (lag ' + num(lag) + 's)' : ''));
+    }
+    tinyRenderCaption();
+  }
+}
+
+function handleTinyTranslation(msg, session, isPartial) {
+  if (session !== subSession || subState !== 'on') return;
+  if (msg.id !== tinyTranslateSeq) return; // stale sentence
+  if (msg.text) {
+    tinyLastFa = String(msg.text);
+    tinyRenderCaption();
+  }
+  if (isPartial) return;
+  tinyTranslating = false;
+  if (typeof msg.ms === 'number') {
+    setSubStatus(S('subStageAudio') + ' · tinytest en→fa · '
+      + num(msg.ms) + 'ms');
+  }
+  tinyDispatchTranslation();
+}
+
+function handleTinyTranslationError(msg, session) {
+  if (session !== subSession || subState !== 'on') return;
+  if (msg.id !== tinyTranslateSeq) return;
+  tinyTranslating = false;
+  // One failed sentence must not kill the test; say so, move on.
+  setSubStatus(S('subStageError') + 'tinytest translate: '
+    + String(msg.message || 'failed').slice(0, 120), true);
+  tinyDispatchTranslation();
+}
+
+// Streaming audio for the tiny worker: accumulate ~0.5 s, send
+// 16 kHz PCM immediately (no Whisper windows/overlap). If the
+// worker falls more than TINY_MAX_LAG_S behind (slow phone),
+// incoming audio is skipped until it catches up — captions jump
+// back to live instead of drifting minutes behind. A worker that
+// stops acking entirely for 60 s is declared hung, with reason.
+function tinyHandlePcm(chunk, rate) {
+  if (subState !== 'on' || !subWorker || !subWorkerReady) return;
+  tinyPcmChunks.push(chunk);
+  tinyPcmLength += chunk.length;
+  if (tinyPcmLength < rate / 2) return;
+  const joined = new Float32Array(tinyPcmLength);
+  let offset = 0;
+  for (const c of tinyPcmChunks) { joined.set(c, offset); offset += c.length; }
+  tinyPcmChunks = [];
+  tinyPcmLength = 0;
+  const audio = subtitleDownsample(joined, rate, false);
+  const durSec = audio.length / SUB_TARGET_RATE;
+  if (tinyShouldDropAudio(tinySentSec, tinyAckSec)) {
+    tinyDroppedSec += durSec;
+    if (tinyLastAckAt && Date.now() - tinyLastAckAt > 60000) {
+      failSubtitles('subtitleFail', true, true,
+        'tinytest worker hung (no ack for 60s, lag '
+        + Math.round(tinySentSec - tinyAckSec) + 's)');
+      return;
+    }
+    setSubStatus(S('subStageProcessing') + ' · tinytest lag '
+      + num(Math.round(tinySentSec - tinyAckSec)) + 's, skipping audio…', true);
+    return;
+  }
+  try {
+    subWorker.postMessage({ type: 'audio', x: audio }, [audio.buffer]);
+    tinySentSec += durSec;
+  } catch (e) {
+    failSubtitles('subtitleFail', true, true, e && e.message);
+  }
+}
+
 // Visible stage line under the player (2026-12-24 round 2):
 // model download / receiving audio / processing / error+reason,
 // so a screenshot pinpoints where captions stall. No silent fail.
@@ -1774,7 +2044,7 @@ function saveSubtitleSettings() {
 function applySubtitleSettings() {
   if (subtitleTextEl) subtitleTextEl.style.fontSize = SUB_SIZES[subSettings.size] + 'px';
   if (subtitleOverlay) {
-    const ltr = subSettings.output === 'en' || subSettings.lang === 'en' || subSettings.lang === 'tr';
+    const ltr = !TINY_TEST && (subSettings.output === 'en' || subSettings.lang === 'en' || subSettings.lang === 'tr');
     subtitleOverlay.dir = ltr ? 'ltr' : 'rtl';
   }
 }
@@ -1944,6 +2214,7 @@ function failSubtitles(messageKey, terminateWorker, restoreReload = true, detail
   subSession++;
   subState = 'error';
   subBusy = false;
+  if (TINY_TEST) tinyClearState();
   clearSubtitleTimers();
   stopSubtitleCapture();
   stopSubtitleSegments();
@@ -1970,6 +2241,12 @@ function stopSubtitles(restoreReload = true) {
   subSession++;
   subState = 'off';
   subBusy = false;
+  if (TINY_TEST) {
+    if (subWorker && subWorkerReady) {
+      try { subWorker.postMessage({ type: 'stop' }); } catch (e) { /* gone */ }
+    }
+    tinyClearState();
+  }
   clearSubtitleTimers();
   stopSubtitleCapture();
   stopSubtitleSegments();
@@ -2016,6 +2293,11 @@ function onSubtitleChannelChange() {
       return;
     }
     subForceHls = false;
+    if (TINY_TEST && subWorker && subWorkerReady) {
+      // New channel: fresh ASR session, old sentences dropped.
+      tinyClearState();
+      try { subWorker.postMessage({ type: 'reset' }); } catch (e) { /* gone */ }
+    }
     // Apple segment path: restart fetching for the new channel
     // once it is playing; the video load itself is untouched.
     if (subtitleSegmentMode() && subState === 'on') startSubtitleSegments();
@@ -2053,7 +2335,8 @@ function handleSubtitleProgress(msg, session) {
   // Download progress lives on the CC button only — no text
   // over the video (Reza, 2026-12-14).
   updateSubtitleBtn();
-  setSubStatus(S('subStageLoading') + ' ' + num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%'));
+  setSubStatus(S('subStageLoading') + ' ' + num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%')
+    + (TINY_TEST ? ' · tinytest en→fa' : ''));
   armSubtitleLoadTimer(session);
 }
 
@@ -2111,7 +2394,7 @@ function handleSubtitleResult(msg, session) {
 
 function ensureSubtitleWorker(session) {
   if (subWorker) return subWorker;
-  const worker = new Worker('subtitles-worker.js?v=49', { type: 'module' });
+  const worker = new Worker(TINY_TEST ? 'tiny-subtitles-worker.js?v=50' : 'subtitles-worker.js?v=50', { type: 'module' });
   subWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2123,13 +2406,26 @@ function ensureSubtitleWorker(session) {
       if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
       subState = 'on';
       subProgressPct = 100;
+      if (TINY_TEST) {
+        tinyClearState();
+        tinyLastAckAt = Date.now();
+        try { worker.postMessage({ type: 'reset' }); } catch (e) { /* gone */ }
+      }
       if (subtitleSegmentMode()) startSubtitleSegments();
       else connectSubtitleCapture();
-      setSubStatus(S('subStageAudio'));
+      setSubStatus(S('subStageAudio') + (TINY_TEST ? ' · tinytest en→fa' + (msg.cached ? ' (cached)' : '') : ''));
       setSubtitleOverlay(null);
       updateSubtitleBtn();
     } else if (msg.type === 'result') {
       handleSubtitleResult(msg, session);
+    } else if (TINY_TEST && msg.type === 'asr') {
+      handleTinyAsr(msg, session);
+    } else if (TINY_TEST && msg.type === 'translation') {
+      handleTinyTranslation(msg, session, false);
+    } else if (TINY_TEST && msg.type === 'translation-partial') {
+      handleTinyTranslation(msg, session, true);
+    } else if (TINY_TEST && msg.type === 'translation-error') {
+      handleTinyTranslationError(msg, session);
     } else if (msg.type === 'error') {
       if (session !== subSession) return;
       failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail', true, true, msg.message || msg.stage);
@@ -2236,7 +2532,7 @@ function connectSubtitleCapture() {
 
 // Box-average resample mono PCM to 16 kHz and gently normalize
 // quiet streams (gain capped so noise is not blown up).
-function subtitleDownsample(input, inputRate) {
+function subtitleDownsample(input, inputRate, normalize = true) {
   if (!input || !input.length || !inputRate) return new Float32Array(0);
   const ratio = inputRate / SUB_TARGET_RATE;
   const outLength = Math.max(1, Math.floor(input.length / ratio));
@@ -2252,7 +2548,7 @@ function subtitleDownsample(input, inputRate) {
     const a = Math.abs(v);
     if (a > peak) peak = a;
   }
-  if (peak > 0 && peak < 0.8) {
+  if (normalize && peak > 0 && peak < 0.8) {
     const gain = Math.min(4, 0.8 / peak);
     for (let i = 0; i < out.length; i++) out[i] *= gain;
   }
@@ -2320,6 +2616,7 @@ function handleSubtitlePcm(chunk, rateOverride, fromSegments) {
       return;
     }
   }
+  if (TINY_TEST) { tinyHandlePcm(chunk, rate); return; }
   subPcmChunks.push(chunk);
   subPcmLength += chunk.length;
   if (!subBusy) setSubStatus(S('subStageAudio') + ' (' + num(Math.min(subtitleWindowS(), Math.floor(subPcmLength / rate))) + '/' + num(subtitleWindowS()) + 's)');
@@ -2689,7 +2986,7 @@ async function toggleSubtitles() {
   subProgressPct = subWorkerReady ? 100 : 0;
   subProgressFiles = new Map();
   setSubtitleOverlay(null);
-  setSubStatus(S('subStageLoading'));
+  setSubStatus(S('subStageLoading') + (TINY_TEST ? ' · tinytest en→fa (~83MB first time)' : ''));
   updateSubtitleBtn();
   if (session !== subSession || subState !== 'loading') return;
   try {
@@ -2713,9 +3010,14 @@ async function toggleSubtitles() {
     if (session !== subSession || subState !== 'loading') return;
     if (subWorkerReady && subWorker) {
       subState = 'on';
+      if (TINY_TEST) {
+        tinyClearState();
+        tinyLastAckAt = Date.now();
+        try { subWorker.postMessage({ type: 'reset' }); } catch (e) { /* gone */ }
+      }
       if (subtitleSegmentMode()) startSubtitleSegments();
       else connectSubtitleCapture();
-      setSubStatus(S('subStageAudio'));
+      setSubStatus(S('subStageAudio') + (TINY_TEST ? ' · tinytest en→fa' : ''));
       setSubtitleOverlay(null);
       updateSubtitleBtn();
       return;

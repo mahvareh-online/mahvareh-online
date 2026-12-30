@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v49-no-hodhod', swSrc.includes("CACHE = 'mahvareh-v49-no-hodhod'"));
+  check('PWA: sw cache bumped to mahvareh-v50-tinytest', swSrc.includes("CACHE = 'mahvareh-v50-tinytest'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -718,7 +718,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     !indexHtml.includes('subtitles-worker') && !indexHtml.includes('transformers')
     && !indexHtml.includes('huggingface'));
   check('subtitles: worker created only from the toggle path',
-    appSrc.includes("new Worker('subtitles-worker.js?v=")
+    appSrc.includes("new Worker(TINY_TEST ? 'tiny-subtitles-worker.js?v=")
+    && appSrc.includes(": 'subtitles-worker.js?v=")
     && appSrc.includes('async function toggleSubtitles()')
     && !appSrc.includes('@huggingface/transformers'));
   check('subtitles: whisper-base q8, per-request language/task, CDN import in worker',
@@ -988,6 +989,39 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('landing: sponsor section all 5 languages',
     ['docs/index.html','docs/en/index.html','docs/ar/index.html','docs/zh/index.html','docs/ru/index.html']
       .every((f) => readFileSync(join(ROOT, f), 'utf-8').includes('id="sponsors"')));
+}
+
+
+// --- 2026-12-30 hidden tinytest en->fa (TinyASR + TinyTranslate) ---
+{
+  const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
+  const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
+  const tinySrc = readFileSync(join(STATIC, 'tiny-subtitles-worker.js'), 'utf-8');
+  check('tinytest: gated behind ?tinytest=1 / stored flag, invisible in shell',
+    appSrc.includes('tinyFlagDecision')
+    && appSrc.includes("localStorage.getItem('msat_tinytest')")
+    && !indexHtml.includes('tinytest')
+    && !indexHtml.includes('tiny-subtitles'));
+  check('tinytest: worker chosen only when flag on, Whisper default kept',
+    appSrc.includes("TINY_TEST ? 'tiny-subtitles-worker.js?v=50' : 'subtitles-worker.js?v=50'"));
+  check('tinytest: lazy — no model/WASM reference in shell or sw precache',
+    !indexHtml.includes('dkaraush') && !swSrc.includes('dkaraush')
+    && !swSrc.includes("'./tiny-subtitles-worker.js'"));
+  check('tinytest: worker streams en ASR + en->fa translate, cached models',
+    tinySrc.includes('en-ru-uk.tzf.gz')
+    && tinySrc.includes('silero_vad.onnx.gz')
+    && tinySrc.includes('core.ttpack.gz')
+    && tinySrc.includes('fa_out.ttpack.gz')
+    && tinySrc.includes('tinyasr_session_push')
+    && tinySrc.includes('tinytranslate_stream_new')
+    && tinySrc.includes("CACHE_NAME = 'mahvareh-tinytest-v1'"));
+  check('tinytest: sw preserves model cache across shell bumps',
+    swSrc.includes("k !== 'mahvareh-tinytest-v1'"));
+  check('tinytest: sentence split + bounded queue + lag guard in app',
+    appSrc.includes('function tinySplitSentences(')
+    && appSrc.includes('function tinyEnqueue(')
+    && appSrc.includes('function tinyShouldDropAudio(')
+    && appSrc.includes('tinyHandlePcm(chunk, rate)'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

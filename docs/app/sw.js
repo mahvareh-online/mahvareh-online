@@ -3,22 +3,26 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v49-no-hodhod';
+const CACHE = 'mahvareh-v50-tinytest';
 // NOTE: subtitles-worker.js and the Whisper model are deliberately
 // NOT precached — live subtitles load lazily on first tap only.
+// Same for the hidden ?tinytest=1 worker/models (tiny-subtitles-
+// worker.js): its ~83 MB model cache ('mahvareh-tinytest-v1') is
+// created by that worker on first use and preserved across shell
+// cache bumps below; normal users never create it.
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=49',
-  './data.js?v=49',
+  './app.js?v=50',
+  './data.js?v=50',
   './quality.json',
-  './styles.css?v=49',
+  './styles.css?v=50',
   './fonts/vazirmatn-vf.woff2',
   './fonts/vazirmatn-regular.woff2',
   './fonts/vazirmatn-bold.woff2',
   './hls.min.js',
-  './mp4-muxer.js?v=49',
-  './rec-mp4.js?v=49',
+  './mp4-muxer.js?v=50',
+  './rec-mp4.js?v=50',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',
@@ -34,7 +38,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'mahvareh-tinytest-v1').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
