@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v56-line-pager', swSrc.includes("CACHE = 'mahvareh-v56-line-pager'"));
+  check('PWA: sw cache bumped to mahvareh-v57-pager-stream', swSrc.includes("CACHE = 'mahvareh-v57-pager-stream'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -1078,6 +1078,17 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && read(10, 0) >= 1800 && read(60, 0) <= 3600
       && read(60, 5) < read(60, 0),
       line1 + ' | ' + line2);
+  }
+  { // stream feed: pager starts from stable partial prefix
+    const m = appSrc.match(/function streamNewWords\([\s\S]*?\n\}/);
+    const feed = m ? new Function(m[0] + '; return streamNewWords;')() : null;
+    const [fresh1, total1] = feed ? feed([], 'one two three four five six', 0) : [[], 0];
+    const [fresh2, total2] = feed
+      ? feed(['one', 'two', 'three'], 'four five six seven', total1) : [[], 0];
+    check('subsync: pager feeds from stable partial, commits do not duplicate',
+      !!feed && fresh1.join(' ') === 'one two three' && total1 === 3
+      && fresh2.join(' ') === 'four' && total2 === 4,
+      fresh1.join(' ') + ' | ' + fresh2.join(' '));
   }
   check('subv2: sentence split + bounded queue + lag guard in app',
     appSrc.includes('function tinySplitSentences(')

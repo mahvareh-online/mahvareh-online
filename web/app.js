@@ -2024,6 +2024,38 @@ let tinyPagerShownAt = 0;
 let tinyPagerPendingSince = 0;
 let tinyPagerTimer = null;
 let tinyPagerStarted = false;
+// No-translate stream feeding: TinyASR text lives in the
+// partial (open utterance) and committed deltas are rare,
+// so a pager fed only by commits never starts (Reza's
+// iPhone, 2026-12-30: still rolling). Feed it from
+// committed words plus the stable partial prefix (all but
+// the last 3 words, which may still revise).
+let tinyCommittedWords = [];
+let tinyStreamConsumed = 0;
+
+function streamNewWords(committedWords, partialText, consumed) {
+  const partialWords = String(partialText || '').trim().split(/\s+/).filter(Boolean);
+  const stable = partialWords.slice(0, Math.max(0, partialWords.length - 3));
+  const stream = committedWords.concat(stable);
+  const from = Math.min(consumed, stream.length);
+  return [stream.slice(from), stream.length];
+}
+
+function tinyFeedPagerFromStream() {
+  if (!subPlan || subPlan.translate === 'tiny') return;
+  const [fresh, total] = streamNewWords(
+    tinyCommittedWords, tinyPartialText, tinyStreamConsumed);
+  tinyStreamConsumed = total;
+  if (fresh.length) tinyPagerPush(fresh.join(' '));
+  if (tinyCommittedWords.length > 500
+      && tinyStreamConsumed <= tinyCommittedWords.length) {
+    const drop = Math.min(300, Math.max(0, tinyStreamConsumed - 50));
+    if (drop > 0) {
+      tinyCommittedWords.splice(0, drop);
+      tinyStreamConsumed -= drop;
+    }
+  }
+}
 
 function captionLineLimit() {
   return Math.max(28, Math.min(90, Math.floor(captionMaxChars() / 2)));
@@ -2051,6 +2083,8 @@ function captionReadMs(len, backlogLines) {
 }
 
 function tinyPagerReset() {
+  tinyCommittedWords = [];
+  tinyStreamConsumed = 0;
   tinyPagerWords = [];
   tinyPagerCurrent = '';
   tinyPagerShownAt = 0;
@@ -2193,7 +2227,8 @@ function tinyRenderCaption(force) {
   // the user sees captions are alive; after that, partials
   // never touch the screen.
   const main = tinyPagerCurrent
-    || (tinyPagerStarted ? '' : (translating ? '' : tinyPartialText));
+    || (tinyPagerStarted ? ''
+      : (translating ? '' : captionTail(tinyPartialText, captionLineLimit())));
   if (!main && !srcText) return;
   const mainLang = subPlan.target === 'same' ? (subPlan.src || '') : subPlan.target;
   if (subtitleOverlay) {
@@ -2276,7 +2311,8 @@ function tinyHandleCommitted(delta, session) {
     const text = String(delta || '').trim();
     if (!text) return;
     tinyLastMain = text;
-    tinyPagerPush(text);
+    tinyCommittedWords.push(...text.split(/\s+/).filter(Boolean));
+    tinyFeedPagerFromStream();
     return;
   }
   tinyPendingText += (tinyPendingText && !/^\s/.test(delta)
@@ -2307,9 +2343,13 @@ function handleTinyAsr(msg, session) {
     tinyAckSec = 0;
     return;
   }
+  // Partial snapshot first: it already reflects this
+  // message's commits, so the stream feed must not count
+  // the old partial on top of the new committed words.
+  if (typeof msg.partial === 'string') tinyPartialText = msg.partial;
   if (msg.committed) tinyHandleCommitted(String(msg.committed), session);
   if (typeof msg.partial === 'string') {
-    tinyPartialText = msg.partial;
+    tinyFeedPagerFromStream();
     if (!tinyTranslating) {
       const lag = Math.max(0, Math.round(tinySentSec - tinyAckSec));
       setSubStatus(S('subStageAudio') + ' · ' + planLabel()
@@ -2975,7 +3015,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=56', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=57', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3004,7 +3044,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=56', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=57', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
