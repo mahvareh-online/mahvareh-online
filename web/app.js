@@ -171,6 +171,9 @@ const I18N = {
     subSizeSmall: 'کوچک',
     subSizeMedium: 'متوسط',
     subSizeLarge: 'بزرگ',
+    subShowLabel: 'نمایش زیرنویس',
+    subShowOnly: 'فقط زبان زیرنویس',
+    subShowBoth: 'هر دو زبان',
     subEngineLabel: 'مدل تشخیص صدا',
     subEngineWhisper: 'Whisper',
     subEngineTelegram: 'مدل تلگرام',
@@ -273,6 +276,9 @@ const I18N = {
     subSizeSmall: 'Small',
     subSizeMedium: 'Medium',
     subSizeLarge: 'Large',
+    subShowLabel: 'Caption display',
+    subShowOnly: 'Subtitle language only',
+    subShowBoth: 'Both languages',
     subEngineLabel: 'Speech model',
     subEngineWhisper: 'Whisper',
     subEngineTelegram: 'Telegram model',
@@ -375,6 +381,9 @@ const I18N = {
     subSizeSmall: '小',
     subSizeMedium: '中',
     subSizeLarge: '大',
+    subShowLabel: '字幕显示',
+    subShowOnly: '仅字幕语言',
+    subShowBoth: '两种语言',
     subEngineLabel: '语音模型',
     subEngineWhisper: 'Whisper',
     subEngineTelegram: 'Telegram 模型',
@@ -477,6 +486,9 @@ const I18N = {
     subSizeSmall: 'صغير',
     subSizeMedium: 'متوسط',
     subSizeLarge: 'كبير',
+    subShowLabel: 'عرض الترجمة',
+    subShowOnly: 'لغة الترجمة فقط',
+    subShowBoth: 'اللغتان',
     subEngineLabel: 'نموذج التعرف على الصوت',
     subEngineWhisper: 'Whisper',
     subEngineTelegram: 'نموذج تيليجرام',
@@ -579,6 +591,9 @@ const I18N = {
     subSizeSmall: 'Мелкий',
     subSizeMedium: 'Средний',
     subSizeLarge: 'Крупный',
+    subShowLabel: 'Показ субтитров',
+    subShowOnly: 'Только язык субтитров',
+    subShowBoth: 'Оба языка',
     subEngineLabel: 'Модель распознавания',
     subEngineWhisper: 'Whisper',
     subEngineTelegram: 'Модель Telegram',
@@ -1870,8 +1885,11 @@ function migrateSubSettings(saved, tinyFlag, uiLang) {
   const s = saved && typeof saved === 'object' ? saved : {};
   const out = {
     lang: 'auto', engine: 'whisper', target: 'same',
-    targetExplicit: false, size: 'medium',
+    targetExplicit: false, size: 'medium', showSource: false,
   };
+  // Default: only the subtitle language on screen; the
+  // source line is opt-in (Reza, 2026-12-30).
+  if (s.showSource === true) out.showSource = true;
   if (SUB_LANGS.includes(s.lang)) out.lang = s.lang;
   if (SUB_SIZES[s.size]) out.size = s.size;
   if (s.engine === 'tiny' || s.engine === 'whisper') out.engine = s.engine;
@@ -2237,7 +2255,7 @@ function tinyRenderCaption(force) {
   }
   const srcEl = tinyEnsureSrcEl();
   if (srcEl) {
-    const show = translating && !!srcText;
+    const show = translating && !!srcText && subSettings.showSource === true;
     srcEl.textContent = show ? srcText : '';
     srcEl.hidden = !show;
     if (show) {
@@ -2500,7 +2518,7 @@ function subtitleWindowS() { return subtitleModelId().endsWith('tiny') ? 6 : SUB
 // shape without changing existing users' engine/output. The
 // legacy `output` field is still written for downgrade compat.
 const SUB_SETTINGS_KEY = 'msat_sub_settings_v1';
-let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' };
+let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium', showSource: false };
 try {
   subSettings = migrateSubSettings(
     JSON.parse(localStorage.getItem(SUB_SETTINGS_KEY) || '{}'), TINY_TEST,
@@ -2528,7 +2546,7 @@ function applySubtitleSettings() {
 function renderSubtitleSettings() {
   if (subSettingsBtn) setBtnName(subSettingsBtn, S('subtitleSettings'));
   if (!subSettingsPanel) return;
-  const labels = ['subEngineLabel', 'subLangLabel', 'subTargetLabel', 'subSizeLabel'];
+  const labels = ['subEngineLabel', 'subLangLabel', 'subTargetLabel', 'subSizeLabel', 'subShowLabel'];
   for (const id of labels) {
     const key = id;
     const el = document.getElementById(id);
@@ -2579,6 +2597,12 @@ function renderSubtitleSettings() {
     btn.textContent = S('subSize' + btn.dataset.subSize[0].toUpperCase() + btn.dataset.subSize.slice(1));
     btn.classList.toggle('on', btn.dataset.subSize === subSettings.size);
     btn.setAttribute('aria-pressed', btn.dataset.subSize === subSettings.size ? 'true' : 'false');
+  });
+  subSettingsPanel.querySelectorAll('[data-sub-show]').forEach((btn) => {
+    const both = btn.dataset.subShow === 'both';
+    btn.textContent = S(both ? 'subShowBoth' : 'subShowOnly');
+    btn.classList.toggle('on', both === (subSettings.showSource === true));
+    btn.setAttribute('aria-pressed', both === (subSettings.showSource === true) ? 'true' : 'false');
   });
   if (subPreloadBtn) {
     const plan = planSubtitles(subSettings, subDetectedSrc);
@@ -3015,7 +3039,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=57', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=58', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3044,7 +3068,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=57', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=58', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3978,6 +4002,14 @@ if (subSettingsPanel) {
         saveSubtitleSettings();
         renderSubtitleSettings();
       }
+    });
+  });
+  subSettingsPanel.querySelectorAll('[data-sub-show]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      subSettings.showSource = btn.dataset.subShow === 'both';
+      saveSubtitleSettings();
+      renderSubtitleSettings();
+      tinyRenderCaption(true);
     });
   });
 }

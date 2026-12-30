@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v57-pager-stream', swSrc.includes("CACHE = 'mahvareh-v57-pager-stream'"));
+  check('PWA: sw cache bumped to mahvareh-v58-show-source', swSrc.includes("CACHE = 'mahvareh-v58-show-source'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -767,7 +767,8 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   // English output, size; persisted; no listening overlay.
   check('subtitles: settings persisted, auto default, gear+panel in HTML',
     appSrc.includes("SUB_SETTINGS_KEY = 'msat_sub_settings_v1'")
-    && appSrc.includes("let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' }")
+    && appSrc.includes("let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium', showSource: false }")
+    && indexHtml.includes('data-sub-show="both"')
     && appSrc.includes('migrateSubSettings(')
     && indexHtml.includes('id="subEngineSelect"')
     && indexHtml.includes('id="subTargetSelect"')
@@ -1090,6 +1091,11 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && fresh2.join(' ') === 'four' && total2 === 4,
       fresh1.join(' ') + ' | ' + fresh2.join(' '));
   }
+  check('subsync: source line opt-in, subtitle language only by default',
+    appSrc.includes("showSource: false")
+    && appSrc.includes('subSettings.showSource === true')
+    && appSrc.includes("data-sub-show")
+    && appSrc.includes('subShowBoth'));
   check('subv2: sentence split + bounded queue + lag guard in app',
     appSrc.includes('function tinySplitSentences(')
     && appSrc.includes('function tinyEnqueue(')
