@@ -615,13 +615,14 @@ check('subtitles: segment PCM window downsampled to 16kHz for worker',
   && subCtx.decoded.length === 2 && subCtx.decoded[0][0] === 0xff);
 // Settings (2026-12-14): persist + apply; Iran Intl CORS channel
 // shows record/CC/gear.
-ev("subSettings.lang = 'en'; subSettings.output = 'en'; subSettings.size = 'large'; saveSubtitleSettings(); renderSubtitleSettings();");
+ev("subSettings.lang = 'en'; subSettings.target = 'en'; subSettings.size = 'large'; saveSubtitleSettings(); renderSubtitleSettings();");
 check('subtitles: settings persisted to localStorage + size applied',
   JSON.parse(store.get('msat_sub_settings_v1')).lang === 'en'
+  && JSON.parse(store.get('msat_sub_settings_v1')).target === 'en'
   && JSON.parse(store.get('msat_sub_settings_v1')).output === 'en'
   && getEl('subtitleText').style.fontSize === '22px'
   && getEl('subtitleOverlay').dir === 'ltr');
-ev("subSettings.lang = 'auto'; subSettings.output = 'same'; subSettings.size = 'medium'; saveSubtitleSettings(); renderSubtitleSettings();");
+ev("subSettings.lang = 'auto'; subSettings.target = 'same'; subSettings.size = 'medium'; saveSubtitleSettings(); renderSubtitleSettings();");
 check('subtitles: downsample unit (48k -> 16k)',
   ev('subtitleDownsample(new Float32Array(48000).fill(0.1), 48000).length') === 16000);
 subWorker.onmessage({ data: { type: 'result', id: transcribeMsg.id, text: 'این یک زیرنویس آزمایشی است', ms: 10 } });
@@ -734,6 +735,112 @@ check('tinytest: audio lag guard (skip beyond 25s unacked)',
   ev('tinyShouldDropAudio(30, 10)') === false
   && ev('tinyShouldDropAudio(36, 10)') === true
   && ev('tinyShouldDropAudio(10, 10)') === false);
+
+// --- Subtitle v2 (2026-12-30): engine + target language ---
+check('subv2: all 82 TinyTranslate languages, unique, ps+yue included',
+  ev('TT_LANGS.length') === 82 && ev('new Set(TT_LANGS).size') === 82
+  && ev("TT_LANGS.includes('ps') && TT_LANGS.includes('yue') && TT_LANGS.includes('fa')"));
+check('subv2: migration keeps existing users on Whisper + saved output',
+  JSON.stringify(ev("migrateSubSettings({lang:'fa',output:'en',size:'large'}, false)"))
+    === JSON.stringify({ lang: 'fa', engine: 'whisper', target: 'en', size: 'large' })
+  && JSON.stringify(ev("migrateSubSettings({output:'same'}, false)"))
+    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' })
+  && JSON.stringify(ev('migrateSubSettings({}, false)'))
+    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' }));
+check('subv2: migration seeds tinytest users to Telegram + Persian only',
+  JSON.stringify(ev('migrateSubSettings({}, true)'))
+    === JSON.stringify({ lang: 'auto', engine: 'tiny', target: 'fa', size: 'medium' })
+  && ev("migrateSubSettings({output:'same'}, true).target") === 'same'
+  && ev("migrateSubSettings({engine:'whisper',target:'ar'}, true).engine") === 'whisper'
+  && ev("migrateSubSettings({engine:'tiny',target:'xx'}, false).target") === 'same');
+check('subv2: plan — whisper same/English fast path, no tiny worker needed',
+  ev("planSubtitles({lang:'fa',engine:'whisper',target:'same'}, null).translate") === 'none'
+  && ev("planSubtitles({lang:'fa',engine:'whisper',target:'en'}, null).translate") === 'whisper-en'
+  && ev("planSubtitles({lang:'auto',engine:'whisper',target:'en'}, null).detect") === false);
+check('subv2: plan — whisper ASR + TinyTranslate for other targets',
+  JSON.stringify(ev("((p) => [p.asr, p.translate, p.ttSrc, p.ttTgt])(planSubtitles({lang:'en',engine:'whisper',target:'fa'}, null))"))
+    === JSON.stringify(['whisper', 'tiny', 'en', 'fa']));
+check('subv2: plan — telegram engine, target==source skips translation model',
+  JSON.stringify(ev("((p) => [p.asr, p.translate])(planSubtitles({lang:'en',engine:'tiny',target:'fa'}, null))"))
+    === JSON.stringify(['tiny', 'tiny'])
+  && ev("planSubtitles({lang:'fa',engine:'tiny',target:'fa'}, null).translate") === 'none'
+  && ev("planSubtitles({lang:'fa',engine:'tiny',target:'same'}, null).asr") === 'tiny');
+check('subv2: plan — ps has no TinyASR pack, routes Whisper ASR + TinyTranslate',
+  JSON.stringify(ev("((p) => [p.asr, p.translate, p.ttSrc, p.note])(planSubtitles({lang:'ps',engine:'tiny',target:'fa'}, null))"))
+    === JSON.stringify(['whisper', 'tiny', 'ps', 'asr-whisper']));
+check('subv2: plan — auto + telegram/translation detects via tinylid first',
+  ev("planSubtitles({lang:'auto',engine:'tiny',target:'fa'}, null).detect") === true
+  && ev("planSubtitles({lang:'auto',engine:'whisper',target:'fa'}, null).detect") === true
+  && JSON.stringify(ev("((p) => [p.detect, p.asr, p.ttSrc])(planSubtitles({lang:'auto',engine:'tiny',target:'fa'}, 'en'))"))
+    === JSON.stringify([false, 'tiny', 'en'])
+  && ev("planSubtitles({lang:'auto',engine:'tiny',target:'fa'}, 'ps').asr") === 'whisper');
+check('subv2: sentence split handles Arabic/Urdu terminators',
+  ev("tinySplitSentences('مساء الخير؟ أهلا بكم.').sentences.length") === 2);
+ev('renderSubtitleSettings()');
+check('subv2: target select = same + 82 languages, engine select = 2',
+  getEl('subTargetSelect').children.length === 83
+  && getEl('subTargetSelect').children[0].value === 'same'
+  && getEl('subEngineSelect').children.length === 2
+  && String(getEl('subPreloadBtn').textContent).length > 0);
+// Behavior: telegram engine en->fa end to end with fake workers.
+sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+sandbox.fetch = async (url) => {
+  if (String(url).endsWith('/live.m3u8')) return { ok: true, text: async () => '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=400000\nlo.m3u8\n' };
+  if (String(url).endsWith('/lo.m3u8')) return { ok: true, text: async () => '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:10\n#EXTINF:4,\ns10.ts\n' };
+  if (String(url).endsWith('.ts')) return { ok: true, arrayBuffer: async () => sandbox.__tsSeg.buffer.slice(0) };
+  return __subRealFetch(url);
+};
+ev('currentChannel = __subch; currentStreamUrl = __subch.url; hls = null;');
+videoEl.src = sandbox.__subch.url;
+videoEl.paused = false;
+getEl('subEngineSelect').value = 'tiny';
+(getEl('subEngineSelect')._listeners.change || []).forEach((fn) => fn());
+getEl('subLangSelect').value = 'en';
+(getEl('subLangSelect')._listeners.change || []).forEach((fn) => fn());
+getEl('subTargetSelect').value = 'fa';
+(getEl('subTargetSelect')._listeners.change || []).forEach((fn) => fn());
+check('subv2: engine/lang/target selects apply + persist',
+  ev('subSettings.engine') === 'tiny' && ev('subSettings.lang') === 'en'
+  && ev('subSettings.target') === 'fa'
+  && JSON.parse(store.get('msat_sub_settings_v1')).engine === 'tiny'
+  && JSON.parse(store.get('msat_sub_settings_v1')).target === 'fa');
+await ev('toggleSubtitles()');
+const tinyWorker = FakeSubtitleWorker.instances[FakeSubtitleWorker.instances.length - 1];
+check('subv2: CC tap creates tiny worker with en ASR + en->fa translate load',
+  tinyWorker.url.startsWith('tiny-subtitles-worker.js?v=')
+  && tinyWorker.messages.some((m) => m.type === 'load' && m.asr === 'tiny'
+    && m.src === 'en' && m.tt && m.tt.src === 'en' && m.tt.tgt === 'fa')
+  && ev('subState') === 'loading');
+tinyWorker.onmessage({ data: { type: 'ready', cached: true, storage: { store: 'opfs', persisted: true, cachedBytes: 87000000, downloadedBytes: 0, migratedBytes: 0, errors: [] } } });
+for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+check('subv2: ready from storage, status says so, captions on',
+  ev('subState') === 'on'
+  && String(getEl('subStatus').textContent).includes('حافظه'),
+  String(getEl('subStatus').textContent));
+tinyWorker.onmessage({ data: { type: 'asr', committed: 'Good evening and welcome to the news.', partial: '', ackSec: 4 } });
+check('subv2: committed sentence dispatched for translation',
+  tinyWorker.messages.some((m) => m.type === 'translate'
+    && m.text === 'Good evening and welcome to the news.'));
+const trMsg = tinyWorker.messages.find((m) => m.type === 'translate');
+tinyWorker.onmessage({ data: { type: 'translation', id: trMsg.id, text: 'عصر بخیر و به اخبار خوش آمدید.', ms: 200 } });
+check('subv2: Persian caption rendered, overlay RTL',
+  getEl('subtitleText').textContent === 'عصر بخیر و به اخبار خوش آمدید.'
+  && getEl('subtitleOverlay').dir === 'rtl');
+// Target switch mid-captions: clean restart, same worker reused.
+getEl('subTargetSelect').value = 'ar';
+(getEl('subTargetSelect')._listeners.change || []).forEach((fn) => fn());
+check('subv2: target switch restarts pipeline on same worker (en->ar load)',
+  ev('subState') === 'loading'
+  && tinyWorker.messages.some((m) => m.type === 'load' && m.tt && m.tt.tgt === 'ar')
+  && FakeSubtitleWorker.instances[FakeSubtitleWorker.instances.length - 1] === tinyWorker);
+tinyWorker.onmessage({ data: { type: 'ready', cached: false, storage: { store: 'opfs', persisted: true, cachedBytes: 70000000, downloadedBytes: 11000000, migratedBytes: 0, errors: [] } } });
+for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+check('subv2: back on after target switch', ev('subState') === 'on');
+await ev('toggleSubtitles()');
+check('subv2: toggle off clean, worker kept for reuse',
+  ev('subState') === 'off' && tinyWorker.terminated === false);
+ev("subSettings.engine = 'whisper'; subSettings.lang = 'auto'; subSettings.target = 'same'; saveSubtitleSettings(); renderSubtitleSettings();");
+sandbox.fetch = __subRealFetch;
 sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
 
 // --- 2026-12-12 CORS fallback chain (behavior) ---

@@ -169,7 +169,7 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .sub-settings { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
 .sub-settings[hidden] { display: none; }
 .sub-set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; }
-.sub-set-row select { min-width: 150px; height: 36px; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 14px; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); }
+.sub-set-row select { min-width: 150px; max-width: 62%; height: 36px; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 14px; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); }
 .sub-size-btns { display: inline-flex; gap: 6px; }
 .sub-size-btns button { height: 36px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); cursor: pointer; }
 .sub-size-btns button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -270,6 +270,8 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .np-epg { margin: 4px 2px 0; font-size: 13px; color: var(--muted); line-height: 1.7; }
 
 /* Subtitle stage line (2026-12-24): download/receiving/processing/error */
+.sub-preload-btn { height: 36px; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 700; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); cursor: pointer; }
+.sub-preload-btn:disabled { opacity: .55; cursor: default; }
 .sub-status { margin: 8px 2px 0; font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
 .sub-status.error { color: #ff9a9a; }
 

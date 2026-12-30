@@ -170,6 +170,17 @@ const I18N = {
     subSizeSmall: 'کوچک',
     subSizeMedium: 'متوسط',
     subSizeLarge: 'بزرگ',
+    subEngineLabel: 'مدل تشخیص صدا',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'مدل تلگرام',
+    subTargetLabel: 'زبان زیرنویس',
+    subPreload: 'دانلود مدل‌ها',
+    subPreloadReady: 'مدل‌ها آماده‌ان ✓',
+    subDetecting: 'در حال تشخیص زبان شبکه…',
+    subStorageCached: 'مدل از حافظه اومد',
+    subStorageSaved: 'مدل دانلود و ذخیره شد',
+    subStorageNotSaved: 'مدل ذخیره نشد؛ دفعه‌ی بعد دوباره دانلود می‌شه',
+    subDetectFail: 'زبان شبکه تشخیص داده نشد — زبان شبکه رو دستی از تنظیمات زیرنویس انتخاب کن.',
     vlcLabel: 'پخش در VLC',
     proxyLabel: 'پخش با پروکسی',
     nativeFail: 'پخش مستقیم این شبکه نشد — می‌تونی با VLC امتحان کنی یا منبع دیگه رو بزنی.',
@@ -260,6 +271,17 @@ const I18N = {
     subSizeSmall: 'Small',
     subSizeMedium: 'Medium',
     subSizeLarge: 'Large',
+    subEngineLabel: 'Speech model',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'Telegram model',
+    subTargetLabel: 'Caption language',
+    subPreload: 'Download models',
+    subPreloadReady: 'Models ready ✓',
+    subDetecting: 'Detecting channel language…',
+    subStorageCached: 'model loaded from storage',
+    subStorageSaved: 'model downloaded & saved',
+    subStorageNotSaved: 'model could not be saved; it will re-download next time',
+    subDetectFail: 'Could not detect the channel language — pick it manually in caption settings.',
     vlcLabel: 'Play in VLC',
     proxyLabel: 'Play via proxy',
     nativeFail: 'Direct playback failed — try VLC or another source.',
@@ -350,6 +372,17 @@ const I18N = {
     subSizeSmall: '小',
     subSizeMedium: '中',
     subSizeLarge: '大',
+    subEngineLabel: '语音模型',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'Telegram 模型',
+    subTargetLabel: '字幕语言',
+    subPreload: '下载模型',
+    subPreloadReady: '模型已就绪 ✓',
+    subDetecting: '正在检测频道语言…',
+    subStorageCached: '模型已从存储加载',
+    subStorageSaved: '模型已下载并保存',
+    subStorageNotSaved: '模型无法保存；下次将重新下载',
+    subDetectFail: '无法检测频道语言——请在字幕设置中手动选择。',
     vlcLabel: '用 VLC 播放',
     proxyLabel: '通过代理播放',
     nativeFail: '直接播放失败——可以试试 VLC 或其他来源。',
@@ -440,6 +473,17 @@ const I18N = {
     subSizeSmall: 'صغير',
     subSizeMedium: 'متوسط',
     subSizeLarge: 'كبير',
+    subEngineLabel: 'نموذج التعرف على الصوت',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'نموذج تيليجرام',
+    subTargetLabel: 'لغة الترجمة',
+    subPreload: 'تنزيل النماذج',
+    subPreloadReady: 'النماذج جاهزة ✓',
+    subDetecting: 'جارٍ اكتشاف لغة القناة…',
+    subStorageCached: 'حُمّل النموذج من التخزين',
+    subStorageSaved: 'نُزّل النموذج وحُفظ',
+    subStorageNotSaved: 'تعذّر حفظ النموذج؛ سيُعاد تنزيله في المرة القادمة',
+    subDetectFail: 'تعذّر اكتشاف لغة القناة — اخترها يدويًا من إعدادات الترجمة.',
     vlcLabel: 'تشغيل في VLC',
     proxyLabel: 'التشغيل عبر البروكسي',
     nativeFail: 'فشل التشغيل المباشر — جرّب VLC أو مصدرًا آخر.',
@@ -530,6 +574,17 @@ const I18N = {
     subSizeSmall: 'Мелкий',
     subSizeMedium: 'Средний',
     subSizeLarge: 'Крупный',
+    subEngineLabel: 'Модель распознавания',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'Модель Telegram',
+    subTargetLabel: 'Язык субтитров',
+    subPreload: 'Скачать модели',
+    subPreloadReady: 'Модели готовы ✓',
+    subDetecting: 'Определение языка канала…',
+    subStorageCached: 'модель загружена из хранилища',
+    subStorageSaved: 'модель скачана и сохранена',
+    subStorageNotSaved: 'модель не удалось сохранить; в следующий раз скачается снова',
+    subDetectFail: 'Не удалось определить язык канала — выберите его вручную в настройках субтитров.',
     vlcLabel: 'Открыть в VLC',
     proxyLabel: 'Воспроизвести через прокси',
     nativeFail: 'Прямое воспроизведение не удалось — попробуйте VLC или другой источник.',
@@ -610,7 +665,9 @@ const subtitleBtn = document.getElementById('subtitleBtn');
 const subSettingsBtn = document.getElementById('subSettingsBtn');
 const subSettingsPanel = document.getElementById('subSettings');
 const subLangSelect = document.getElementById('subLangSelect');
-const subOutputSelect = document.getElementById('subOutputSelect');
+const subEngineSelect = document.getElementById('subEngineSelect');
+const subTargetSelect = document.getElementById('subTargetSelect');
+const subPreloadBtn = document.getElementById('subPreloadBtn');
 const vlcBtn = document.getElementById('vlcBtn');
 const embedFrame = document.getElementById('embedFrame');
 const subtitleOverlay = document.getElementById('subtitleOverlay');
@@ -1688,8 +1745,6 @@ const SUB_SILENCE_S = 4;
 const SUB_RMS_MIN = 0.0015;
 const SUB_LOAD_IDLE_MS = 90000;
 let subState = 'off'; // 'off' | 'loading' | 'on' | 'error'
-let subWorker = null;
-let subWorkerReady = false;
 let subSession = 0;
 let subJobId = 0;
 let subBusy = false;
@@ -1721,18 +1776,16 @@ let subStageTimer = null;
 let subJobStartedAt = 0;
 let subLastStageText = '';
 
-// --- HIDDEN TEST: English -> Persian live subtitles (2026-12-30) ---
-// Reza: «یه تست مخفی انگلیسی به فارسی روی ماهواره آنلاین بساز».
-// Whisper can only translate TO English, never Persian, so this
-// test swaps the worker for tiny-subtitles-worker.js (TinyASR
-// streaming English ASR + TinyTranslate en->fa, ~83 MB first
-// download, Cache Storage afterwards). Gated behind ?tinytest=1
-// (stored in localStorage so the flag survives navigation;
-// ?tinytest=0 clears it). Flag off: this block never runs, the
-// Whisper worker/path below is byte-identical in behavior, and
-// nothing extra is downloaded or shown. Audio reuses the exact
-// same segment-fetch / tap pipeline; only the windowing differs
-// (streaming 0.5 s chunks at 16 kHz instead of 6-8 s windows).
+// --- Subtitle v2: engine + target language (2026-12-30) ---
+// Reza tested the hidden ?tinytest=1 en->fa build on his iPhone
+// («ببین میاد») and ordered: (1) settings choice of ASR engine
+// — Whisper vs Telegram model (TinyASR); (2) target language
+// from ALL TinyTranslate languages; (3) faster; (4) fix the
+// model re-downloading after leaving the app (storage layer
+// in tiny-subtitles-worker.js: OPFS + Cache fallback).
+// The tinytest flag now only seeds defaults for its users
+// (engine Telegram, target Persian); everyone else keeps
+// Whisper + their saved output. ?tinytest=0 still clears it.
 function tinyFlagDecision(search, stored) {
   const m = /(?:^|[?&])tinytest=([01])(?:&|$)/.exec(String(search || ''));
   if (m) return m[1] === '1' ? 'on-store' : 'off-clear';
@@ -1748,17 +1801,141 @@ const TINY_TEST = (() => {
     return decision === 'on' || decision === 'on-store';
   } catch (e) { return false; }
 })();
+
+// All 82 TinyTranslate languages — authoritative list from
+// upstream models/models.json (fetched + counted 2026-12-30:
+// 83 entries = core + 82 language packs, uniform
+// <lang>.ttpack.gz / <lang>_in / <lang>_out naming).
+const TT_LANGS = ['en', 'ru', 'zh', 'uk', 'uz', 'es', 'ar', 'fa', 'tr', 'de',
+  'fr', 'vi', 'id', 'ko', 'pt', 'it', 'pl', 'he', 'ja', 'sr', 'my', 'ro',
+  'nl', 'cs', 'th', 'el', 'sk', 'bg', 'be', 'hu', 'bn', 'km', 'ms', 'hi',
+  'kk', 'hr', 'az', 'tg', 'am', 'no', 'sv', 'fi', 'da', 'ky', 'hy', 'ca',
+  'bs', 'lt', 'ur', 'mt', 'ka', 'sl', 'mn', 'lv', 'mk', 'af', 'et', 'sq',
+  'ku', 'mr', 'ta', 'te', 'ml', 'si', 'tk', 'kn', 'pa', 'gu', 'or', 'as',
+  'lo', 'is', 'tt', 'ba', 'yue', 'tl', 'gl', 'so', 'cy', 'jv', 'ps', 'ne'];
+// Source languages with a TinyASR pack (HEAD-verified
+// 2026-12-30). Pashto has none upstream (ps.tzf.gz = 404), so
+// ps always routes through Whisper ASR (+ TinyTranslate).
+const TINY_ASR_LANGS = ['fa', 'en', 'ar', 'tr', 'ur'];
+const SUB_LANGS = ['auto', 'fa', 'en', 'ar', 'tr', 'ur', 'ps'];
+const SUB_LANG_NAMES = { fa: 'فارسی', en: 'English', ar: 'العربية', tr: 'Türkçe', ur: 'اردو', ps: 'پښتو / دری' };
+const SUB_SIZES = { small: 14, medium: 17, large: 22 };
+const SUB_RTL_LANGS = new Set(['fa', 'ar', 'ur', 'ps', 'he']);
 const TINY_MAX_QUEUE = 3; // stale sentences are dropped, never lag
 const TINY_MAX_LAG_S = 25; // unacked audio beyond this is skipped
 const TINY_FLUSH_MS = 7000; // untranslated tail with no new commit
-let tinyEnEl = null;
-let tinyPendingText = ''; // committed English not yet translated
+const SUB_RING_MAX_SAMPLES = 12 * 16000; // detection replay buffer
+
+// Settings migration (pure, unit-tested): v1 {lang, output,
+// size} -> v2 {lang, engine, target, size}. Existing users
+// keep Whisper and their output (same -> 'same', en -> 'en');
+// tinytest users with no saved output land on Telegram +
+// Persian, exactly what they tested. Nobody's engine changes
+// silently.
+function migrateSubSettings(saved, tinyFlag) {
+  const s = saved && typeof saved === 'object' ? saved : {};
+  const out = { lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' };
+  if (SUB_LANGS.includes(s.lang)) out.lang = s.lang;
+  if (SUB_SIZES[s.size]) out.size = s.size;
+  if (s.engine === 'tiny' || s.engine === 'whisper') out.engine = s.engine;
+  else if (tinyFlag) out.engine = 'tiny';
+  if (s.target === 'same' || TT_LANGS.includes(s.target)) out.target = s.target;
+  else if (s.output === 'en') out.target = 'en';
+  else if (s.output === 'same') out.target = 'same';
+  else if (tinyFlag) out.target = 'fa';
+  return out;
+}
+
+// Pipeline plan (pure, unit-tested). detectedSrc is the
+// tinylid verdict when channel language is 'auto'.
+// - target == source (or 'same'): no translation model at all.
+// - Whisper + target English: Whisper's own translate task
+//   (fast path, no extra download — the pre-v2 behavior).
+// - Any other target: TinyTranslate src->tgt, whichever ASR.
+// - Telegram engine + ps (or a detected language with no
+//   TinyASR pack): Whisper ASR feeds TinyTranslate; plan.note
+//   says so in the status line instead of failing.
+// - 'auto' + translation/TinyASR needs the source language
+//   first: plan.detect (tinylid in the tiny worker). Whisper
+//   same/English keeps Whisper's own auto-detect, no lid.
+function planSubtitles(settings, detectedSrc) {
+  const tgt = settings.target;
+  const src = settings.lang !== 'auto' ? settings.lang : (detectedSrc || null);
+  const plan = {
+    engine: settings.engine, src, target: tgt, detect: false,
+    asr: 'whisper', translate: 'none', ttSrc: null, ttTgt: null, note: null,
+  };
+  if (!src) {
+    if (settings.engine === 'whisper' && (tgt === 'same' || tgt === 'en')) {
+      plan.translate = tgt === 'en' ? 'whisper-en' : 'none';
+      return plan;
+    }
+    plan.detect = true;
+    plan.asr = settings.engine === 'tiny' ? 'tiny' : 'whisper';
+    if (tgt !== 'same') { plan.translate = 'tiny'; plan.ttTgt = tgt; }
+    return plan;
+  }
+  if (tgt !== 'same' && tgt !== src) {
+    if (settings.engine === 'whisper' && tgt === 'en') {
+      plan.translate = 'whisper-en';
+    } else {
+      plan.translate = 'tiny';
+      plan.ttSrc = src;
+      plan.ttTgt = tgt;
+    }
+  }
+  if (settings.engine === 'tiny') {
+    if (TINY_ASR_LANGS.includes(src)) plan.asr = 'tiny';
+    else plan.note = 'asr-whisper'; // ps / detected lang without a pack
+  }
+  return plan;
+}
+
+// Rough first-download size (MB) for the preload button and
+// the loading status. Exact bytes are reported by the workers
+// during the actual download; cached files download 0.
+function estimatePlanMB(plan, whisperTiny) {
+  let mb = 0;
+  if (plan.asr === 'whisper') mb += whisperTiny ? 40 : 79;
+  if (plan.asr === 'tiny' || plan.detect) mb += 2; // wasm + VAD
+  if (plan.asr === 'tiny') mb += 34; // ASR pack (31-36 MB by language)
+  if (plan.detect) mb += 4; // tinylid
+  if (plan.translate === 'tiny') mb += 25 + 3.4 + 7 + 3.4 + 7.5; // core+src+in+tgt+out
+  return Math.round(mb);
+}
+
+function subLangName(code) {
+  if (SUB_LANG_NAMES[code]) return SUB_LANG_NAMES[code];
+  try {
+    const name = new Intl.DisplayNames([lang], { type: 'language' }).of(code);
+    if (name && name !== code) return name;
+  } catch (e) { /* fallback below */ }
+  return code;
+}
+
+let subPlan = null;
+let subDetectedSrc = null;
+let subDetecting = false;
+let subWhisperWorker = null;
+let subWhisperReady = false;
+let subTinyWorker = null;
+let subTinyReady = false;
+let subTinyConfigKey = null;
+let subPendingReady = new Set();
+let subPreloading = false;
+let subAudioPathOn = false;
+let subRingChunks = [];
+let subRingSamples = 0;
+let subStorageNote = '';
+
+let tinySrcEl = null;
+let tinyPendingText = ''; // committed source not yet translated
 let tinyPartialText = '';
 let tinyQueue = [];
 let tinyTranslating = false;
 let tinyTranslateSeq = 0;
-let tinyCurrentEn = '';
-let tinyLastFa = '';
+let tinyCurrentSrc = '';
+let tinyLastMain = ''; // translated caption (or committed, no-translate)
 let tinyFlushTimer = null;
 let tinyPcmChunks = [];
 let tinyPcmLength = 0;
@@ -1766,16 +1943,17 @@ let tinySentSec = 0;
 let tinyAckSec = 0;
 let tinyLastAckAt = 0;
 let tinyDroppedSec = 0;
+let tinyLastRenderAt = 0;
 
-// Split committed English into sentence-final pieces. A sentence
-// ends at . ! ? … followed by space/end (abbreviations like
-// "U.S." may split early — acceptable for the test). A rest
-// longer than 220 chars is cut at the last space so a run-on
+// Split committed text into sentence-final pieces. A sentence
+// ends at . ! ? … ؟ ۔ । followed by space/end (abbreviations
+// like "U.S." may split early — acceptable). A rest longer
+// than 220 chars is cut at the last space so a run-on
 // sentence cannot stall captions forever.
 function tinySplitSentences(text) {
   const sentences = [];
   let rest = String(text || '');
-  const re = /^\s*([^.!?…]+[.!?…]+["'”’)]*)(?=\s|$)\s*/;
+  const re = /^\s*([^.!?…؟۔।]+[.!?…؟۔।]+["'”’)]*)(?=\s|$)\s*/;
   let m;
   while ((m = re.exec(rest))) {
     if (m[1].trim()) sentences.push(m[1].trim());
@@ -1806,38 +1984,64 @@ function tinyShouldDropAudio(sentSec, ackSec) {
   return sentSec - ackSec > TINY_MAX_LAG_S;
 }
 
-function tinyEnsureEnEl() {
-  if (tinyEnEl || !subtitleOverlay || !subtitleTextEl
-      || typeof document === 'undefined' || !document.createElement) return tinyEnEl;
-  tinyEnEl = document.createElement('span');
-  tinyEnEl.className = 'subtitle-text';
-  tinyEnEl.dir = 'ltr';
-  tinyEnEl.lang = 'en';
-  tinyEnEl.style.fontSize = '13px';
-  tinyEnEl.style.fontWeight = '400';
-  tinyEnEl.style.opacity = '0.88';
-  if (typeof subtitleOverlay.insertBefore === 'function') {
-    subtitleOverlay.insertBefore(tinyEnEl, subtitleTextEl);
-  } else if (typeof subtitleOverlay.appendChild === 'function') {
-    subtitleOverlay.appendChild(tinyEnEl);
-  }
-  return tinyEnEl;
+function planLabel() {
+  if (!subPlan) return '';
+  const engine = subPlan.asr === 'tiny' || subPlan.engine === 'tiny'
+    ? S('subEngineTelegram') : S('subEngineWhisper');
+  const src = subPlan.src || subSettings.lang;
+  const tgt = subPlan.target === 'same' ? src : subPlan.target;
+  return engine + ' · ' + src + '→' + tgt
+    + (subPlan.note === 'asr-whisper' ? ' (ASR: Whisper)' : '');
 }
 
-// Persian caption (main, existing overlay) with the English
-// sentence smaller above it; before the first translation lands,
-// the live English partial shows so the test visibly listens.
-function tinyRenderCaption() {
-  if (!TINY_TEST || subState !== 'on') return;
-  const en = tinyCurrentEn || tinyPartialText;
-  if (!tinyLastFa && !en) return;
-  if (subtitleOverlay) subtitleOverlay.dir = 'rtl';
-  const enEl = tinyEnsureEnEl();
-  if (enEl) {
-    enEl.textContent = en || '';
-    enEl.hidden = !en;
+function tinyEnsureSrcEl() {
+  if (tinySrcEl || !subtitleOverlay || !subtitleTextEl
+      || typeof document === 'undefined' || !document.createElement) return tinySrcEl;
+  tinySrcEl = document.createElement('span');
+  tinySrcEl.className = 'subtitle-text';
+  tinySrcEl.style.fontSize = '13px';
+  tinySrcEl.style.fontWeight = '400';
+  tinySrcEl.style.opacity = '0.88';
+  if (typeof subtitleOverlay.insertBefore === 'function') {
+    subtitleOverlay.insertBefore(tinySrcEl, subtitleTextEl);
+  } else if (typeof subtitleOverlay.appendChild === 'function') {
+    subtitleOverlay.appendChild(tinySrcEl);
   }
-  setSubtitleOverlay(tinyLastFa || en);
+  return tinySrcEl;
+}
+
+// Main caption = translated text (or committed source when no
+// translation); the source sentence rides smaller above it
+// while translating. Partial updates are throttled to ~7/s so
+// streaming ASR cannot thrash the DOM on a phone; committed /
+// translated text renders immediately (force).
+function tinyRenderCaption(force) {
+  if (subState !== 'on' || !subPlan) return;
+  const now = Date.now();
+  if (!force && now - tinyLastRenderAt < 150) return;
+  tinyLastRenderAt = now;
+  const translating = subPlan.translate === 'tiny';
+  const srcText = tinyCurrentSrc || tinyPartialText;
+  const main = translating
+    ? (tinyLastMain || srcText)
+    : [tinyLastMain, tinyPartialText].filter(Boolean).join(' ');
+  if (!main && !srcText) return;
+  const mainLang = subPlan.target === 'same' ? (subPlan.src || '') : subPlan.target;
+  if (subtitleOverlay) {
+    subtitleOverlay.dir = SUB_RTL_LANGS.has(mainLang) ? 'rtl' : 'ltr';
+    subtitleOverlay.lang = mainLang || lang;
+  }
+  const srcEl = tinyEnsureSrcEl();
+  if (srcEl) {
+    const show = translating && !!srcText;
+    srcEl.textContent = show ? srcText : '';
+    srcEl.hidden = !show;
+    if (show) {
+      srcEl.dir = SUB_RTL_LANGS.has(subPlan.src || '') ? 'rtl' : 'ltr';
+      srcEl.lang = subPlan.src || '';
+    }
+  }
+  setSubtitleOverlay(main || srcText);
 }
 
 function tinyClearState() {
@@ -1845,27 +2049,28 @@ function tinyClearState() {
   tinyPartialText = '';
   tinyQueue = [];
   tinyTranslating = false;
-  tinyCurrentEn = '';
-  tinyLastFa = '';
+  tinyCurrentSrc = '';
+  tinyLastMain = '';
   tinyPcmChunks = [];
   tinyPcmLength = 0;
   tinySentSec = 0;
   tinyAckSec = 0;
   tinyDroppedSec = 0;
   if (tinyFlushTimer) { clearTimeout(tinyFlushTimer); tinyFlushTimer = null; }
-  if (tinyEnEl) { tinyEnEl.textContent = ''; tinyEnEl.hidden = true; }
+  if (tinySrcEl) { tinySrcEl.textContent = ''; tinySrcEl.hidden = true; }
 }
 
 function tinyDispatchTranslation() {
-  if (!TINY_TEST || tinyTranslating || !tinyQueue.length || !subWorker) return;
+  if (!subPlan || subPlan.translate !== 'tiny' || tinyTranslating
+      || !tinyQueue.length || !subTinyWorker) return;
   const sentence = tinyQueue.shift();
   tinyTranslating = true;
-  tinyCurrentEn = sentence;
+  tinyCurrentSrc = sentence;
   const id = ++tinyTranslateSeq;
-  setSubStatus(S('subStageProcessing') + ' · tinytest en→fa');
-  tinyRenderCaption();
+  setSubStatus(S('subStageProcessing') + ' · ' + planLabel());
+  tinyRenderCaption(true);
   try {
-    subWorker.postMessage({ type: 'translate', id, text: sentence });
+    subTinyWorker.postMessage({ type: 'translate', id, text: sentence });
   } catch (e) {
     tinyTranslating = false;
     failSubtitles('subtitleFail', true, true, e && e.message);
@@ -1887,6 +2092,30 @@ function tinyArmFlushTimer(session) {
   }, TINY_FLUSH_MS);
 }
 
+// Committed source text from either ASR (TinyASR stream or a
+// Whisper window): queue sentences for translation, or show
+// directly when no translation is needed.
+function tinyHandleCommitted(delta, session) {
+  if (!subPlan) return;
+  if (subPlan.translate !== 'tiny') {
+    const text = String(delta || '').trim();
+    if (!text) return;
+    tinyLastMain = (tinyLastMain ? tinyLastMain + ' ' : '') + text;
+    if (tinyLastMain.length > 220) tinyLastMain = tinyLastMain.slice(-220);
+    tinyRenderCaption(true);
+    return;
+  }
+  tinyPendingText += (tinyPendingText && !/^\s/.test(delta)
+    && !/^[.!?…,;:؟۔]/.test(delta) ? ' ' : '') + delta;
+  const split = tinySplitSentences(tinyPendingText);
+  tinyPendingText = split.rest;
+  for (const sentence of split.sentences) {
+    tinyEnqueue(tinyQueue, sentence, TINY_MAX_QUEUE);
+  }
+  if (split.sentences.length) tinyDispatchTranslation();
+  tinyArmFlushTimer(session);
+}
+
 function handleTinyAsr(msg, session) {
   if (session !== subSession || subState !== 'on') return;
   if (typeof msg.ackSec === 'number' && msg.ackSec >= tinyAckSec) {
@@ -1897,32 +2126,21 @@ function handleTinyAsr(msg, session) {
     tinyPendingText = '';
     tinyPartialText = '';
     tinyQueue = [];
-    tinyCurrentEn = '';
-    tinyLastFa = '';
+    tinyCurrentSrc = '';
+    tinyLastMain = '';
     tinySentSec = 0;
     tinyAckSec = 0;
     return;
   }
-  if (msg.committed) {
-    const delta = String(msg.committed);
-    tinyPendingText += (tinyPendingText && !/^\s/.test(delta)
-      && !/^[.!?…,;:]/.test(delta) ? ' ' : '') + delta;
-    const split = tinySplitSentences(tinyPendingText);
-    tinyPendingText = split.rest;
-    for (const sentence of split.sentences) {
-      tinyEnqueue(tinyQueue, sentence, TINY_MAX_QUEUE);
-    }
-    if (split.sentences.length) tinyDispatchTranslation();
-    tinyArmFlushTimer(session);
-  }
+  if (msg.committed) tinyHandleCommitted(String(msg.committed), session);
   if (typeof msg.partial === 'string') {
     tinyPartialText = msg.partial;
     if (!tinyTranslating) {
       const lag = Math.max(0, Math.round(tinySentSec - tinyAckSec));
-      setSubStatus(S('subStageAudio') + ' · tinytest en→fa'
+      setSubStatus(S('subStageAudio') + ' · ' + planLabel()
         + (lag > 3 ? ' (lag ' + num(lag) + 's)' : ''));
     }
-    tinyRenderCaption();
+    tinyRenderCaption(false);
   }
 }
 
@@ -1930,13 +2148,13 @@ function handleTinyTranslation(msg, session, isPartial) {
   if (session !== subSession || subState !== 'on') return;
   if (msg.id !== tinyTranslateSeq) return; // stale sentence
   if (msg.text) {
-    tinyLastFa = String(msg.text);
-    tinyRenderCaption();
+    tinyLastMain = String(msg.text);
+    tinyRenderCaption(!isPartial);
   }
   if (isPartial) return;
   tinyTranslating = false;
   if (typeof msg.ms === 'number') {
-    setSubStatus(S('subStageAudio') + ' · tinytest en→fa · '
+    setSubStatus(S('subStageAudio') + ' · ' + planLabel() + ' · '
       + num(msg.ms) + 'ms');
   }
   tinyDispatchTranslation();
@@ -1946,20 +2164,25 @@ function handleTinyTranslationError(msg, session) {
   if (session !== subSession || subState !== 'on') return;
   if (msg.id !== tinyTranslateSeq) return;
   tinyTranslating = false;
-  // One failed sentence must not kill the test; say so, move on.
-  setSubStatus(S('subStageError') + 'tinytest translate: '
+  // One failed sentence must not kill captions; say so, move on.
+  setSubStatus(S('subStageError') + 'translate: '
     + String(msg.message || 'failed').slice(0, 120), true);
   tinyDispatchTranslation();
 }
 
 // Streaming audio for the tiny worker: accumulate ~0.5 s, send
-// 16 kHz PCM immediately (no Whisper windows/overlap). If the
-// worker falls more than TINY_MAX_LAG_S behind (slow phone),
-// incoming audio is skipped until it catches up — captions jump
-// back to live instead of drifting minutes behind. A worker that
-// stops acking entirely for 60 s is declared hung, with reason.
+// 16 kHz PCM immediately (no Whisper windows/overlap; chunk
+// size bench 2026-12-30: 0.25-2 s all ~same throughput, 0.5 s
+// keeps latency low). While detecting the channel language,
+// audio goes to tinylid AND a 12 s ring buffer that is
+// replayed into the ASR session once it loads, so the first
+// sentences are not lost. If the worker falls more than
+// TINY_MAX_LAG_S behind (slow phone), incoming audio is
+// skipped until it catches up. A worker that stops acking
+// entirely for 60 s is declared hung, with reason.
 function tinyHandlePcm(chunk, rate) {
-  if (subState !== 'on' || !subWorker || !subWorkerReady) return;
+  if (!subTinyWorker) return;
+  if (subState !== 'on' && !subDetecting) return;
   tinyPcmChunks.push(chunk);
   tinyPcmLength += chunk.length;
   if (tinyPcmLength < rate / 2) return;
@@ -1970,24 +2193,54 @@ function tinyHandlePcm(chunk, rate) {
   tinyPcmLength = 0;
   const audio = subtitleDownsample(joined, rate, false);
   const durSec = audio.length / SUB_TARGET_RATE;
+  if (subDetecting) {
+    subRingChunks.push(audio.slice());
+    subRingSamples += audio.length;
+    while (subRingSamples > SUB_RING_MAX_SAMPLES && subRingChunks.length > 1) {
+      subRingSamples -= subRingChunks.shift().length;
+    }
+    try {
+      subTinyWorker.postMessage({ type: 'audio', x: audio }, [audio.buffer]);
+    } catch (e) {
+      failSubtitles('subtitleFail', true, true, e && e.message);
+    }
+    return;
+  }
+  if (!subTinyReady) return;
   if (tinyShouldDropAudio(tinySentSec, tinyAckSec)) {
     tinyDroppedSec += durSec;
     if (tinyLastAckAt && Date.now() - tinyLastAckAt > 60000) {
       failSubtitles('subtitleFail', true, true,
-        'tinytest worker hung (no ack for 60s, lag '
+        'tiny worker hung (no ack for 60s, lag '
         + Math.round(tinySentSec - tinyAckSec) + 's)');
       return;
     }
-    setSubStatus(S('subStageProcessing') + ' · tinytest lag '
+    setSubStatus(S('subStageProcessing') + ' · lag '
       + num(Math.round(tinySentSec - tinyAckSec)) + 's, skipping audio…', true);
     return;
   }
   try {
-    subWorker.postMessage({ type: 'audio', x: audio }, [audio.buffer]);
+    subTinyWorker.postMessage({ type: 'audio', x: audio }, [audio.buffer]);
     tinySentSec += durSec;
   } catch (e) {
     failSubtitles('subtitleFail', true, true, e && e.message);
   }
+}
+
+function replayRingBuffer() {
+  if (!subRingChunks.length || !subTinyWorker || !subPlan || subPlan.asr !== 'tiny') {
+    subRingChunks = [];
+    subRingSamples = 0;
+    return;
+  }
+  for (const audio of subRingChunks) {
+    try {
+      subTinyWorker.postMessage({ type: 'audio', x: audio }, [audio.buffer]);
+      tinySentSec += audio.length / SUB_TARGET_RATE;
+    } catch (e) { break; }
+  }
+  subRingChunks = [];
+  subRingSamples = 0;
 }
 
 // Visible stage line under the player (2026-12-24 round 2):
@@ -2019,45 +2272,58 @@ function subtitleModelId() {
 }
 function subtitleWindowS() { return subtitleModelId().endsWith('tiny') ? 6 : SUB_WINDOW_S; }
 
-// Subtitle settings (2026-12-14, Reza): channel language
-// (auto-detect default — forced 'fa' garbled English channels),
-// output (same language, or Whisper translate-to-English; no
-// free in-browser model translates INTO Persian, so that is
-// not offered), caption size. Persisted; language/output apply
-// to the next audio window, size immediately.
+// Subtitle settings (2026-12-14 gear; v2 2026-12-30): channel
+// language (auto-detect default), ASR engine (Whisper /
+// Telegram model), target caption language (same as channel,
+// or any of the 82 TinyTranslate languages), caption size.
+// Persisted under the v1 key; migrateSubSettings upgrades the
+// shape without changing existing users' engine/output. The
+// legacy `output` field is still written for downgrade compat.
 const SUB_SETTINGS_KEY = 'msat_sub_settings_v1';
-const SUB_LANGS = ['auto', 'fa', 'en', 'ar', 'tr', 'ur', 'ps'];
-const SUB_LANG_NAMES = { fa: 'فارسی', en: 'English', ar: 'العربية', tr: 'Türkçe', ur: 'اردو', ps: 'پښتو / دری' };
-const SUB_SIZES = { small: 14, medium: 17, large: 22 };
-let subSettings = { lang: 'auto', output: 'same', size: 'medium' };
+let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' };
 try {
-  const saved = JSON.parse(localStorage.getItem(SUB_SETTINGS_KEY) || '{}');
-  if (SUB_LANGS.includes(saved.lang)) subSettings.lang = saved.lang;
-  if (saved.output === 'en' || saved.output === 'same') subSettings.output = saved.output;
-  if (SUB_SIZES[saved.size]) subSettings.size = saved.size;
+  subSettings = migrateSubSettings(
+    JSON.parse(localStorage.getItem(SUB_SETTINGS_KEY) || '{}'), TINY_TEST);
 } catch (e) { /* defaults */ }
 
 function saveSubtitleSettings() {
-  try { localStorage.setItem(SUB_SETTINGS_KEY, JSON.stringify(subSettings)); } catch (e) { /* in-memory */ }
+  try {
+    localStorage.setItem(SUB_SETTINGS_KEY, JSON.stringify({
+      ...subSettings,
+      output: subSettings.target === 'en' ? 'en' : 'same',
+    }));
+  } catch (e) { /* in-memory */ }
 }
 
 function applySubtitleSettings() {
   if (subtitleTextEl) subtitleTextEl.style.fontSize = SUB_SIZES[subSettings.size] + 'px';
-  if (subtitleOverlay) {
-    const ltr = !TINY_TEST && (subSettings.output === 'en' || subSettings.lang === 'en' || subSettings.lang === 'tr');
-    subtitleOverlay.dir = ltr ? 'ltr' : 'rtl';
+  if (subtitleOverlay && subState !== 'on') {
+    const mainLang = subSettings.target === 'same'
+      ? subSettings.lang : subSettings.target;
+    subtitleOverlay.dir = SUB_RTL_LANGS.has(mainLang) ? 'rtl' : 'ltr';
   }
 }
 
 function renderSubtitleSettings() {
   if (subSettingsBtn) setBtnName(subSettingsBtn, S('subtitleSettings'));
   if (!subSettingsPanel) return;
-  const langLabel = document.getElementById('subLangLabel');
-  const outLabel = document.getElementById('subOutputLabel');
-  const sizeLabel = document.getElementById('subSizeLabel');
-  if (langLabel) langLabel.textContent = S('subLangLabel');
-  if (outLabel) outLabel.textContent = S('subOutputLabel');
-  if (sizeLabel) sizeLabel.textContent = S('subSizeLabel');
+  const labels = ['subEngineLabel', 'subLangLabel', 'subTargetLabel', 'subSizeLabel'];
+  for (const id of labels) {
+    const key = id;
+    const el = document.getElementById(id);
+    if (el) el.textContent = S(key);
+  }
+  if (subEngineSelect) {
+    subEngineSelect.innerHTML = '';
+    [['whisper', S('subEngineWhisper')], ['tiny', S('subEngineTelegram')]]
+      .forEach(([value, text]) => {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = text;
+        subEngineSelect.appendChild(opt);
+      });
+    subEngineSelect.value = subSettings.engine;
+  }
   if (subLangSelect) {
     subLangSelect.innerHTML = '';
     SUB_LANGS.forEach((code) => {
@@ -2068,22 +2334,56 @@ function renderSubtitleSettings() {
     });
     subLangSelect.value = subSettings.lang;
   }
-  if (subOutputSelect) {
-    subOutputSelect.innerHTML = '';
-    [['same', S('subOutputSame')], ['en', S('subOutputEn')]].forEach(([value, text]) => {
+  if (subTargetSelect) {
+    subTargetSelect.innerHTML = '';
+    const same = document.createElement('option');
+    same.value = 'same';
+    same.textContent = S('subOutputSame');
+    subTargetSelect.appendChild(same);
+    // Common targets pinned first, the rest sorted by their
+    // name in the UI language (Intl.DisplayNames, code
+    // fallback). Native select: usable on mobile + TV D-pad.
+    const pinned = ['fa', 'en', 'ar', 'tr', 'ur', 'ps'];
+    const rest = TT_LANGS.filter((c) => !pinned.includes(c))
+      .sort((a, b) => subLangName(a).localeCompare(subLangName(b), lang));
+    for (const code of [...pinned, ...rest]) {
       const opt = document.createElement('option');
-      opt.value = value;
-      opt.textContent = text;
-      subOutputSelect.appendChild(opt);
-    });
-    subOutputSelect.value = subSettings.output;
+      opt.value = code;
+      opt.textContent = subLangName(code);
+      subTargetSelect.appendChild(opt);
+    }
+    subTargetSelect.value = subSettings.target;
   }
   subSettingsPanel.querySelectorAll('[data-sub-size]').forEach((btn) => {
     btn.textContent = S('subSize' + btn.dataset.subSize[0].toUpperCase() + btn.dataset.subSize.slice(1));
     btn.classList.toggle('on', btn.dataset.subSize === subSettings.size);
     btn.setAttribute('aria-pressed', btn.dataset.subSize === subSettings.size ? 'true' : 'false');
   });
+  if (subPreloadBtn) {
+    const plan = planSubtitles(subSettings, subDetectedSrc);
+    const ready = planWorkersReady(plan);
+    subPreloadBtn.disabled = subPreloading || subState === 'loading';
+    subPreloadBtn.textContent = ready
+      ? S('subPreloadReady')
+      : S('subPreload') + ' (~' + num(estimatePlanMB(plan, subtitleModelId().endsWith('tiny')))
+        + ' MB)';
+  }
   applySubtitleSettings();
+}
+
+// Are the workers this plan needs already loaded (same
+// session)? Drives the preload button + instant restart.
+function planWorkersReady(plan) {
+  if (plan.detect) return false;
+  if (plan.asr === 'whisper' && !subWhisperReady) return false;
+  const needsTiny = plan.asr === 'tiny' || plan.translate === 'tiny';
+  if (needsTiny && (!subTinyReady || subTinyConfigKey !== tinyConfigKey(plan))) return false;
+  return true;
+}
+
+function tinyConfigKey(plan) {
+  return [plan.asr, plan.src || '', plan.translate === 'tiny'
+    ? plan.ttSrc + '>' + plan.ttTgt : ''].join('|');
 }
 
 function subtitleSupported() {
@@ -2210,22 +2510,46 @@ function stopSubtitleCapture() {
   // connected; it carries the audible channel audio.
 }
 
+function stopSubtitleAudioPath() {
+  stopSubtitleCapture();
+  stopSubtitleSegments();
+  subAudioPathOn = false;
+}
+
+function startSubtitleAudioPath() {
+  if (subAudioPathOn) return;
+  subAudioPathOn = true;
+  if (subtitleSegmentMode()) startSubtitleSegments();
+  else connectSubtitleCapture();
+}
+
+function terminateSubtitleWorkers() {
+  for (const w of [subWhisperWorker, subTinyWorker]) {
+    if (w) { try { w.terminate(); } catch (e) { /* already gone */ } }
+  }
+  subWhisperWorker = null;
+  subWhisperReady = false;
+  subTinyWorker = null;
+  subTinyReady = false;
+  subTinyConfigKey = null;
+}
+
 function failSubtitles(messageKey, terminateWorker, restoreReload = true, detail = '') {
   subSession++;
   subState = 'error';
   subBusy = false;
-  if (TINY_TEST) tinyClearState();
+  subDetecting = false;
+  subPreloading = false;
+  subPendingReady = new Set();
+  tinyClearState();
+  subRingChunks = [];
+  subRingSamples = 0;
   clearSubtitleTimers();
-  stopSubtitleCapture();
-  stopSubtitleSegments();
+  stopSubtitleAudioPath();
   // Subtitles are not running: the element goes back to plain
   // (non-CORS-mode) loading, exactly as before the tap.
   restoreSubtitleHlsForce(restoreReload);
-  if (terminateWorker && subWorker) {
-    try { subWorker.terminate(); } catch (e) { /* already gone */ }
-    subWorker = null;
-    subWorkerReady = false;
-  }
+  if (terminateWorker) terminateSubtitleWorkers();
   // Overlay only — the same text under the player too was the
   // duplicated error in Reza's screenshot. Status goes back to
   // the playing channel; the video itself keeps playing.
@@ -2234,6 +2558,7 @@ function failSubtitles(messageKey, terminateWorker, restoreReload = true, detail
   setSubStatus(S('subStageError') + S(messageKey) + (detail ? ' (' + String(detail).slice(0, 160) + ')' : ''), true);
   if (currentChannel) setStatus(S('nowPlaying') + currentChannel.name);
   updateSubtitleBtn();
+  renderSubtitleSettings();
 }
 
 function stopSubtitles(restoreReload = true) {
@@ -2241,43 +2566,38 @@ function stopSubtitles(restoreReload = true) {
   subSession++;
   subState = 'off';
   subBusy = false;
-  if (TINY_TEST) {
-    if (subWorker && subWorkerReady) {
-      try { subWorker.postMessage({ type: 'stop' }); } catch (e) { /* gone */ }
-    }
-    tinyClearState();
+  subDetecting = false;
+  subPreloading = false;
+  subPendingReady = new Set();
+  if (subTinyWorker && subTinyReady) {
+    try { subTinyWorker.postMessage({ type: 'stop' }); } catch (e) { /* gone */ }
   }
+  tinyClearState();
+  subRingChunks = [];
+  subRingSamples = 0;
   clearSubtitleTimers();
-  stopSubtitleCapture();
-  stopSubtitleSegments();
+  stopSubtitleAudioPath();
   restoreSubtitleHlsForce(restoreReload);
-  if (wasLoading && subWorker) {
+  if (wasLoading) {
     // Tapping again during the model download cancels it; a
-    // later tap starts a fresh worker (browser cache keeps any
-    // files that already arrived).
-    try { subWorker.terminate(); } catch (e) { /* already gone */ }
-    subWorker = null;
-    subWorkerReady = false;
+    // later tap starts fresh workers (stored models survive).
+    terminateSubtitleWorkers();
   }
   setSubtitleOverlay(null);
   clearSubStageTimer();
   setSubStatus(null);
   if (currentChannel) setStatus(S('nowPlaying') + currentChannel.name);
   updateSubtitleBtn();
+  renderSubtitleSettings();
 }
 
 // Called from play() / cycleQuality() BEFORE the new stream
 // loads: captions keep running across channel changes (the
 // audio graph is per-element, not per-channel), but buffered
 // audio and the silence verdict belong to the old channel and
-// must not leak into the new one. The hls.js force flag is
-// decided here too, while it can still take effect on the
-// upcoming load with no extra reload: kept/set for a CORS-known
-// channel on the native-first path (Apple/Safari), cleared
-// otherwise — a known no-CORS channel gets the honest message
-// immediately instead of after a silence verdict.
-// (currentChannel is already the new channel when play() calls
-// this.)
+// must not leak into the new one. With channel language
+// 'auto' + a detect plan, the new channel gets a fresh
+// tinylid verdict via a clean pipeline restart.
 function onSubtitleChannelChange() {
   resetSubtitleBuffer();
   subSilenceSamples = 0;
@@ -2286,22 +2606,20 @@ function onSubtitleChannelChange() {
   subLastAdvanceAt = Date.now();
   if (subState === 'loading' || subState === 'on') {
     if (!subtitleCorsKnown() || channelEmbedUrl(currentChannel)) {
-      // play() is about to load the new channel itself: clear the
-      // force flag, no reload from here.
       subForceHls = false;
       failSubtitles('subtitleNoAudio', false, false);
       return;
     }
     subForceHls = false;
-    if (TINY_TEST && subWorker && subWorkerReady) {
-      // New channel: fresh ASR session, old sentences dropped.
-      tinyClearState();
-      try { subWorker.postMessage({ type: 'reset' }); } catch (e) { /* gone */ }
+    if (subSettings.lang === 'auto' && subPlan && (subPlan.detect || subDetectedSrc)) {
+      restartSubtitles();
+      return;
     }
-    // Apple segment path: restart fetching for the new channel
-    // once it is playing; the video load itself is untouched.
-    if (subtitleSegmentMode() && subState === 'on') startSubtitleSegments();
-    else if (subtitleSegmentMode()) stopSubtitleSegments();
+    tinyClearState();
+    if (subTinyWorker && subTinyReady && subPlan && subPlan.asr === 'tiny') {
+      try { subTinyWorker.postMessage({ type: 'reset' }); } catch (e) { /* gone */ }
+    }
+    if (subAudioPathOn && subtitleSegmentMode()) startSubtitleSegments();
   }
   if (subState === 'on') setSubtitleOverlay(null);
   else if (subState === 'error') {
@@ -2314,14 +2632,14 @@ function onSubtitleChannelChange() {
 function armSubtitleLoadTimer(session) {
   if (subLoadTimer) clearTimeout(subLoadTimer);
   subLoadTimer = setTimeout(() => {
-    if (session === subSession && subState === 'loading') {
+    if (session === subSession && (subState === 'loading' || subPreloading)) {
       failSubtitles('subtitleLoadFail', true);
     }
   }, SUB_LOAD_IDLE_MS);
 }
 
 function handleSubtitleProgress(msg, session) {
-  if (session !== subSession || subState !== 'loading') return;
+  if (session !== subSession || (subState !== 'loading' && !subPreloading)) return;
   if (msg.file && typeof msg.loaded === 'number' && typeof msg.total === 'number' && msg.total > 0) {
     subProgressFiles.set(msg.file, { loaded: msg.loaded, total: msg.total });
     let loaded = 0;
@@ -2335,16 +2653,16 @@ function handleSubtitleProgress(msg, session) {
   // Download progress lives on the CC button only — no text
   // over the video (Reza, 2026-12-14).
   updateSubtitleBtn();
-  setSubStatus(S('subStageLoading') + ' ' + num(subProgressPct) + (RTL_LANGS.has(lang) ? '٪' : '%')
-    + (TINY_TEST ? ' · tinytest en→fa' : ''));
+  setSubStatus(S('subStageLoading') + ' ' + num(subProgressPct)
+    + (RTL_LANGS.has(lang) ? '٪' : '%') + ' · ' + planLabel());
   armSubtitleLoadTimer(session);
 }
 
 function dispatchSubtitleAudio(audio) {
-  if (!subWorker || !subWorkerReady) return;
+  if (!subWhisperWorker || !subWhisperReady || !subPlan) return;
   subBusy = true;
   subJobStartedAt = Date.now();
-  setSubStatus(S('subStageProcessing'));
+  setSubStatus(S('subStageProcessing') + ' · ' + planLabel());
   clearSubStageTimer();
   subStageTimer = setInterval(() => {
     if (subState !== 'on' || !subBusy) { clearSubStageTimer(); return; }
@@ -2358,10 +2676,10 @@ function dispatchSubtitleAudio(audio) {
   }, 5000);
   const id = ++subJobId;
   try {
-    subWorker.postMessage({
+    subWhisperWorker.postMessage({
       type: 'transcribe', id, audio,
-      language: subSettings.lang,
-      task: subSettings.output === 'en' ? 'translate' : 'transcribe',
+      language: subPlan.src || subSettings.lang,
+      task: subPlan.translate === 'whisper-en' ? 'translate' : 'transcribe',
     }, [audio.buffer]);
   } catch (e) {
     subBusy = false;
@@ -2372,19 +2690,30 @@ function dispatchSubtitleAudio(audio) {
 function handleSubtitleResult(msg, session) {
   subBusy = false;
   clearSubStageTimer();
-  if (session !== subSession || subState !== 'on') return;
+  if (session !== subSession || subState !== 'on' || !subPlan) return;
   const text = String(msg.text || '').trim();
-  if (text) {
+  if (text && subPlan.translate === 'tiny') {
+    // Whisper ASR + TinyTranslate: source sentence small
+    // above, translation as the main caption.
+    tinyPartialText = '';
+    tinyHandleCommitted(text, session);
+  } else if (text) {
+    if (tinySrcEl) { tinySrcEl.textContent = ''; tinySrcEl.hidden = true; }
+    if (subtitleOverlay) {
+      const mainLang = subPlan.target === 'same'
+        ? (subPlan.src || subSettings.lang) : subPlan.target;
+      subtitleOverlay.dir = SUB_RTL_LANGS.has(mainLang) ? 'rtl' : 'ltr';
+      subtitleOverlay.lang = mainLang === 'auto' ? lang : mainLang;
+    }
     setSubtitleOverlay(text);
     if (subCaptionTimer) clearTimeout(subCaptionTimer);
     subCaptionTimer = setTimeout(() => {
       if (subState === 'on') setSubtitleOverlay(null);
     }, 12000);
+    setSubStatus(S('subStageAudio') + ' · ' + planLabel());
   } else {
-    setSubtitleOverlay(null);
     setSubStatus(S('subStageEmpty'));
   }
-  if (text) setSubStatus(null);
   if (subPendingAudio) {
     const next = subPendingAudio;
     subPendingAudio = null;
@@ -2392,50 +2721,223 @@ function handleSubtitleResult(msg, session) {
   }
 }
 
-function ensureSubtitleWorker(session) {
-  if (subWorker) return subWorker;
-  const worker = new Worker(TINY_TEST ? 'tiny-subtitles-worker.js?v=50' : 'subtitles-worker.js?v=50', { type: 'module' });
-  subWorker = worker;
+// Storage verdict from the tiny worker, in the status line:
+// no silent re-downloads, no silent save failures.
+function storageNoteText(storage) {
+  if (!storage) return '';
+  const mb = (b) => num(Math.max(1, Math.round(b / 1048576))) + ' MB';
+  if (storage.errors && storage.errors.some((e) => e.startsWith('not-stored'))) {
+    return S('subStorageNotSaved');
+  }
+  if (storage.downloadedBytes > 0) {
+    return S('subStorageSaved') + ' (' + mb(storage.downloadedBytes) + ')';
+  }
+  if (storage.cachedBytes > 0) {
+    return S('subStorageCached') + ' (' + mb(storage.cachedBytes) + ')';
+  }
+  return '';
+}
+
+function maybeFinishSubtitleLoad(session) {
+  if (session !== subSession || subPendingReady.size > 0) return;
+  if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
+  subProgressPct = 100;
+  if (subPreloading) {
+    subPreloading = false;
+    setSubStatus(S('subPreloadReady') + ' · ' + planLabel()
+      + (subStorageNote ? ' · ' + subStorageNote : ''));
+    renderSubtitleSettings();
+    return;
+  }
+  if (subState !== 'loading') return;
+  subState = 'on';
+  tinyLastAckAt = Date.now();
+  startSubtitleAudioPath();
+  replayRingBuffer();
+  setSubStatus(S('subStageAudio') + ' · ' + planLabel()
+    + (subStorageNote ? ' · ' + subStorageNote : ''));
+  setSubtitleOverlay(null);
+  updateSubtitleBtn();
+  renderSubtitleSettings();
+}
+
+function ensureWhisperWorker() {
+  if (subWhisperWorker) return subWhisperWorker;
+  const worker = new Worker('subtitles-worker.js?v=51', { type: 'module' });
+  subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
+    const session = subSession;
     if (msg.type === 'progress') {
       handleSubtitleProgress(msg, session);
     } else if (msg.type === 'ready') {
-      subWorkerReady = true;
-      if (session !== subSession || subState !== 'loading') return;
-      if (subLoadTimer) { clearTimeout(subLoadTimer); subLoadTimer = null; }
-      subState = 'on';
-      subProgressPct = 100;
-      if (TINY_TEST) {
-        tinyClearState();
-        tinyLastAckAt = Date.now();
-        try { worker.postMessage({ type: 'reset' }); } catch (e) { /* gone */ }
-      }
-      if (subtitleSegmentMode()) startSubtitleSegments();
-      else connectSubtitleCapture();
-      setSubStatus(S('subStageAudio') + (TINY_TEST ? ' · tinytest en→fa' + (msg.cached ? ' (cached)' : '') : ''));
-      setSubtitleOverlay(null);
-      updateSubtitleBtn();
+      subWhisperReady = true;
+      subPendingReady.delete('whisper');
+      maybeFinishSubtitleLoad(session);
     } else if (msg.type === 'result') {
       handleSubtitleResult(msg, session);
-    } else if (TINY_TEST && msg.type === 'asr') {
-      handleTinyAsr(msg, session);
-    } else if (TINY_TEST && msg.type === 'translation') {
-      handleTinyTranslation(msg, session, false);
-    } else if (TINY_TEST && msg.type === 'translation-partial') {
-      handleTinyTranslation(msg, session, true);
-    } else if (TINY_TEST && msg.type === 'translation-error') {
-      handleTinyTranslationError(msg, session);
     } else if (msg.type === 'error') {
-      if (session !== subSession) return;
-      failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail', true, true, msg.message || msg.stage);
+      if (subState !== 'loading' && subState !== 'on' && !subPreloading) return;
+      failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail',
+        true, true, msg.message || msg.stage);
     }
   };
   worker.onerror = (ev) => {
-    if (session !== subSession) return;
-    failSubtitles(subWorkerReady ? 'subtitleFail' : 'subtitleLoadFail', true, true, (ev && ev.message) || 'worker error');
+    if (subState !== 'loading' && subState !== 'on' && !subPreloading) return;
+    failSubtitles(subWhisperReady ? 'subtitleFail' : 'subtitleLoadFail',
+      true, true, (ev && ev.message) || 'worker error');
   };
   return worker;
+}
+
+function ensureTinyWorker() {
+  if (subTinyWorker) return subTinyWorker;
+  const worker = new Worker('tiny-subtitles-worker.js?v=51', { type: 'module' });
+  subTinyWorker = worker;
+  worker.onmessage = (event) => {
+    const msg = event.data || {};
+    const session = subSession;
+    if (msg.type === 'progress') {
+      handleSubtitleProgress(msg, session);
+    } else if (msg.type === 'detecting') {
+      if (session !== subSession) return;
+      subStorageNote = storageNoteText(msg.storage);
+      setSubStatus(S('subDetecting') + ' · ' + planLabel());
+      armSubtitleLoadTimer(session);
+    } else if (msg.type === 'detected') {
+      if (session !== subSession || !subDetecting) return;
+      subDetecting = false;
+      subDetectedSrc = msg.lang;
+      const plan = planSubtitles(subSettings, subDetectedSrc);
+      if (plan.translate === 'tiny' && !TT_LANGS.includes(plan.ttSrc)) {
+        failSubtitles('subDetectFail', false, true,
+          'detected ' + msg.lang + ' (' + msg.prob + '), no translation pack');
+        return;
+      }
+      subPlan = plan;
+      setSubStatus(S('subStageLoading') + ' · ' + planLabel()
+        + ' (' + msg.lang + ' ' + num(Math.round(msg.prob * 100)) + '%)');
+      loadPlanWorkers(session);
+    } else if (msg.type === 'ready') {
+      // A ready for a superseded config (settings changed
+      // mid-download; worker queues the new load) must not
+      // finish this pipeline.
+      if (subPlan && !subPlan.detect && msg.configKey
+          && msg.configKey !== tinyConfigKey(subPlan)) return;
+      subTinyReady = true;
+      if (subPlan && !subPlan.detect) subTinyConfigKey = tinyConfigKey(subPlan);
+      subStorageNote = storageNoteText(msg.storage) || subStorageNote;
+      subPendingReady.delete('tiny');
+      maybeFinishSubtitleLoad(session);
+    } else if (msg.type === 'asr') {
+      handleTinyAsr(msg, session);
+    } else if (msg.type === 'translation') {
+      handleTinyTranslation(msg, session, false);
+    } else if (msg.type === 'translation-partial') {
+      handleTinyTranslation(msg, session, true);
+    } else if (msg.type === 'translation-error') {
+      handleTinyTranslationError(msg, session);
+    } else if (msg.type === 'error') {
+      if (subState !== 'loading' && subState !== 'on' && !subPreloading) return;
+      if (msg.stage === 'detect') {
+        failSubtitles('subDetectFail', false, true, msg.message || 'detect');
+      } else {
+        failSubtitles(msg.stage === 'load' ? 'subtitleLoadFail' : 'subtitleFail',
+          true, true, msg.message || msg.stage);
+      }
+    }
+  };
+  worker.onerror = (ev) => {
+    if (subState !== 'loading' && subState !== 'on' && !subPreloading) return;
+    failSubtitles(subTinyReady ? 'subtitleFail' : 'subtitleLoadFail',
+      true, true, (ev && ev.message) || 'worker error');
+  };
+  return worker;
+}
+
+// Create (but do not load) the workers a plan needs — gear
+// open / CC hover warm-up; no model download happens here.
+function warmSubtitleWorkers() {
+  try {
+    const plan = planSubtitles(subSettings, subDetectedSrc);
+    if (plan.asr === 'whisper') ensureWhisperWorker();
+    if (plan.detect || plan.asr === 'tiny' || plan.translate === 'tiny') {
+      ensureTinyWorker();
+    }
+  } catch (e) { /* warm-up only */ }
+}
+
+function loadPlanWorkers(session) {
+  const plan = subPlan;
+  subPendingReady = new Set();
+  if (plan.asr === 'whisper' && !subWhisperReady) {
+    subPendingReady.add('whisper');
+    ensureWhisperWorker().postMessage({ type: 'load', model: subtitleModelId() });
+  }
+  const needsTiny = plan.asr === 'tiny' || plan.translate === 'tiny';
+  if (needsTiny && (!subTinyReady || subTinyConfigKey !== tinyConfigKey(plan))) {
+    subPendingReady.add('tiny');
+    subTinyReady = false;
+    ensureTinyWorker().postMessage({
+      type: 'load',
+      asr: plan.asr === 'tiny' ? 'tiny' : 'none',
+      src: plan.src,
+      tt: plan.translate === 'tiny' ? { src: plan.ttSrc, tgt: plan.ttTgt } : null,
+    });
+  }
+  armSubtitleLoadTimer(session);
+  maybeFinishSubtitleLoad(session);
+}
+
+// Start (or restart) the pipeline for the current settings.
+// Models already loaded in-session are reused; only missing
+// packs download. Detection plans start the audio path early
+// so tinylid hears the channel while models download.
+function startSubtitlePipeline(session) {
+  subPlan = planSubtitles(subSettings, subDetectedSrc);
+  subProgressPct = planWorkersReady(subPlan) ? 100 : 0;
+  subProgressFiles = new Map();
+  subStorageNote = '';
+  tinyClearState();
+  if (subPlan.detect) {
+    subDetecting = true;
+    subPendingReady = new Set(['tiny']);
+    setSubStatus(S('subDetecting') + ' · ' + planLabel());
+    // Whisper ASR can download in parallel with detection.
+    if (subPlan.asr === 'whisper' && !subWhisperReady) {
+      subPendingReady.add('whisper');
+      ensureWhisperWorker().postMessage({ type: 'load', model: subtitleModelId() });
+    }
+    ensureTinyWorker().postMessage({
+      type: 'detect',
+      ttTgt: subPlan.translate === 'tiny' ? subPlan.ttTgt : null,
+    });
+    startSubtitleAudioPath();
+    armSubtitleLoadTimer(session);
+    return;
+  }
+  subDetecting = false;
+  setSubStatus(S('subStageLoading') + ' · ' + planLabel()
+    + (planWorkersReady(subPlan) ? ''
+      : ' (~' + num(estimatePlanMB(subPlan, subtitleModelId().endsWith('tiny'))) + ' MB)'));
+  loadPlanWorkers(session);
+}
+
+// Engine/target/language changed mid-captions (or channel
+// changed under 'auto'): clean restart, workers/models kept.
+function restartSubtitles() {
+  if (subState !== 'on' && subState !== 'loading') return;
+  const session = ++subSession;
+  subState = 'loading';
+  subBusy = false;
+  subDetectedSrc = null;
+  subRingChunks = [];
+  subRingSamples = 0;
+  clearSubtitleTimers();
+  stopSubtitleAudioPath();
+  setSubtitleOverlay(null);
+  updateSubtitleBtn();
+  startSubtitlePipeline(session);
 }
 
 const SUB_WORKLET_CODE = `
@@ -2588,7 +3090,7 @@ function subtitleTakeWindow(windowSamples, dropSamples) {
 }
 
 function handleSubtitlePcm(chunk, rateOverride, fromSegments) {
-  if (subState !== 'on' || !chunk || !chunk.length) return;
+  if ((subState !== 'on' && !subDetecting) || !chunk || !chunk.length) return;
   if (!fromSegments && !subAudioCtx) return;
   const rate = rateOverride || (subAudioCtx && subAudioCtx.sampleRate) || 48000;
   let peak = 0;
@@ -2616,7 +3118,7 @@ function handleSubtitlePcm(chunk, rateOverride, fromSegments) {
       return;
     }
   }
-  if (TINY_TEST) { tinyHandlePcm(chunk, rate); return; }
+  if (subDetecting || (subPlan && subPlan.asr === 'tiny')) { tinyHandlePcm(chunk, rate); return; }
   subPcmChunks.push(chunk);
   subPcmLength += chunk.length;
   if (!subBusy) setSubStatus(S('subStageAudio') + ' (' + num(Math.min(subtitleWindowS(), Math.floor(subPcmLength / rate))) + '/' + num(subtitleWindowS()) + 's)');
@@ -2897,7 +3399,8 @@ async function subtitleFetchText(url) {
 // decode its audio, feed the shared window pipeline. Any
 // repeated failure = honest message, video untouched.
 async function subtitleSegmentLoop(gen) {
-  const alive = () => gen === subSegGen && subState === 'on';
+  const alive = () => gen === subSegGen && subAudioPathOn
+    && (subState === 'on' || subState === 'loading');
   try {
     if (!subSegMediaUrl) {
       const masterUrl = proxyMode ? proxiedUrl(currentChannel.url) : currentChannel.url;
@@ -2973,22 +3476,27 @@ async function toggleSubtitles() {
     return;
   }
   // Known no-CORS channel: the tap can never get audio —
-  // honest message
-  // immediately, no model download, no silence wait. (The
-  // button is hidden for these channels; this is the guard for
-  // every other path that lands here.)
+  // honest message immediately, no model download, no
+  // silence wait. (The button is hidden for these channels;
+  // this is the guard for every other path that lands here.)
   if (!subtitleCorsKnown()) {
     failSubtitles('subtitleNoAudio', false, false);
     return;
   }
   const session = ++subSession;
   subState = 'loading';
-  subProgressPct = subWorkerReady ? 100 : 0;
-  subProgressFiles = new Map();
+  subDetectedSrc = null;
+  subRingChunks = [];
+  subRingSamples = 0;
   setSubtitleOverlay(null);
-  setSubStatus(S('subStageLoading') + (TINY_TEST ? ' · tinytest en→fa (~83MB first time)' : ''));
   updateSubtitleBtn();
-  if (session !== subSession || subState !== 'loading') return;
+  // Ask the browser to keep model storage (OPFS/Cache) across
+  // sessions; result surfaces via the worker storage report.
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) { /* best effort */ }
   try {
     if (subtitleSegmentMode()) {
       // Apple: segment-fetch path. Only a decode context is
@@ -3000,7 +3508,8 @@ async function toggleSubtitles() {
     } else {
       // Create/resume the audio graph inside the tap gesture so
       // the context is allowed to run; the capture tap itself
-      // connects only once the model is ready.
+      // connects only once the model is ready (or detection
+      // starts).
       await ensureSubtitleAudio();
     }
     if (session !== subSession || subState !== 'loading') return;
@@ -3008,47 +3517,92 @@ async function toggleSubtitles() {
       try { await subAudioCtx.resume(); } catch (e) { /* fall through */ }
     }
     if (session !== subSession || subState !== 'loading') return;
-    if (subWorkerReady && subWorker) {
-      subState = 'on';
-      if (TINY_TEST) {
-        tinyClearState();
-        tinyLastAckAt = Date.now();
-        try { subWorker.postMessage({ type: 'reset' }); } catch (e) { /* gone */ }
-      }
-      if (subtitleSegmentMode()) startSubtitleSegments();
-      else connectSubtitleCapture();
-      setSubStatus(S('subStageAudio') + (TINY_TEST ? ' · tinytest en→fa' : ''));
-      setSubtitleOverlay(null);
-      updateSubtitleBtn();
-      return;
-    }
-    const worker = ensureSubtitleWorker(session);
-    armSubtitleLoadTimer(session);
-    worker.postMessage({ type: 'load', model: subtitleModelId() });
+    startSubtitlePipeline(session);
   } catch (e) {
     if (session === subSession) failSubtitles('subtitleUnsupported', false);
   }
 }
-if (subtitleBtn) subtitleBtn.addEventListener('click', () => { toggleSubtitles(); });
+
+// Explicit preload from settings: downloads exactly the
+// models the current plan needs (size shown on the button),
+// without starting captions. 'auto' plans preload tinylid +
+// TinyTranslate core/target packs; the ASR pack still waits
+// for the detected language.
+function preloadSubtitleModels() {
+  if (subPreloading || subState === 'loading' || subState === 'on') return;
+  const session = ++subSession;
+  subPreloading = true;
+  subPlan = planSubtitles(subSettings, subDetectedSrc);
+  subProgressPct = 0;
+  subProgressFiles = new Map();
+  subStorageNote = '';
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) { /* best effort */ }
+  setSubStatus(S('subStageLoading') + ' · ' + planLabel()
+    + ' (~' + num(estimatePlanMB(subPlan, subtitleModelId().endsWith('tiny'))) + ' MB)');
+  renderSubtitleSettings();
+  if (subPlan.detect) {
+    subPendingReady = new Set(['tiny']);
+    if (subPlan.asr === 'whisper' && !subWhisperReady) {
+      subPendingReady.add('whisper');
+      ensureWhisperWorker().postMessage({ type: 'load', model: subtitleModelId() });
+    }
+    ensureTinyWorker().postMessage({
+      type: 'load', asr: 'none', src: null, tt: null, lid: true,
+      prefetchTtTgt: subPlan.translate === 'tiny' ? subPlan.ttTgt : null,
+    });
+    armSubtitleLoadTimer(session);
+    return;
+  }
+  loadPlanWorkers(session);
+}
+
+if (subtitleBtn) {
+  subtitleBtn.addEventListener('click', () => { toggleSubtitles(); });
+  // Warm the worker scripts on hover/focus only — models
+  // still download solely on tap or explicit preload.
+  subtitleBtn.addEventListener('pointerenter', warmSubtitleWorkers);
+  subtitleBtn.addEventListener('focus', warmSubtitleWorkers);
+}
 if (subSettingsBtn && subSettingsPanel) {
   subSettingsBtn.addEventListener('click', () => {
     subSettingsPanel.hidden = !subSettingsPanel.hidden;
     subSettingsBtn.setAttribute('aria-expanded', subSettingsPanel.hidden ? 'false' : 'true');
-    if (!subSettingsPanel.hidden) renderSubtitleSettings();
+    if (!subSettingsPanel.hidden) {
+      renderSubtitleSettings();
+      warmSubtitleWorkers();
+    }
   });
 }
+function onSubtitleSettingChanged() {
+  saveSubtitleSettings();
+  renderSubtitleSettings();
+  // Live captions follow the new settings immediately via a
+  // clean restart (loaded models are reused in-session).
+  if (subState === 'on' || subState === 'loading') restartSubtitles();
+}
+if (subEngineSelect) subEngineSelect.addEventListener('change', () => {
+  if (subEngineSelect.value === 'tiny' || subEngineSelect.value === 'whisper') {
+    subSettings.engine = subEngineSelect.value;
+    onSubtitleSettingChanged();
+  }
+});
 if (subLangSelect) subLangSelect.addEventListener('change', () => {
   if (SUB_LANGS.includes(subLangSelect.value)) {
     subSettings.lang = subLangSelect.value;
-    saveSubtitleSettings();
-    applySubtitleSettings();
+    onSubtitleSettingChanged();
   }
 });
-if (subOutputSelect) subOutputSelect.addEventListener('change', () => {
-  subSettings.output = subOutputSelect.value === 'en' ? 'en' : 'same';
-  saveSubtitleSettings();
-  applySubtitleSettings();
+if (subTargetSelect) subTargetSelect.addEventListener('change', () => {
+  if (subTargetSelect.value === 'same' || TT_LANGS.includes(subTargetSelect.value)) {
+    subSettings.target = subTargetSelect.value;
+    onSubtitleSettingChanged();
+  }
 });
+if (subPreloadBtn) subPreloadBtn.addEventListener('click', preloadSubtitleModels);
 if (subSettingsPanel) {
   subSettingsPanel.querySelectorAll('[data-sub-size]').forEach((btn) => {
     btn.addEventListener('click', () => {

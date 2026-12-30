@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v50-tinytest', swSrc.includes("CACHE = 'mahvareh-v50-tinytest'"));
+  check('PWA: sw cache bumped to mahvareh-v51-subtitle-v2', swSrc.includes("CACHE = 'mahvareh-v51-subtitle-v2'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -717,10 +717,11 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('subtitles: lazy — no worker/model/CDN reference in the shell',
     !indexHtml.includes('subtitles-worker') && !indexHtml.includes('transformers')
     && !indexHtml.includes('huggingface'));
-  check('subtitles: worker created only from the toggle path',
-    appSrc.includes("new Worker(TINY_TEST ? 'tiny-subtitles-worker.js?v=")
-    && appSrc.includes(": 'subtitles-worker.js?v=")
+  check('subtitles: workers created only from toggle/preload/warm paths',
+    appSrc.includes("new Worker('tiny-subtitles-worker.js?v=")
+    && appSrc.includes("new Worker('subtitles-worker.js?v=")
     && appSrc.includes('async function toggleSubtitles()')
+    && appSrc.includes('function preloadSubtitleModels()')
     && !appSrc.includes('@huggingface/transformers'));
   check('subtitles: whisper-base q8, per-request language/task, CDN import in worker',
     workerSrc.includes('onnx-community/whisper-base') && workerSrc.includes("dtype: 'q8'")
@@ -735,7 +736,11 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['subtitleLabel', 'subtitleNoAudio', 'subtitleIosUnsupported',
      'subtitleLoadFail', 'subtitleUnsupported', 'subtitleSettings', 'subLangLabel',
      'subLangAuto', 'subOutputLabel', 'subOutputSame', 'subOutputEn',
-     'subSizeLabel', 'subSizeSmall', 'subSizeMedium', 'subSizeLarge'].every(
+     'subSizeLabel', 'subSizeSmall', 'subSizeMedium', 'subSizeLarge',
+     'subEngineLabel', 'subEngineWhisper', 'subEngineTelegram',
+     'subTargetLabel', 'subPreload', 'subPreloadReady', 'subDetecting',
+     'subStorageCached', 'subStorageSaved', 'subStorageNotSaved',
+     'subDetectFail'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   check('subtitles: audible path kept, only capture tap disconnects',
     appSrc.includes('subSourceNode.connect(subAudioCtx.destination)')
@@ -762,15 +767,19 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   // English output, size; persisted; no listening overlay.
   check('subtitles: settings persisted, auto default, gear+panel in HTML',
     appSrc.includes("SUB_SETTINGS_KEY = 'msat_sub_settings_v1'")
-    && appSrc.includes("let subSettings = { lang: 'auto', output: 'same', size: 'medium' }")
+    && appSrc.includes("let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', size: 'medium' }")
+    && appSrc.includes('migrateSubSettings(')
+    && indexHtml.includes('id="subEngineSelect"')
+    && indexHtml.includes('id="subTargetSelect"')
+    && indexHtml.includes('id="subPreloadBtn"')
     && appSrc.includes('localStorage.setItem(SUB_SETTINGS_KEY')
     && indexHtml.includes('id="subSettingsBtn"')
     && indexHtml.includes('id="subSettings"')
     && indexHtml.includes('id="subLangSelect"')
     && indexHtml.includes('data-sub-size="large"'));
-  check('subtitles: dispatch carries language/task, size applies to overlay',
-    appSrc.includes('language: subSettings.lang')
-    && appSrc.includes("task: subSettings.output === 'en' ? 'translate' : 'transcribe'")
+  check('subtitles: dispatch carries plan language/task, size applies to overlay',
+    appSrc.includes('language: subPlan.src || subSettings.lang')
+    && appSrc.includes("task: subPlan.translate === 'whisper-en' ? 'translate' : 'transcribe'")
     && appSrc.includes('subtitleTextEl.style.fontSize'));
   check('subtitles: no listening/loading overlay text over video',
     !appSrc.includes('subtitleListening') && !appSrc.includes('در حال گوش دادن')
@@ -992,37 +1001,208 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
 }
 
 
-// --- 2026-12-30 hidden tinytest en->fa (TinyASR + TinyTranslate) ---
+// --- 2026-12-30 subtitle v2: engine + 82 target languages ---
 {
   const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
   const tinySrc = readFileSync(join(STATIC, 'tiny-subtitles-worker.js'), 'utf-8');
-  check('tinytest: gated behind ?tinytest=1 / stored flag, invisible in shell',
+  check('subv2: tinytest flag only seeds defaults, settings gear is the UI',
     appSrc.includes('tinyFlagDecision')
     && appSrc.includes("localStorage.getItem('msat_tinytest')")
-    && !indexHtml.includes('tinytest')
-    && !indexHtml.includes('tiny-subtitles'));
-  check('tinytest: worker chosen only when flag on, Whisper default kept',
-    appSrc.includes("TINY_TEST ? 'tiny-subtitles-worker.js?v=50' : 'subtitles-worker.js?v=50'"));
-  check('tinytest: lazy — no model/WASM reference in shell or sw precache',
+    && indexHtml.includes('id="subEngineSelect"')
+    && indexHtml.includes('id="subTargetSelect"')
+    && !indexHtml.includes('tinytest'));
+  check('subv2: lazy — no model/WASM reference in shell or sw precache',
     !indexHtml.includes('dkaraush') && !swSrc.includes('dkaraush')
-    && !swSrc.includes("'./tiny-subtitles-worker.js'"));
-  check('tinytest: worker streams en ASR + en->fa translate, cached models',
-    tinySrc.includes('en-ru-uk.tzf.gz')
-    && tinySrc.includes('silero_vad.onnx.gz')
-    && tinySrc.includes('core.ttpack.gz')
-    && tinySrc.includes('fa_out.ttpack.gz')
-    && tinySrc.includes('tinyasr_session_push')
-    && tinySrc.includes('tinytranslate_stream_new')
-    && tinySrc.includes("CACHE_NAME = 'mahvareh-tinytest-v1'"));
-  check('tinytest: sw preserves model cache across shell bumps',
+    && !swSrc.includes("'./tiny-subtitles-worker.js'")
+    && !swSrc.includes("'./subtitles-worker.js'"));
+  check('subv2: sw preserves tiny model cache across shell bumps',
     swSrc.includes("k !== 'mahvareh-tinytest-v1'"));
-  check('tinytest: sentence split + bounded queue + lag guard in app',
+  check('subv2: worker packs per source language, ps has none (Whisper route)',
+    tinySrc.includes('en-ru-uk.tzf.gz') && tinySrc.includes('fa.tzf.gz')
+    && tinySrc.includes('ar.tzf.gz') && tinySrc.includes('tr-az.tzf.gz')
+    && tinySrc.includes('hi-mr-ur.tzf.gz') && tinySrc.includes('silero_vad.onnx.gz')
+    && tinySrc.includes('tinylid.bin.gz')
+    && appSrc.includes("TINY_ASR_LANGS = ['fa', 'en', 'ar', 'tr', 'ur']"));
+  check('subv2: worker OPFS store + cache migration + persist, errors reported',
+    tinySrc.includes("OPFS_DIR = 'mahvareh-models-v2'")
+    && tinySrc.includes('createModelStore')
+    && tinySrc.includes('getDirectory')
+    && tinySrc.includes("CACHE_NAME = 'mahvareh-tinytest-v1'")
+    && tinySrc.includes('requestPersist')
+    && tinySrc.includes('not-stored'));
+  check('subv2: sentence split + bounded queue + lag guard in app',
     appSrc.includes('function tinySplitSentences(')
     && appSrc.includes('function tinyEnqueue(')
     && appSrc.includes('function tinyShouldDropAudio(')
-    && appSrc.includes('tinyHandlePcm(chunk, rate)'));
+    && appSrc.includes('function planSubtitles(')
+    && appSrc.includes('function migrateSubSettings('));
+
+  // TT_LANGS completeness vs upstream models/models.json
+  // snapshot fetched 2026-12-30 (83 entries = core + 82 packs).
+  const upstream = ['en', 'ru', 'zh', 'uk', 'uz', 'es', 'ar', 'fa', 'tr', 'de',
+    'fr', 'vi', 'id', 'ko', 'pt', 'it', 'pl', 'he', 'ja', 'sr', 'my', 'ro',
+    'nl', 'cs', 'th', 'el', 'sk', 'bg', 'be', 'hu', 'bn', 'km', 'ms', 'hi',
+    'kk', 'hr', 'az', 'tg', 'am', 'no', 'sv', 'fi', 'da', 'ky', 'hy', 'ca',
+    'bs', 'lt', 'ur', 'mt', 'ka', 'sl', 'mn', 'lv', 'mk', 'af', 'et', 'sq',
+    'ku', 'mr', 'ta', 'te', 'ml', 'si', 'tk', 'kn', 'pa', 'gu', 'or', 'as',
+    'lo', 'is', 'tt', 'ba', 'yue', 'tl', 'gl', 'so', 'cy', 'jv', 'ps', 'ne'];
+  const ttMatch = appSrc.match(/const TT_LANGS = \[([\s\S]*?)\];/);
+  const appLangs = ttMatch ? [...ttMatch[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]) : [];
+  check('subv2: TT_LANGS == upstream 82-language list exactly',
+    JSON.stringify(appLangs) === JSON.stringify(upstream),
+    appLangs.length + ' langs');
+
+  // Model store behavior with fakes (OPFS / Cache / fetch):
+  // download once -> OPFS raw; second run no fetch; v1 cache
+  // hit migrates without fetch; corrupt entry re-downloads;
+  // storage failure is reported, never swallowed.
+  const vm = await import('node:vm');
+  const { gzipSync } = await import('node:zlib');
+  const sandbox = {
+    console, setTimeout, clearTimeout, TextEncoder, TextDecoder,
+    Blob, Response, performance, WebAssembly,
+    DecompressionStream: globalThis.DecompressionStream,
+    self: { postMessage() {}, onmessage: null },
+    navigator: {},
+    fetch: async () => { throw new Error('no fetch in sandbox'); },
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(tinySrc, sandbox);
+  const T = sandbox.__mahvarehTiny;
+  check('subv2: worker test hook exposes store + pack tables',
+    !!T && Object.keys(T.ASR_PACKS).sort().join(',') === 'ar,en,fa,tr,ur'
+    && !('ps' in T.ASR_PACKS));
+
+  const rawModel = new TextEncoder().encode('fake-model-bytes-0123456789');
+  const gzModel = gzipSync(rawModel);
+  const def = { url: 'https://example.com/models/fa.tzf.gz', size: gzModel.length, gz: true, name: 'fa.tzf.gz' };
+  const makeOpfs = () => {
+    const files = new Map();
+    const dir = {
+      files,
+      async getDirectoryHandle() { return dir; },
+      async getFileHandle(name, opts) {
+        if (!files.has(name)) {
+          if (!opts || !opts.create) {
+            const e = new Error('not found'); e.name = 'NotFoundError'; throw e;
+          }
+          files.set(name, new Uint8Array(0));
+        }
+        return {
+          async getFile() {
+            const data = files.get(name);
+            return {
+              arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+              text: async () => new TextDecoder().decode(data),
+            };
+          },
+          async createSyncAccessHandle() {
+            return {
+              truncate() { files.set(name, new Uint8Array(0)); },
+              write(data) { files.set(name, new Uint8Array(data)); },
+              flush() {}, close() {},
+            };
+          },
+        };
+      },
+    };
+    return { storage: { getDirectory: async () => dir, persist: async () => true }, dir };
+  };
+  const makeCaches = (seed) => {
+    const map = new Map(seed || []);
+    return {
+      map,
+      async open() {
+        return {
+          async match(url) {
+            const buf = map.get(url);
+            return buf ? { arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) } : null;
+          },
+          async put(url, res) { map.set(url, new Uint8Array(await res.arrayBuffer())); },
+        };
+      },
+    };
+  };
+  const okFetch = (counter) => async () => {
+    counter.n++;
+    return {
+      ok: true, status: 200,
+      headers: { get: (h) => (h === 'content-length' ? String(gzModel.length) : null) },
+      body: null,
+      arrayBuffer: async () => gzModel.buffer.slice(gzModel.byteOffset, gzModel.byteOffset + gzModel.byteLength),
+    };
+  };
+  const envOf = (opfs, caches, fetchFn) => ({
+    navigator: opfs ? { storage: opfs.storage } : {},
+    caches, fetch: fetchFn,
+    DecompressionStream: globalThis.DecompressionStream,
+  });
+
+  { // download -> OPFS; second store instance -> OPFS hit, no fetch
+    const opfs = makeOpfs();
+    const counter = { n: 0 };
+    const store1 = T.createModelStore(envOf(opfs, makeCaches(), okFetch(counter)));
+    const buf1 = await store1.get(def);
+    const store2 = T.createModelStore(envOf(opfs, makeCaches(), okFetch(counter)));
+    const buf2 = await store2.get(def);
+    const rep2 = store2.report();
+    check('subv2 store: download stored decompressed in OPFS, reuse without fetch',
+      counter.n === 1
+      && new TextDecoder().decode(buf1) === 'fake-model-bytes-0123456789'
+      && new TextDecoder().decode(buf2) === 'fake-model-bytes-0123456789'
+      && rep2.cachedBytes > 0 && rep2.store === 'opfs'
+      && rep2.errors.length === 0);
+  }
+  { // v1 Cache Storage hit -> migrated to OPFS, no fetch
+    const opfs = makeOpfs();
+    const counter = { n: 0 };
+    const caches = makeCaches([[def.url, new Uint8Array(gzModel)]]);
+    const store = T.createModelStore(envOf(opfs, caches, okFetch(counter)));
+    const buf = await store.get(def);
+    const repM = store.report();
+    check('subv2 store: tinytest v1 cache reused + migrated, not re-downloaded',
+      counter.n === 0
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789'
+      && repM.migratedBytes > 0
+      && opfs.dir.files.has('fa.tzf.gz.raw'));
+  }
+  { // corrupt OPFS entry (meta size mismatch) -> re-download, reported
+    const opfs = makeOpfs();
+    opfs.dir.files.set('fa.tzf.gz.raw', new Uint8Array([1, 2, 3]));
+    opfs.dir.files.set('fa.tzf.gz.meta', new TextEncoder().encode(
+      JSON.stringify({ url: def.url, rawSize: 999 })));
+    const counter = { n: 0 };
+    const store = T.createModelStore(envOf(opfs, makeCaches(), okFetch(counter)));
+    const buf = await store.get(def);
+    const repC = store.report();
+    check('subv2 store: corrupt OPFS entry detected, re-downloaded, reported',
+      counter.n === 1
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789'
+      && repC.errors.some((e) => e.startsWith('opfs-corrupt')));
+  }
+  { // no OPFS + cache.put throws (the v1 silent bug) -> reported
+    const counter = { n: 0 };
+    const badCaches = {
+      async open() {
+        return {
+          async match() { return null; },
+          async put() { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; },
+        };
+      },
+    };
+    const store = T.createModelStore(envOf(null, badCaches, okFetch(counter)));
+    const buf = await store.get(def);
+    const rep = store.report();
+    check('subv2 store: storage failure reported (not swallowed like v1)',
+      new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789'
+      && rep.errors.some((e) => e.startsWith('cache-write'))
+      && rep.errors.some((e) => e.startsWith('not-stored')),
+      JSON.stringify(rep));
+  }
 }
+
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
