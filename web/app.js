@@ -2828,7 +2828,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=52', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=53', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2857,7 +2857,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=52', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=53', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};

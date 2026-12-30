@@ -310,6 +310,16 @@ function createModelStore(env) {
   // and fetch decodes transparently, so resuming a gzip body
   // by decoded offset would corrupt it; those restart clean).
   async function fetchOnce(def, onProgress, resume) {
+    // Range-resume only where the offset is in the same units
+    // the server ranges over. Exact-size files are the WASM
+    // binaries: Pages gzip-encodes them, so the server ranges
+    // over the COMPRESSED bytes (tinyasr.wasm 303900) while
+    // resume.len counts DECODED bytes (885977) — resuming
+    // asked for bytes=885977- and got HTTP 416 on Reza's
+    // iPhone (2026-12-30). WASM is <1MB; restart it clean.
+    if (def.exact || (def.size > 0 && resume.len >= def.size)) {
+      resume.parts = []; resume.len = 0;
+    }
     const headers = {};
     if (resume.len > 0) headers.Range = 'bytes=' + resume.len + '-';
     let res;
@@ -321,7 +331,11 @@ function createModelStore(env) {
     if (!res || !res.ok) {
       const status = res && res.status;
       const e = downloadError(def, 'http', 'HTTP ' + status, 0);
-      e.retryable = status === 429 || status >= 500;
+      // 416 = our Range offset was past the end (encoded vs
+      // decoded units, or the file changed): drop the resume
+      // state and retry from byte 0 instead of failing.
+      e.retryable = status === 429 || status >= 500 || status === 416;
+      e.clearResume = status === 416;
       throw e;
     }
     // Transport encoding (gzip/br/deflate): Content-Length is
@@ -338,7 +352,7 @@ function createModelStore(env) {
     // Progress total in the same units as the body bytes:
     // decoded size when transport-encoded (def.size is the
     // decoded size), declared length otherwise.
-    const total = transportEncoded
+    const total = (transportEncoded || def.exact)
       ? (def.size || 0)
       : ((declared > 0 ? declared + (ranged ? resume.len : 0) : 0) || def.size);
     let buf;
@@ -377,22 +391,39 @@ function createModelStore(env) {
       err.transportEncoded = transportEncoded;
       throw err;
     }
-    if (!transportEncoded && declared > 0) {
-      const expected = declared + (ranged ? resumeBefore : 0);
-      if (buf.byteLength !== expected) {
-        const err = downloadError(def, 'integrity',
-          (buf.byteLength < expected ? 'short download ' : 'size mismatch ')
-          + buf.byteLength + '/' + expected, 0);
-        err.transportEncoded = false;
-        throw err;
-      }
-    }
     // A .gz pack must arrive as gzip bytes; a WASM must carry
     // its magic + exact decoded size. (Transport-encoded .gz
     // would already be decoded once — accept raw model bytes
     // then; upstream does not do this today.)
     const bad = (def.gz && !transportEncoded)
       ? validateStored(def, buf) : validateDecoded(def, buf);
+    if (!transportEncoded && declared > 0) {
+      const expected = declared + (ranged ? resumeBefore : 0);
+      if (buf.byteLength !== expected) {
+        // Cross-origin, Content-Encoding is NOT exposed to JS
+        // (upstream sends no Access-Control-Expose-Headers, and
+        // it is not a CORS-safelisted response header), so a
+        // gzip-encoded WASM arrives DECODED (885977 bytes)
+        // under a compressed Content-Length (303900) with no
+        // header to tell us. A body LARGER than declared that
+        // passes magic + exact-size validation is that decoded
+        // body — accept it. (Rejecting it kept the full decoded
+        // buffer as resume state, the retry Range-resumed past
+        // the encoded end, and the server answered HTTP 416 —
+        // Reza's iPhone, 2026-12-30, both WASM variants.)
+        const decodedOverWire = buf.byteLength > expected && !bad;
+        if (!decodedOverWire) {
+          const err = downloadError(def, 'integrity',
+            (buf.byteLength < expected ? 'short download ' : 'size mismatch ')
+            + buf.byteLength + '/' + expected, 0);
+          err.transportEncoded = false;
+          // An over-complete rejected body must never become
+          // resume state: its length is not a valid offset.
+          err.clearResume = buf.byteLength >= expected;
+          throw err;
+        }
+      }
+    }
     if (bad) {
       const err = downloadError(def, 'integrity', bad, 0);
       err.transportEncoded = transportEncoded;
@@ -414,7 +445,9 @@ function createModelStore(env) {
           return await fetchOnce(def, onProgress, resume);
         } catch (e) {
           lastErr = e;
-          if (e && e.transportEncoded) { resume.parts = []; resume.len = 0; }
+          if (e && (e.transportEncoded || e.clearResume)) {
+            resume.parts = []; resume.len = 0;
+          }
           const retryable = !e || e.kind !== 'http' || e.retryable;
           if (!retryable || attempt === 3) {
             const reason = String((e && e.message) || e).replace(def.name + ': ', '');

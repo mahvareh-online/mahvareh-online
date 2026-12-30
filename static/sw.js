@@ -3,7 +3,7 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v52-subtitle-v2-fix';
+const CACHE = 'mahvareh-v53-subtitle-416-fix';
 // NOTE: subtitle workers/models are deliberately NOT precached —
 // live subtitles load lazily on CC tap or the settings preload
 // button only. Tiny-engine models live in OPFS
@@ -13,16 +13,16 @@ const CACHE = 'mahvareh-v52-subtitle-v2-fix';
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=52',
-  './data.js?v=52',
+  './app.js?v=53',
+  './data.js?v=53',
   './quality.json',
-  './styles.css?v=52',
+  './styles.css?v=53',
   './fonts/vazirmatn-vf.woff2',
   './fonts/vazirmatn-regular.woff2',
   './fonts/vazirmatn-bold.woff2',
   './hls.min.js',
-  './mp4-muxer.js?v=52',
-  './rec-mp4.js?v=52',
+  './mp4-muxer.js?v=53',
+  './rec-mp4.js?v=53',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',

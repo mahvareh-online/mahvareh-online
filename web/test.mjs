@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v52-subtitle-v2-fix', swSrc.includes("CACHE = 'mahvareh-v52-subtitle-v2-fix'"));
+  check('PWA: sw cache bumped to mahvareh-v53-subtitle-416-fix', swSrc.includes("CACHE = 'mahvareh-v53-subtitle-416-fix'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -1237,6 +1237,58 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       n === 1 && buf.byteLength === fakeWasm.length
       && buf2.byteLength === fakeWasm.length
       && opfs.dir.files.has('tinyasr.wasm.raw'));
+  }
+  { // cross-origin gzip: Content-Encoding hidden from JS (no
+    // Access-Control-Expose-Headers upstream), so the decoded
+    // wasm arrives under the compressed Content-Length with
+    // NO encoding header. Accept it in one fetch, never
+    // Range-resume it (that was Reza's HTTP 416, 2026-12-30:
+    // rejected 885977-byte body kept as resume state, retry
+    // asked bytes=885977- of a 303900-byte encoded file).
+    const seenRanges = [];
+    let n = 0;
+    const fetchFn = async (url, opts) => {
+      n++;
+      seenRanges.push(opts && opts.headers && opts.headers.Range);
+      return respOf(fakeWasm, { 'content-length': '21' });
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const buf = await store.get(wasmDef);
+    check('subv2fix: cross-origin decoded wasm (encoding header hidden) accepted, no Range',
+      n === 1 && buf.byteLength === fakeWasm.length
+      && seenRanges.every((r) => !r),
+      JSON.stringify(seenRanges));
+  }
+  { // HTTP 416 on a resume retry: drop resume, restart clean
+    const seenRanges = [];
+    let n = 0;
+    const fetchFn = async (url, opts) => {
+      n++;
+      seenRanges.push(opts && opts.headers && opts.headers.Range);
+      if (n === 1) {
+        let sent = false;
+        return {
+          ok: true, status: 200,
+          headers: { get: (h) => (h === 'content-length' ? String(gzModel.length) : null) },
+          body: {
+            getReader: () => ({
+              async read() {
+                if (!sent) { sent = true; return { done: false, value: new Uint8Array(gzModel.slice(0, 10)) }; }
+                throw new Error('connection reset');
+              },
+            }),
+          },
+        };
+      }
+      if (n === 2) return respOf(new Uint8Array(0), {}, 416);
+      return respOf(new Uint8Array(gzModel), { 'content-length': String(gzModel.length) });
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const buf = await store.get(def);
+    check('subv2fix: HTTP 416 clears resume and restarts from byte 0',
+      n === 3 && seenRanges[1] === 'bytes=10-' && !seenRanges[2]
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789',
+      JSON.stringify(seenRanges));
   }
   { // short download, then success on retry
     let n = 0;
