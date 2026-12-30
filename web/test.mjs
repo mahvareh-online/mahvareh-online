@@ -626,7 +626,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v54-subtitle-sync', swSrc.includes("CACHE = 'mahvareh-v54-subtitle-sync'"));
+  check('PWA: sw cache bumped to mahvareh-v55-caption-tail', swSrc.includes("CACHE = 'mahvareh-v55-caption-tail'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -1051,6 +1051,17 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
       && appSrc.includes('subtitleQueueSegmentPcm')
       && appSrc.includes('SUB_SYNC_LEAD_S = 4'),
       'idx=' + idx + ' rel=' + rel);
+  }
+  { // caption tail: newest words must survive the 2-line clamp
+    const m = appSrc.match(/function captionTail\([\s\S]*?\n\}/);
+    const tail = m ? new Function(m[0] + '; return captionTail;')() : null;
+    const long = 'one two three four five six seven eight nine ten eleven twelve';
+    const out = tail ? tail(long, 30) : '';
+    check('subsync: caption tail keeps newest words within two lines',
+      !!tail && tail('short text', 30) === 'short text'
+      && out.startsWith('… ') && out.endsWith('twelve')
+      && out.length <= 34 && !out.includes('one'),
+      out);
   }
   check('subv2: sentence split + bounded queue + lag guard in app',
     appSrc.includes('function tinySplitSentences(')

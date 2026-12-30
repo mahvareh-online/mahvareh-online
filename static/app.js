@@ -2474,6 +2474,29 @@ function updateSubtitleBtn() {
   subtitleBtn.classList.toggle('on', active);
 }
 
+// Rolling captions accumulate past two lines, and the CSS
+// line-clamp clips the END — the newest words (Reza,
+// 2026-12-30: two synced lines show, the continuation does
+// not). Tail-anchor the text instead: show only the last
+// ~two lines' worth, cut at a word boundary.
+function captionTail(text, maxChars) {
+  const t = String(text || '');
+  if (!maxChars || t.length <= maxChars) return t;
+  let cut = t.slice(t.length - maxChars);
+  const sp = cut.indexOf(' ');
+  if (sp > 0 && sp < 24) cut = cut.slice(sp + 1);
+  return '… ' + cut.trim();
+}
+
+function captionMaxChars() {
+  try {
+    const width = (subtitleOverlay && subtitleOverlay.clientWidth) || 360;
+    const fontPx = parseFloat(subtitleTextEl && subtitleTextEl.style.fontSize) || 17;
+    const perLine = Math.floor((width - 24) / (fontPx * 0.5));
+    return Math.max(56, Math.min(180, perLine * 2));
+  } catch (e) { return 84; }
+}
+
 function setSubtitleOverlay(text, pct) {
   if (!subtitleOverlay || !subtitleTextEl) return;
   if (text == null) {
@@ -2483,7 +2506,7 @@ function setSubtitleOverlay(text, pct) {
     return;
   }
   subtitleOverlay.hidden = false;
-  subtitleTextEl.textContent = text;
+  subtitleTextEl.textContent = captionTail(text, captionMaxChars());
   if (subtitleProgressEl && subtitleProgressBar) {
     if (typeof pct === 'number') {
       subtitleProgressEl.hidden = false;
@@ -2843,7 +2866,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=54', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=55', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -2872,7 +2895,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=54', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=55', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
