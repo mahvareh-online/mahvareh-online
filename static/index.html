@@ -24,8 +24,8 @@
        script in <head> stalls the whole Mini App. -->
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
-  <script src="data.js?v=60"></script>
-  <link rel="stylesheet" href="styles.css?v=60">
+  <script src="data.js?v=61"></script>
+  <link rel="stylesheet" href="styles.css?v=61">
 </head>
 <body>
   <div class="app">
@@ -142,6 +142,11 @@
       </div>
     </section>
 
+    <!-- Sidebar wrapper (2026-12-31 desktop search fix): on
+         desktop this becomes the list column beside the player,
+         with the search+chips pinned to its top; on mobile it is
+         a plain block, so the phone layout is unchanged. -->
+    <div class="side">
     <section class="continue" id="continueSection" hidden>
       <h2 class="continue-title" id="continueTitle">ادامه‌ی تماشا</h2>
       <div class="continue-row" id="continueRow"></div>
@@ -158,6 +163,7 @@
       <p class="empty" id="empty" hidden>چیزی پیدا نشد.</p>
       <p class="note" id="noteText">فقط شبکه‌هایی نشون داده می‌شن که مستقیم توی گوشی پخش می‌شن. اگه شبکه‌ای پخش نشد، دکمه‌ی «گزارش بده» رو بزن تا چت پشتیبانی باز بشه.</p>
     </main>
+    </div>
   </div>
   <div class="install-modal" id="installModal" hidden>
     <div class="install-modal-card">
@@ -177,9 +183,9 @@
       </div>
     </div>
   </div>
-  <script src="mp4-muxer.js?v=60"></script>
-  <script src="rec-mp4.js?v=60"></script>
-  <script src="app.js?v=60"></script>
+  <script src="mp4-muxer.js?v=61"></script>
+  <script src="rec-mp4.js?v=61"></script>
+  <script src="app.js?v=61"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

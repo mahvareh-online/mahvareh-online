@@ -627,7 +627,22 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v60-adult-near-end', swSrc.includes("CACHE = 'mahvareh-v60-adult-near-end'"));
+  check('PWA: sw cache bumped to mahvareh-v61-desktop-search', swSrc.includes("CACHE = 'mahvareh-v61-desktop-search'"));
+  // Desktop search (2026-12-31): wide screens get a two-column
+  // layout with the search+chips pinned atop the list column, so
+  // search can never scroll under the sticky player / below the
+  // fold; the sidebar wrapper is a plain block on mobile.
+  const stylesCss61 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  check('desktop: sidebar wraps continue+controls+list',
+    readFileSync(join(STATIC, 'index.html'), 'utf-8').includes('<div class="side">')
+    && readFileSync(join(STATIC, 'index.html'), 'utf-8').indexOf('class="side"') < readFileSync(join(STATIC, 'index.html'), 'utf-8').indexOf('id="search"'));
+  check('desktop: >=900px two-column layout, search pinned sticky',
+    stylesCss61.includes('@media (min-width: 900px)')
+    && stylesCss61.includes('grid-template-areas: "top top" "player side"')
+    && /\.controls \{[^}]*position: sticky/.test(stylesCss61.slice(stylesCss61.indexOf('@media (min-width: 900px)'))));
+  check('desktop: search has magnifier icon + UI-side placeholder',
+    stylesCss61.includes('background-image: url("data:image/svg+xml')
+    && stylesCss61.includes('#search::placeholder'));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
