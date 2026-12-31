@@ -74,6 +74,16 @@ body { background: #0d0d0f; color: #ffffff; }
 [dir="ltr"] .adult-modal-actions > * + * { margin-left: 16px; }
 .adult-modal-btn { border: 2px solid #3a3a44; }
 .adult-modal-btn.focused { border-color: #ffffff; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35)); }
+.subtitle-progress i { background: #ff0000; }
+.player-btn.subtitle-btn.on { background: #ff0000; border-color: #ff0000; }
+.sub-settings { border: 2px solid #3a3a44; }
+.sub-set-row.focused { border-color: #ffffff; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35); }
+.sub-set-value { color: #b8b8c4; }
+.sub-size-btns button { background: #26262e; color: #ffffff; border: 2px solid #3a3a44; }
+[dir="rtl"] .sub-size-btns button { margin-right: 10px; }
+[dir="ltr"] .sub-size-btns button { margin-left: 10px; }
+.sub-size-btns button.on { background: #ff0000; border-color: #ff0000; }
+.sub-preload-btn { background: #26262e; color: #ffffff; border: 2px solid #3a3a44; }
 
 @supports not (display: grid) {
   .grid { display: block; }

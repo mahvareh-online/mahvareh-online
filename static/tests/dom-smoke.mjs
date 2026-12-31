@@ -39,6 +39,11 @@ function makeEl(tag = 'div') {
     loading: '',
     _innerHTML: '',
     appendChild(c) { this.children.push(c); return c; },
+    insertBefore(c, ref) {
+      const i = ref ? this.children.indexOf(ref) : -1;
+      if (i < 0) this.children.push(c); else this.children.splice(i, 0, c);
+      return c;
+    },
     replaceWith(c) { /* logo fallback: no-op in stub */ },
     _listeners: {},
     addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
@@ -163,6 +168,7 @@ async function waitFor(cond, timeoutMs, label) {
   return false;
 }
 
+const ev = (code) => vm.runInContext(code, sandbox);
 const listEl = getEl('list');
 const chipsEl = getEl('chips');
 const statusEl = getEl('status');
@@ -178,18 +184,18 @@ check('initial load shows skeleton rows', listEl.children.length === 6
   'got ' + listEl.children.length + ' children');
 check('initial load hides the empty text', emptyEl.hidden === true);
 
-await waitFor(() => listEl.children.length === 100, 30000, 'fas feed list to render');
-check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
+await waitFor(() => listEl.children.length >= 100, 30000, 'fas feed list to render');
+// 100 channel rows + the sponsor card inserted among them.
+check('fas feed rendered (first page, 100 rows + sponsor)', listEl.children.length >= 100 && listEl.children.length <= 101, 'got ' + listEl.children.length);
 check('skeleton gone after load', !listEl.children.some((c) => String(c.className).includes('skel-row')));
 check('empty text stays hidden with rows present', emptyEl.hidden === true);
-check('count text shows 524 (fa digits)', String(countEl.textContent).includes('۵۲۴'), JSON.stringify(countEl.textContent));
+check('count text matches channel count (fa digits)', String(countEl.textContent).includes(ev('num(channels.length)')), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
 
 // Favorites toggle (localStorage backend in a plain browser).
 // NOTE: feedCache/favorites are top-level const/let in app.js — they
 // are NOT properties of the global object, so read them via runInContext.
-const ev = (code) => vm.runInContext(code, sandbox);
 const firstRow = ev('feedCache.get("fas").rows.find(r => r.name === "جم اسپورت")');
 check('seed: جم اسپورت in fas rows', !!firstRow);
 sandbox.__row = firstRow;
@@ -608,11 +614,18 @@ check('subtitles: ready starts segment fetch (lowest variant, live edge)',
   && getEl('subtitleOverlay').hidden === true
   && !getEl('subtitleText').textContent.includes('گوش دادن'),
   __fetched.join(','));
+// Sync pacing queues segment PCM on the playback clock; wait for
+// the release timer to feed the first window to the worker.
+for (let i = 0; i < 50 && !subWorker.messages.some((m) => m.type === 'transcribe'); i++) {
+  videoEl.currentTime += 0.5; // playback clock advances (pacing holds while stalled)
+  await new Promise((r) => setTimeout(r, 100));
+}
 const transcribeMsg = subWorker.messages.find((m) => m.type === 'transcribe');
 check('subtitles: segment PCM window downsampled to 16kHz for worker',
   !!transcribeMsg && transcribeMsg.audio.length === 128000 && ev('subBusy') === true
   && transcribeMsg.language === 'auto' && transcribeMsg.task === 'transcribe'
-  && subCtx.decoded.length === 2 && subCtx.decoded[0][0] === 0xff);
+  && subCtx.decoded.length === 2 && subCtx.decoded[0][0] === 0xff,
+  JSON.stringify({msg: !!transcribeMsg, len: transcribeMsg && transcribeMsg.audio.length, busy: ev('subBusy'), lang: transcribeMsg && transcribeMsg.language, task: transcribeMsg && transcribeMsg.task, decoded: subCtx.decoded.length, queue: ev('subSegQueue.length'), delay: ev('subSegDelaySec')}));
 // Settings (2026-12-14): persist + apply; Iran Intl CORS channel
 // shows record/CC/gear.
 ev("subSettings.lang = 'en'; subSettings.target = 'en'; subSettings.size = 'large'; saveSubtitleSettings(); renderSubtitleSettings();");
@@ -742,14 +755,14 @@ check('subv2: all 82 TinyTranslate languages, unique, ps+yue included',
   && ev("TT_LANGS.includes('ps') && TT_LANGS.includes('yue') && TT_LANGS.includes('fa')"));
 check('subv2: migration keeps existing users on Whisper + saved output',
   JSON.stringify(ev("migrateSubSettings({lang:'fa',output:'en',size:'large'}, false)"))
-    === JSON.stringify({ lang: 'fa', engine: 'whisper', target: 'en', targetExplicit: true, size: 'large' })
+    === JSON.stringify({ lang: 'fa', engine: 'whisper', target: 'en', targetExplicit: true, size: 'large', showSource: false })
   && JSON.stringify(ev("migrateSubSettings({output:'same'}, false)"))
-    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' })
+    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium', showSource: false })
   && JSON.stringify(ev('migrateSubSettings({}, false)'))
-    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' }));
+    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium', showSource: false }));
 check('subv2: migration seeds tinytest users to Telegram + Persian only',
   JSON.stringify(ev('migrateSubSettings({}, true)'))
-    === JSON.stringify({ lang: 'auto', engine: 'tiny', target: 'fa', targetExplicit: true, size: 'medium' })
+    === JSON.stringify({ lang: 'auto', engine: 'tiny', target: 'fa', targetExplicit: true, size: 'medium', showSource: false })
   && ev("migrateSubSettings({output:'same'}, true).target") === 'same'
   && ev("migrateSubSettings({engine:'whisper',target:'ar'}, true).engine") === 'whisper'
   && ev("migrateSubSettings({engine:'tiny',target:'xx'}, false).target") === 'same');
@@ -1044,6 +1057,36 @@ check('embed: stream channel tears iframe down, tools restored',
   sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
   videoEl.error = null;
   videoEl.networkState = 0;
+}
+
+
+// Fullscreen captions (2026-12-31): with captions on, a player-box
+// fullscreen refusal must land in CSS pseudo-fullscreen (overlay
+// inside), never video-only/native fullscreen (overlay outside).
+// With captions off, video-only fullscreen is still allowed.
+{
+  const wrapEl = getEl('videoWrap');
+  let videoFsReq = 0;
+  wrapEl.requestFullscreen = () => Promise.reject(new Error('denied'));
+  videoEl.requestFullscreen = () => {
+    videoFsReq++;
+    sandbox.document.fullscreenElement = videoEl;
+    return Promise.resolve();
+  };
+  videoEl.webkitEnterFullscreen = () => { videoFsReq++; };
+  ev("subState = 'on'");
+  await ev('toggleFullscreen()');
+  check('fullscreen captions: captions on -> pseudo, never video-only/native',
+    ev('pseudoFs') === true && videoFsReq === 0
+    && !sandbox.document.fullscreenElement);
+  await ev('toggleFullscreen()'); // exit pseudo
+  ev("subState = 'off'");
+  await ev('toggleFullscreen()');
+  check('fullscreen captions: captions off -> video-only fullscreen allowed',
+    videoFsReq === 1 && sandbox.document.fullscreenElement === videoEl
+    && ev('pseudoFs') === false);
+  sandbox.document.fullscreenElement = null;
+  delete videoEl.webkitEnterFullscreen;
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

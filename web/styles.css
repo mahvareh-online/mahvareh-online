@@ -379,3 +379,17 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .cast-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
 .cast-stop { margin-top: 10px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .cast-stop[hidden] { display: none; }
+
+/* Fullscreen captions (2026-12-31): the overlay is inside
+   .video-wrap, so real (:fullscreen / :-webkit-full-screen) and
+   CSS pseudo-fullscreen both carry it — lift it above the native
+   controls and clear of the bottom edge, and let the line use
+   the full width. */
+.video-wrap:fullscreen .subtitle-overlay,
+.video-wrap:-webkit-full-screen .subtitle-overlay,
+.video-wrap.fs-fallback .subtitle-overlay {
+  left: 24px; right: 24px; bottom: 72px; z-index: 4;
+}
+.video-wrap:fullscreen .quality-toast,
+.video-wrap:-webkit-full-screen .quality-toast,
+.video-wrap.fs-fallback .quality-toast { z-index: 5; bottom: 120px; }

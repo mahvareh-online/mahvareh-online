@@ -90,6 +90,42 @@ var I18N = {
     continueTitle: 'ادامه‌ی تماشا',
     sleepLabel: 'تایمر خواب',
     fullscreenLabel: 'تمام‌صفحه',
+    subtitleLabel: 'زیرنویس زنده',
+    subtitleNoChannel: 'اول یه شبکه رو پخش کن، بعد زیرنویس زنده رو بزن.',
+    subtitleUnsupported: 'زیرنویس زنده تو این مرورگر پشتیبانی نمی‌شه.',
+    subtitleNoAudio: 'صدای این شبکه برای زیرنویس در دسترس نیست — یه شبکه‌ی دیگه رو امتحان کن.',
+    subtitleLoadFail: 'دانلود مدل زیرنویس نشد — اینترنت رو چک کن و دوباره بزن.',
+    subtitleLoadFailGeneric: 'دانلود مدل زیرنویس نشد — دوباره بزن.',
+    subtitleFail: 'زیرنویس زنده متوقف شد — دوباره بزن تا از نو شروع بشه.',
+    subStageLoading: 'در حال دانلود مدل زیرنویس…',
+    subStageAudio: 'در حال دریافت صدا…',
+    subStageProcessing: 'در حال پردازش زیرنویس…',
+    subStageEmpty: 'صدا رسید ولی متنی درنیامد؛ ادامه می‌دم…',
+    subStageError: 'خطا: ',
+    subStageRetry: 'دریافت صدا نشد؛ دوباره تلاش می‌کنم… ',
+    subtitleSettings: 'تنظیمات زیرنویس',
+    subLangLabel: 'زبان شبکه',
+    subLangAuto: 'خودکار',
+    subOutputSame: 'همان زبان شبکه',
+    subSizeLabel: 'اندازه‌ی زیرنویس',
+    subSizeSmall: 'کوچک',
+    subSizeMedium: 'متوسط',
+    subSizeLarge: 'بزرگ',
+    subShowLabel: 'نمایش زیرنویس',
+    subShowOnly: 'فقط زبان زیرنویس',
+    subShowBoth: 'هر دو زبان',
+    subEngineLabel: 'مدل تشخیص صدا',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'مدل تلگرام',
+    subTargetLabel: 'زبان زیرنویس',
+    subPreload: 'دانلود مدل‌ها',
+    subPreloadReady: 'مدل‌ها آماده‌ان ✓',
+    subDetecting: 'در حال تشخیص زبان شبکه…',
+    subStorageCached: 'مدل از حافظه اومد',
+    subStorageSaved: 'مدل دانلود و ذخیره شد',
+    subStorageNotSaved: 'مدل ذخیره نشد؛ دفعه‌ی بعد دوباره دانلود می‌شه',
+    subDetectFail: 'زبان شبکه تشخیص داده نشد — زبان شبکه رو دستی از تنظیمات زیرنویس انتخاب کن.',
+    fsSubtitleHint: 'برای دیدن زیرنویس، تمام‌صفحه‌ی داخلی فعال شد',
     sleepOff: 'خاموش',
     sleepDone: 'تایمر خواب تموم شد — پخش متوقف شد.',
     radioLabel: '📻 رادیو',
@@ -137,6 +173,42 @@ var I18N = {
     continueTitle: 'Continue watching',
     sleepLabel: 'Sleep timer',
     fullscreenLabel: 'Fullscreen',
+    subtitleLabel: 'Live captions',
+    subtitleNoChannel: 'Play a channel first, then tap Live captions.',
+    subtitleUnsupported: 'Live captions are not supported in this browser.',
+    subtitleNoAudio: 'This channel’s audio is not available for captions — try another channel.',
+    subtitleLoadFail: 'Couldn’t download the caption model — check your connection and tap again.',
+    subtitleLoadFailGeneric: 'Couldn’t download the caption model — tap again.',
+    subtitleFail: 'Live captions stopped — tap again to restart.',
+    subStageLoading: 'Downloading caption model…',
+    subStageAudio: 'Receiving audio…',
+    subStageProcessing: 'Processing captions…',
+    subStageEmpty: 'Audio received but no text yet; continuing…',
+    subStageError: 'Error: ',
+    subStageRetry: 'Audio fetch failed; retrying… ',
+    subtitleSettings: 'Caption settings',
+    subLangLabel: 'Channel language',
+    subLangAuto: 'Auto',
+    subOutputSame: 'Same as channel',
+    subSizeLabel: 'Caption size',
+    subSizeSmall: 'Small',
+    subSizeMedium: 'Medium',
+    subSizeLarge: 'Large',
+    subShowLabel: 'Caption display',
+    subShowOnly: 'Subtitle language only',
+    subShowBoth: 'Both languages',
+    subEngineLabel: 'Speech model',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'Telegram model',
+    subTargetLabel: 'Caption language',
+    subPreload: 'Download models',
+    subPreloadReady: 'Models ready ✓',
+    subDetecting: 'Detecting channel language…',
+    subStorageCached: 'model loaded from storage',
+    subStorageSaved: 'model downloaded & saved',
+    subStorageNotSaved: 'model could not be saved; it will re-download next time',
+    subDetectFail: 'Could not detect the channel language — pick it manually in caption settings.',
+    fsSubtitleHint: 'In-app fullscreen on, so captions stay visible',
     sleepOff: 'Off',
     sleepDone: 'Sleep timer finished — playback stopped.',
     radioLabel: '📻 Radio',
@@ -184,6 +256,42 @@ var I18N = {
     continueTitle: '继续观看',
     sleepLabel: '睡眠定时',
     fullscreenLabel: '全屏',
+    subtitleLabel: '实时字幕',
+    subtitleNoChannel: '请先播放一个频道，再点击实时字幕。',
+    subtitleUnsupported: '此浏览器不支持实时字幕。',
+    subtitleNoAudio: '此频道的音频无法用于字幕——请试试其他频道。',
+    subtitleLoadFail: '字幕模型下载失败——请检查网络后重试。',
+    subtitleLoadFailGeneric: '字幕模型下载失败——请重试。',
+    subtitleFail: '实时字幕已停止——再次点击重新开始。',
+    subStageLoading: '正在下载字幕模型…',
+    subStageAudio: '正在接收音频…',
+    subStageProcessing: '正在处理字幕…',
+    subStageEmpty: '已收到音频但暂无文本；继续中…',
+    subStageError: '错误：',
+    subStageRetry: '音频获取失败；重试中… ',
+    subtitleSettings: '字幕设置',
+    subLangLabel: '频道语言',
+    subLangAuto: '自动',
+    subOutputSame: '与频道相同',
+    subSizeLabel: '字幕大小',
+    subSizeSmall: '小',
+    subSizeMedium: '中',
+    subSizeLarge: '大',
+    subShowLabel: '字幕显示',
+    subShowOnly: '仅字幕语言',
+    subShowBoth: '两种语言',
+    subEngineLabel: '语音模型',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'Telegram 模型',
+    subTargetLabel: '字幕语言',
+    subPreload: '下载模型',
+    subPreloadReady: '模型已就绪 ✓',
+    subDetecting: '正在检测频道语言…',
+    subStorageCached: '模型已从存储加载',
+    subStorageSaved: '模型已下载并保存',
+    subStorageNotSaved: '模型无法保存；下次将重新下载',
+    subDetectFail: '无法检测频道语言——请在字幕设置中手动选择。',
+    fsSubtitleHint: '已开启应用内全屏，字幕保持可见',
     sleepOff: '关闭',
     sleepDone: '睡眠定时结束——已停止播放。',
     radioLabel: '📻 广播',
@@ -231,6 +339,42 @@ var I18N = {
     continueTitle: 'متابعة المشاهدة',
     sleepLabel: 'مؤقت النوم',
     fullscreenLabel: 'ملء الشاشة',
+    subtitleLabel: 'ترجمة مباشرة',
+    subtitleNoChannel: 'شغّل قناة أولاً، ثم اضغط «ترجمة مباشرة».',
+    subtitleUnsupported: 'الترجمة المباشرة غير مدعومة في هذا المتصفح.',
+    subtitleNoAudio: 'صوت هذه القناة غير متاح للترجمة — جرّب قناة أخرى.',
+    subtitleLoadFail: 'تعذّر تنزيل نموذج الترجمة — تحقق من الاتصال واضغط مجدداً.',
+    subtitleLoadFailGeneric: 'تعذّر تنزيل نموذج الترجمة — حاول مجدداً.',
+    subtitleFail: 'توقفت الترجمة المباشرة — اضغط مجدداً لإعادة البدء.',
+    subStageLoading: 'جارٍ تنزيل نموذج الترجمة…',
+    subStageAudio: 'جارٍ استقبال الصوت…',
+    subStageProcessing: 'جارٍ معالجة الترجمة…',
+    subStageEmpty: 'وصل الصوت لكن لا نص بعد؛ أتابع…',
+    subStageError: 'خطأ: ',
+    subStageRetry: 'فشل جلب الصوت؛ أعيد المحاولة… ',
+    subtitleSettings: 'إعدادات الترجمة',
+    subLangLabel: 'لغة القناة',
+    subLangAuto: 'تلقائي',
+    subOutputSame: 'نفس لغة القناة',
+    subSizeLabel: 'حجم الترجمة',
+    subSizeSmall: 'صغير',
+    subSizeMedium: 'متوسط',
+    subSizeLarge: 'كبير',
+    subShowLabel: 'عرض الترجمة',
+    subShowOnly: 'لغة الترجمة فقط',
+    subShowBoth: 'اللغتان',
+    subEngineLabel: 'نموذج التعرف على الصوت',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'نموذج تيليجرام',
+    subTargetLabel: 'لغة الترجمة',
+    subPreload: 'تنزيل النماذج',
+    subPreloadReady: 'النماذج جاهزة ✓',
+    subDetecting: 'جارٍ اكتشاف لغة القناة…',
+    subStorageCached: 'حُمّل النموذج من التخزين',
+    subStorageSaved: 'نُزّل النموذج وحُفظ',
+    subStorageNotSaved: 'تعذّر حفظ النموذج؛ سيُعاد تنزيله في المرة القادمة',
+    subDetectFail: 'تعذّر اكتشاف لغة القناة — اخترها يدويًا من إعدادات الترجمة.',
+    fsSubtitleHint: 'تم تفعيل ملء الشاشة داخل التطبيق لتبقى الترجمة ظاهرة',
     sleepOff: 'إيقاف',
     sleepDone: 'انتهى مؤقت النوم — توقف التشغيل.',
     radioLabel: '📻 راديو',
@@ -278,6 +422,42 @@ var I18N = {
     continueTitle: 'Продолжить просмотр',
     sleepLabel: 'Таймер сна',
     fullscreenLabel: 'Во весь экран',
+    subtitleLabel: 'Живые субтитры',
+    subtitleNoChannel: 'Сначала запустите канал, затем нажмите «Живые субтитры».',
+    subtitleUnsupported: 'Живые субтитры не поддерживаются в этом браузере.',
+    subtitleNoAudio: 'Звук этого канала недоступен для субтитров — попробуйте другой канал.',
+    subtitleLoadFail: 'Не удалось загрузить модель субтитров — проверьте соединение и нажмите ещё раз.',
+    subtitleLoadFailGeneric: 'Не удалось загрузить модель субтитров — попробуйте ещё раз.',
+    subtitleFail: 'Живые субтитры остановлены — нажмите ещё раз, чтобы начать заново.',
+    subStageLoading: 'Загрузка модели субтитров…',
+    subStageAudio: 'Получение звука…',
+    subStageProcessing: 'Обработка субтитров…',
+    subStageEmpty: 'Звук получен, но текста пока нет; продолжаю…',
+    subStageError: 'Ошибка: ',
+    subStageRetry: 'Не удалось получить звук; повторяю… ',
+    subtitleSettings: 'Настройки субтитров',
+    subLangLabel: 'Язык канала',
+    subLangAuto: 'Авто',
+    subOutputSame: 'Как на канале',
+    subSizeLabel: 'Размер субтитров',
+    subSizeSmall: 'Мелкий',
+    subSizeMedium: 'Средний',
+    subSizeLarge: 'Крупный',
+    subShowLabel: 'Показ субтитров',
+    subShowOnly: 'Только язык субтитров',
+    subShowBoth: 'Оба языка',
+    subEngineLabel: 'Модель распознавания',
+    subEngineWhisper: 'Whisper',
+    subEngineTelegram: 'Модель Telegram',
+    subTargetLabel: 'Язык субтитров',
+    subPreload: 'Скачать модели',
+    subPreloadReady: 'Модели готовы ✓',
+    subDetecting: 'Определение языка канала…',
+    subStorageCached: 'модель загружена из хранилища',
+    subStorageSaved: 'модель скачана и сохранена',
+    subStorageNotSaved: 'модель не удалось сохранить; в следующий раз скачается снова',
+    subDetectFail: 'Не удалось определить язык канала — выберите его вручную в настройках субтитров.',
+    fsSubtitleHint: 'Включён полноэкранный режим в приложении, субтитры видны',
     sleepOff: 'Выкл',
     sleepDone: 'Таймер сна завершён — воспроизведение остановлено.',
     radioLabel: '📻 Радио',
@@ -354,6 +534,10 @@ var audioOverlay = document.getElementById('audioOverlay');
 var audioLogo = document.getElementById('audioLogo');
 var audioName = document.getElementById('audioName');
 var embedFrame = document.getElementById('embedFrame');
+var ccBtn = document.getElementById('subtitleBtn');
+var ccGearBtn = document.getElementById('subSettingsBtn');
+var subPanelEl = document.getElementById('subSettings');
+var subStatusLineEl = document.getElementById('subStatus');
 function setBtnBadge(btn, text) {
   if (!btn) return;
   var badge = btn.querySelector('.btn-badge');
@@ -529,6 +713,8 @@ function playerBtns() {
   bar.push(favBtn);
   if (qualityBtn && !qualityBtn.hidden) bar.push(qualityBtn);
   if (catchupBtn && !catchupBtn.hidden) bar.push(catchupBtn);
+  if (ccBtn && !ccBtn.hidden) bar.push(ccBtn);
+  if (ccGearBtn && !ccGearBtn.hidden) bar.push(ccGearBtn);
   bar.push(backBtn);
   if (sleepBtn) bar.push(sleepBtn);
   if (!fullscreenBtn) return bar.concat([exitBtn]);
@@ -547,6 +733,7 @@ function focusedElement() {
   if (focusZone === 'grid') return tileEls[focusIndex] || null;
   if (focusZone === 'player') return playerBtns()[focusIndex] || null;
   if (focusZone === 'adult') return adultEls[focusIndex] || null;
+  if (focusZone === 'subSettings') return subPanelRows()[focusIndex] || null;
   return null;
 }
 function renderFocus() {
@@ -557,6 +744,7 @@ function renderFocus() {
   if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, playerBtns().length - 1));
   if (focusZone === 'langMenu') focusIndex = Math.max(0, Math.min(focusIndex, langMenuEls.length - 1));
   if (focusZone === 'adult') focusIndex = Math.max(0, Math.min(focusIndex, adultEls.length - 1));
+  if (focusZone === 'subSettings') focusIndex = Math.max(0, Math.min(focusIndex, subPanelRows().length - 1));
   if (focusZone === 'lang') focusIndex = 0;
   var el = focusedElement();
   focusedEl = el;
@@ -587,6 +775,10 @@ function horizDelta(dir) {
   return 0;
 }
 function moveFocus(dir) {
+  if (focusZone === 'subSettings') {
+    if (dir === 'down') setFocus('subSettings', Math.min(subPanelRows().length - 1, focusIndex + 1));else if (dir === 'up') setFocus('subSettings', Math.max(0, focusIndex - 1));else if (dir === 'left') cycleSubSetting(-1);else if (dir === 'right') cycleSubSetting(1);
+    return;
+  }
   if (focusZone === 'adult') {
     if (dir === 'left' || dir === 'right') setFocus('adult', Math.max(0, Math.min(adultEls.length - 1, focusIndex + horizDelta(dir))));
     return;
@@ -673,10 +865,14 @@ function activateFocused() {
     if (c) play(c);
     return;
   }
+  if (focusZone === 'subSettings') {
+    cycleSubSetting(1);
+    return;
+  }
   if (focusZone === 'player') {
     if (el === altBtn) tryAlternate();else if (el === favBtn) {
       if (currentChannel) toggleFav(currentChannel);
-    } else if (el === qualityBtn) cycleQuality();else if (el === catchupBtn) cycleCatchup();else if (el === sleepBtn) cycleSleep();else if (el === backBtn) exitPlayer();else if (el === exitBtn) exitPlayer();else if (el === fullscreenBtn) toggleFullscreen();
+    } else if (el === qualityBtn) cycleQuality();else if (el === catchupBtn) cycleCatchup();else if (el === ccBtn) onCcPressed();else if (el === ccGearBtn) onCcGearPressed();else if (el === sleepBtn) cycleSleep();else if (el === backBtn) exitPlayer();else if (el === exitBtn) exitPlayer();else if (el === fullscreenBtn) toggleFullscreen();
     return;
   }
 }
@@ -705,6 +901,11 @@ function onKey(e) {
   }
   if (langMenuOpen) {
     if (k === 'ArrowDown') moveFocus('down');else if (k === 'ArrowUp') moveFocus('up');else if (k === 'Enter' || k === 'NumpadEnter') activateFocused();else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') closeLangMenu();
+    if (e.preventDefault) e.preventDefault();
+    return;
+  }
+  if (subPanelOpen) {
+    if (k === 'ArrowDown') moveFocus('down');else if (k === 'ArrowUp') moveFocus('up');else if (k === 'ArrowLeft') moveFocus('left');else if (k === 'ArrowRight') moveFocus('right');else if (k === 'Enter' || k === 'NumpadEnter') activateFocused();else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') closeSubSettings();
     if (e.preventDefault) e.preventDefault();
     return;
   }
@@ -1058,6 +1259,13 @@ function applyLang(l) {
   altBtn.textContent = S('tryOther');
   if (exitBtn) exitBtn.setAttribute('aria-label', S('back'));
   if (fullscreenBtn) fullscreenBtn.setAttribute('aria-label', S('fullscreenLabel'));
+  if (ccBtn) setBtnName(ccBtn, S('subtitleLabel'));
+  if (ccGearBtn) setBtnName(ccGearBtn, S('subtitleSettings'));
+  if (subEngineReady()) {
+    renderSubtitleSettings();
+    updateSubtitleBtn();
+    refreshSubPanelValues();
+  }
   hintEl.textContent = S('hint');
   if (searchInput) searchInput.placeholder = S('searchPh');
   if (searchClearBtn) {
@@ -2158,12 +2366,23 @@ function toggleFullscreen() {
   fsPending = true;
   var gen = ++fsAttempt;
   tryFullscreenRequest(playerOverlay, gen, function () {
+    if (tvSubtitlesActive()) {
+      if (gen === fsAttempt && playerOpen) enterPseudoFullscreen();
+      return;
+    }
     tryFullscreenRequest(video, gen, function () {
       if (gen === fsAttempt && playerOpen) enterPseudoFullscreen();
     });
   });
 }
 function onFullscreenChange() {
+  var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl === video && tvSubtitlesActive() && !pseudoFullscreen) {
+    exitFullscreen();
+    enterPseudoFullscreen();
+    setPlayerStatus(S('fsSubtitleHint'));
+    return;
+  }
   if (isRealFullscreen()) {
     fsAttempt++;
     fsPending = false;
@@ -2177,6 +2396,11 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 }
 function exitPlayer() {
   if (!playerOpen) return;
+  if (subPanelOpen) {
+    subPanelEl.hidden = true;
+    subPanelOpen = false;
+  }
+  if (tvSubtitlesActive()) stopSubtitles(false);
   if (isRealFullscreen()) exitFullscreen();
   resetFullscreenState();
   playerOpen = false;
@@ -2198,6 +2422,10 @@ if (typeof window !== 'undefined') {
       closeLangMenu();
       return true;
     }
+    if (subPanelOpen) {
+      closeSubSettings();
+      return true;
+    }
     if (playerOpen && isFullscreen()) {
       exitFullscreen();
       return true;
@@ -2212,6 +2440,233 @@ if (typeof window !== 'undefined') {
     }
     return false;
   };
+}
+var subEngineLoadState = 'idle';
+var subEngineLoadPromise = null;
+var subPanelOpen = false;
+function subEngineReady() {
+  return subEngineLoadState === 'ready' && typeof toggleSubtitles === 'function';
+}
+function tvSubtitlesActive() {
+  try {
+    return subEngineReady() && (subState === 'loading' || subState === 'on');
+  } catch (e) {
+    return false;
+  }
+}
+function subAssetVersion() {
+  try {
+    var src = document.currentScript && document.currentScript.src || '';
+    var m = /[?&]v=(\d+)/.exec(src);
+    if (m) return m[1];
+  } catch (e) {}
+  return '64';
+}
+function subtitleCapabilityOk() {
+  try {
+    return typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined' && typeof fetch === 'function' && typeof Promise !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && !!URL.createObjectURL && !!(window.AudioContext || window.webkitAudioContext);
+  } catch (e) {
+    return false;
+  }
+}
+function probeModuleWorker() {
+  return new Promise(function (resolve) {
+    var worker = null;
+    var done = false;
+    var finish = function finish(ok) {
+      if (done) return;
+      done = true;
+      try {
+        if (worker) worker.terminate();
+      } catch (e) {}
+      resolve(ok);
+    };
+    try {
+      var url = URL.createObjectURL(new Blob(['self.onmessage=function(){self.postMessage(1);};'], {
+        type: 'text/javascript'
+      }));
+      worker = new Worker(url, {
+        type: 'module'
+      });
+      worker.onmessage = function () {
+        return finish(true);
+      };
+      worker.onerror = function () {
+        return finish(false);
+      };
+      setTimeout(function () {
+        return finish(false);
+      }, 3000);
+      worker.postMessage(1);
+    } catch (e) {
+      finish(false);
+    }
+  });
+}
+function loadScriptOnce(src) {
+  return new Promise(function (resolve) {
+    try {
+      var el = document.createElement('script');
+      el.src = src;
+      el.onload = function () {
+        return resolve(true);
+      };
+      el.onerror = function () {
+        return resolve(false);
+      };
+      (document.head || document.documentElement).appendChild(el);
+    } catch (e) {
+      resolve(false);
+    }
+  });
+}
+function showSubUnsupported() {
+  setPlayerStatus(S('subtitleUnsupported'), true);
+  if (subStatusLineEl) {
+    subStatusLineEl.hidden = false;
+    subStatusLineEl.textContent = S('subtitleUnsupported');
+    if (subStatusLineEl.classList) subStatusLineEl.classList.add('error');
+  }
+}
+function loadSubtitleEngine() {
+  if (subEngineReady()) return Promise.resolve(true);
+  if (subEngineLoadState === 'unsupported') {
+    showSubUnsupported();
+    return Promise.resolve(false);
+  }
+  if (subEngineLoadPromise) return subEngineLoadPromise;
+  if (!subtitleCapabilityOk()) {
+    subEngineLoadState = 'unsupported';
+    showSubUnsupported();
+    return Promise.resolve(false);
+  }
+  subEngineLoadState = 'loading';
+  setPlayerStatus(S('subStageLoading'));
+  var v = subAssetVersion();
+  subEngineLoadPromise = probeModuleWorker().then(function (ok) {
+    if (!ok) {
+      subEngineLoadState = 'unsupported';
+      subEngineLoadPromise = null;
+      showSubUnsupported();
+      return false;
+    }
+    return loadScriptOnce('mp4-muxer.js?v=' + v).then(function () {
+      return loadScriptOnce('subtitles.js?v=' + v);
+    }).then(function (loaded) {
+      subEngineLoadPromise = null;
+      if (!loaded || typeof toggleSubtitles !== 'function') {
+        subEngineLoadState = 'failed';
+        setPlayerStatus(S('subtitleLoadFailGeneric'), true);
+        return false;
+      }
+      subEngineLoadState = 'ready';
+      setPlayerStatus(currentChannel ? S('nowPlaying') + currentChannel.name : '');
+      renderSubtitleSettings();
+      updateSubtitleBtn();
+      return true;
+    });
+  });
+  return subEngineLoadPromise;
+}
+function onCcPressed() {
+  if (!currentChannel) {
+    setPlayerStatus(S('subtitleNoChannel'), true);
+    return;
+  }
+  if (subEngineReady()) {
+    toggleSubtitles();
+    return;
+  }
+  loadSubtitleEngine().then(function (ok) {
+    if (ok) toggleSubtitles();
+  });
+}
+function onCcGearPressed() {
+  if (subPanelOpen) {
+    closeSubSettings();
+    return;
+  }
+  if (subEngineReady()) {
+    openSubSettings();
+    return;
+  }
+  loadSubtitleEngine().then(function (ok) {
+    if (ok) openSubSettings();
+  });
+}
+function subPanelRows() {
+  if (!subPanelEl || !subPanelEl.querySelectorAll) return [];
+  return Array.prototype.slice.call(subPanelEl.querySelectorAll('[data-sub-row]'));
+}
+function refreshSubPanelValues() {
+  if (!subEngineReady()) return;
+  var set = function set(id, text) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  set('subEngineValue', subSettings.engine === 'tiny' ? S('subEngineTelegram') : S('subEngineWhisper'));
+  set('subLangValue', subSettings.lang === 'auto' ? S('subLangAuto') : SUB_LANG_NAMES[subSettings.lang] || subSettings.lang);
+  set('subTargetValue', subSettings.target === 'same' ? S('subOutputSame') : subLangName(subSettings.target));
+}
+function openSubSettings() {
+  if (!subPanelEl || !subEngineReady()) return;
+  renderSubtitleSettings();
+  refreshSubPanelValues();
+  warmSubtitleWorkers();
+  subPanelEl.hidden = false;
+  subPanelOpen = true;
+  if (ccGearBtn) ccGearBtn.setAttribute('aria-expanded', 'true');
+  setFocus('subSettings', 0);
+}
+function closeSubSettings() {
+  if (subPanelEl) subPanelEl.hidden = true;
+  subPanelOpen = false;
+  if (ccGearBtn) ccGearBtn.setAttribute('aria-expanded', 'false');
+  if (playerOpen) setFocus('player', playerBtns().indexOf(ccGearBtn));
+}
+function dispatchChange(el) {
+  try {
+    if (typeof Event !== 'undefined') {
+      el.dispatchEvent(new Event('change'));
+      return;
+    }
+  } catch (e) {}
+  try {
+    var ev = document.createEvent('Event');
+    ev.initEvent('change', true, false);
+    el.dispatchEvent(ev);
+  } catch (e) {}
+}
+function cycleSubSelect(id, dir) {
+  var sel = document.getElementById(id);
+  if (!sel || !sel.options || !sel.options.length) return;
+  var n = sel.options.length;
+  var idx = sel.selectedIndex;
+  if (idx < 0) idx = 0;
+  idx = ((idx + dir) % n + n) % n;
+  sel.selectedIndex = idx;
+  sel.value = sel.options[idx].value;
+  dispatchChange(sel);
+}
+function cycleSubSetting(dir) {
+  if (!subEngineReady()) return;
+  var row = subPanelRows()[focusIndex];
+  var kind = row && row.dataset ? row.dataset.subRow : '';
+  if (kind === 'engine') cycleSubSelect('subEngineSelect', dir);else if (kind === 'lang') cycleSubSelect('subLangSelect', dir);else if (kind === 'target') cycleSubSelect('subTargetSelect', dir);else if (kind === 'size') {
+    var sizes = ['small', 'medium', 'large'];
+    var cur = sizes.indexOf(subSettings.size);
+    var next = sizes[((cur + dir) % sizes.length + sizes.length) % sizes.length];
+    var btn = subPanelEl.querySelector('[data-sub-size="' + next + '"]');
+    if (btn && btn.click) btn.click();
+  } else if (kind === 'show') {
+    var _btn = subPanelEl.querySelector('[data-sub-show="' + (subSettings.showSource ? 'only' : 'both') + '"]');
+    if (_btn && _btn.click) _btn.click();
+  } else if (kind === 'preload') {
+    var _btn2 = document.getElementById('subPreloadBtn');
+    if (_btn2 && _btn2.click) _btn2.click();
+  }
+  refreshSubPanelValues();
+  renderFocus();
 }
 var qualityLevels = [];
 var qualitySel = 0;
@@ -2702,6 +3157,7 @@ function loadStream(url, seq) {
 }
 function cycleQuality() {
   if (qualityLevels.length <= 1 || !currentChannel) return;
+  if (subEngineReady()) onSubtitleChannelChange();
   qualitySel = (qualitySel + 1) % (qualityLevels.length + 1);
   updateQualityBtn();
   var url = qualitySel === 0 ? currentChannel.url : qualityLevels[qualitySel - 1].url;
@@ -2716,6 +3172,11 @@ function play(c, keepTried) {
   }
   var seq = ++playSeq;
   currentChannel = c;
+  if (subPanelOpen) {
+    subPanelEl.hidden = true;
+    subPanelOpen = false;
+  }
+  if (subEngineReady()) onSubtitleChannelChange();
   if (!keepTried) {
     var idx = channels.indexOf(c) >= 0 ? channels.indexOf(c) : channels.findIndex(function (x) {
       return x.url === c.url;
@@ -3079,6 +3540,12 @@ exitBtn.addEventListener('click', function () {
 });
 if (fullscreenBtn) fullscreenBtn.addEventListener('click', function () {
   toggleFullscreen();
+});
+if (ccBtn) ccBtn.addEventListener('click', function () {
+  onCcPressed();
+});
+if (ccGearBtn) ccGearBtn.addEventListener('click', function () {
+  onCcGearPressed();
 });
 if (langBtn) {
   langBtn.addEventListener('click', function () {

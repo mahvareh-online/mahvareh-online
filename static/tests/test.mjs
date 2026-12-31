@@ -627,7 +627,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v63-webos-catchup-cast', swSrc.includes("CACHE = 'mahvareh-v63-webos-catchup-cast'"));
+  check('PWA: sw cache bumped to mahvareh-v64-fullscreen-tv-subtitles', swSrc.includes("CACHE = 'mahvareh-v64-fullscreen-tv-subtitles'"));
   // Desktop fullscreen (2026-12-31 report: icon dead on computer):
   // real fullscreen targets the player box so the exit button +
   // subtitle overlay stay inside it, each attempt is timeout-raced
@@ -647,6 +647,26 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && stylesFs62.includes('.video-wrap:-webkit-full-screen video')
     && stylesFs62.includes('.player.fs-on { z-index: 9999; }')
     && appSrc.includes("playerBox.classList.add('fs-on')"));
+  // Fullscreen captions (2026-12-31, @BehzadSavari: subtitles not
+  // displayed in fullscreen): with captions loading/on, video-only
+  // and iOS-native fullscreen (overlay outside the element) are
+  // never used — player-box real fullscreen or CSS pseudo only;
+  // a native-controls video fullscreen is swapped to pseudo with
+  // an honest hint; overlay lifted above controls in :fullscreen.
+  check('fullscreen captions: video-only/native skipped while captions on',
+    appSrc.includes('function subtitlesActiveForFs()')
+    && appSrc.indexOf('if (subtitlesActiveForFs()) return false;')
+      < appSrc.indexOf('requestFsOn(video)')
+    && (appSrc.match(/fsSubtitleHint:/g) || []).length === 5);
+  check('fullscreen captions: native video FS swapped to pseudo + hint',
+    appSrc.includes('fsElement() === video && subtitlesActiveForFs()')
+    && appSrc.includes('webkitbeginfullscreen')
+    && appSrc.includes('webkitendfullscreen')
+    && appSrc.includes('showFsSubtitleHint()'));
+  check('fullscreen captions: overlay above controls in :fullscreen/pseudo',
+    stylesFs62.includes('.video-wrap:fullscreen .subtitle-overlay')
+    && stylesFs62.includes('.video-wrap:-webkit-full-screen .subtitle-overlay')
+    && stylesFs62.includes('.video-wrap.fs-fallback .subtitle-overlay'));
   // Desktop search (2026-12-31): wide screens get a two-column
   // layout with the search+chips pinned atop the list column, so
   // search can never scroll under the sticky player / below the
@@ -676,7 +696,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   const toolBtnIds = ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'subSettingsBtn', 'vlcBtn', 'fsBtn'];
   check('icons: every player tool button carries an inline SVG icon',
     toolBtnIds.every((id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(idxHtml34))
-    && ['favBtn', 'qualityBtn', 'sleepBtn', 'exitBtn', 'fullscreenBtn'].every(
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'exitBtn', 'fullscreenBtn', 'subtitleBtn', 'subSettingsBtn'].every(
       (id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(tvIdxHtml)));
   check('icons: no emoji left in player buttons (markup or JS labels)',
     !/(?:⏰|🎧|⚙|⧉|↗|●|⛶)/u.test(idxHtml34 + tvIdxHtml)
@@ -712,7 +732,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && idxHtml34.includes('id="recBtn"') && idxHtml34.indexOf('class="btn-label"') > idxHtml34.indexOf('id="recBtn"')
     && (idxHtml34.match(/class="btn-badge"/g) || []).length === 3
     && !tvIdxHtml.includes('class="btn-label"')
-    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 2
+    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 3
     && idxHtml34.includes('id="qualityToast"')
     && appSrc.includes('showQualityToast') && appSrc.includes('function setBtnName'));
   check('PWA: rec scripts in sw shell precache',
@@ -1708,6 +1728,69 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && appSrc.includes('زیرنویس روی تلویزیون نمیاد'));
 }
 
+
+// --- TV live subtitles (2026-12-31, @BehzadSavari: Android TV had
+// no subtitle option) ---
+{
+  const tvHtml = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  const tvSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvStyles = readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8');
+  const tvEngine = readFileSync(join(STATIC, 'tv', 'subtitles.js'), 'utf-8');
+  check('tv subtitles: CC + gear icon buttons in player bar',
+    tvHtml.includes('id="subtitleBtn"') && tvHtml.includes('id="subSettingsBtn"')
+    && tvHtml.indexOf('id="subtitleBtn"') > tvHtml.indexOf('class="player-bar"'));
+  check('tv subtitles: overlay + status inside video-wrap (fullscreen-safe)',
+    tvHtml.indexOf('id="subtitleOverlay"') > tvHtml.indexOf('id="videoWrap"')
+    && tvHtml.indexOf('id="subtitleOverlay"') < tvHtml.indexOf('class="player-bar"')
+    && tvHtml.includes('id="subStatus"')
+    && tvStyles.includes('.subtitle-overlay')
+    && !tvStyles.includes('.controls-hidden .subtitle-overlay'));
+  check('tv subtitles: settings panel rows (engine/lang/target/size/show/preload)',
+    ['engine', 'lang', 'target', 'size', 'show', 'preload'].every(
+      (r) => tvHtml.includes('data-sub-row="' + r + '"'))
+    && tvHtml.includes('id="subEngineSelect"')
+    && tvHtml.includes('id="subLangSelect"')
+    && tvHtml.includes('id="subTargetSelect"')
+    && tvHtml.includes('data-sub-size="large"')
+    && tvHtml.includes('data-sub-show="both"'));
+  check('tv subtitles: remote-focusable (player zone + panel zone + back)',
+    tvSrc.includes('bar.push(ccBtn)') && tvSrc.includes('bar.push(ccGearBtn)')
+    && tvSrc.includes("focusZone === 'subSettings'")
+    && tvSrc.includes('function cycleSubSetting')
+    && tvSrc.includes('if (subPanelOpen) { closeSubSettings(); return true; }'));
+  check('tv subtitles: lazy engine load, capability gate, honest unsupported',
+    tvSrc.includes('function loadSubtitleEngine()')
+    && tvSrc.includes('probeModuleWorker')
+    && tvSrc.includes("loadScriptOnce('subtitles.js?v='")
+    && tvSrc.includes('showSubUnsupported')
+    && !/<script[^>]+subtitles\.js/.test(tvHtml));
+  check('tv subtitles: same engine/settings as phone (generated, segment path)',
+    tvEngine.includes('GENERATED by scripts/gen-tv-subtitles.mjs')
+    && tvEngine.includes('TinyASR') && tvEngine.includes('TinyTranslate')
+    && tvEngine.includes('msat_sub_settings_v1')
+    && tvEngine.includes('function subtitleSegmentLoop')
+    && tvEngine.includes('function preferNativeHls() { return true; }')
+    && tvEngine.includes("../tiny-subtitles-worker.js?v=64")
+    && tvEngine.includes('const SUB_SIZES = { small: 24, medium: 32, large: 42 }'));
+  check('tv subtitles: channel change / exit / quality hooks wired',
+    (tvSrc.match(/onSubtitleChannelChange\(\)/g) || []).length >= 2
+    && tvSrc.includes('if (tvSubtitlesActive()) stopSubtitles(false);'));
+  check('tv subtitles: fullscreen never video-only while captions on',
+    tvSrc.includes('if (tvSubtitlesActive()) {')
+    && tvSrc.includes('fsEl === video && tvSubtitlesActive()'));
+  check('tv subtitles: strings in all 5 languages',
+    ['subtitleLabel', 'subtitleUnsupported', 'subtitleSettings',
+     'subTargetLabel', 'subStageAudio', 'fsSubtitleHint'].every(
+      (k) => (tvSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  // Generated engine must match the generator output exactly
+  // (drift guard: edit the phone engine, regenerate, never fork).
+  const { generateTvSubtitles, phoneAssetVersion } =
+    await import('../../scripts/gen-tv-subtitles.mjs');
+  const regen = generateTvSubtitles(appSrc,
+    phoneAssetVersion(readFileSync(join(STATIC, 'index.html'), 'utf-8')));
+  check('tv subtitles: generated engine matches phone engine (no drift)',
+    regen === tvEngine);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

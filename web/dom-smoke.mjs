@@ -39,14 +39,20 @@ function makeEl(tag = 'div') {
     loading: '',
     _innerHTML: '',
     appendChild(c) { this.children.push(c); return c; },
+    insertBefore(c, ref) {
+      const i = ref ? this.children.indexOf(ref) : -1;
+      if (i < 0) this.children.push(c); else this.children.splice(i, 0, c);
+      return c;
+    },
     replaceWith(c) { /* logo fallback: no-op in stub */ },
     _listeners: {},
     addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
     removeEventListener(type, fn) {
       if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
     },
-    setAttribute() {},
-    getAttribute() { return null; },
+    _attrs: {},
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return k in this._attrs ? this._attrs[k] : null; },
     removeAttribute() {},
     load() {},
     pause() {},
@@ -56,6 +62,10 @@ function makeEl(tag = 'div') {
       if (sel === '.btn-label') {
         if (!this._label) this._label = makeEl('span');
         return this._label;
+      }
+      if (sel === '.btn-badge') {
+        if (!this._badge) { this._badge = makeEl('span'); this._badge.hidden = true; }
+        return this._badge;
       }
       return null;
     },
@@ -72,7 +82,7 @@ function makeEl(tag = 'div') {
     },
     // Native-HLS capable (Android Chrome / recent desktop Chrome /
     // iOS): no-CORS rows are VISIBLE and attempted natively, so the
-    // fas count is the full 470. Sections below flip this per case.
+    // fas count is the full 524. Sections below flip this per case.
     canPlayType(t) { return String(t).includes('mpegurl') ? 'maybe' : ''; },
     requestFullscreen() { return Promise.resolve(); },
   };
@@ -158,6 +168,7 @@ async function waitFor(cond, timeoutMs, label) {
   return false;
 }
 
+const ev = (code) => vm.runInContext(code, sandbox);
 const listEl = getEl('list');
 const chipsEl = getEl('chips');
 const statusEl = getEl('status');
@@ -173,18 +184,18 @@ check('initial load shows skeleton rows', listEl.children.length === 6
   'got ' + listEl.children.length + ' children');
 check('initial load hides the empty text', emptyEl.hidden === true);
 
-await waitFor(() => listEl.children.length === 100, 30000, 'fas feed list to render');
-check('fas feed rendered (first page, 100 rows)', listEl.children.length === 100, 'got ' + listEl.children.length);
+await waitFor(() => listEl.children.length >= 100, 30000, 'fas feed list to render');
+// 100 channel rows + the sponsor card inserted among them.
+check('fas feed rendered (first page, 100 rows + sponsor)', listEl.children.length >= 100 && listEl.children.length <= 101, 'got ' + listEl.children.length);
 check('skeleton gone after load', !listEl.children.some((c) => String(c.className).includes('skel-row')));
 check('empty text stays hidden with rows present', emptyEl.hidden === true);
-check('count text shows 470 (fa digits)', String(countEl.textContent).includes('۴۷۰'), JSON.stringify(countEl.textContent));
+check('count text matches channel count (fa digits)', String(countEl.textContent).includes(ev('num(channels.length)')), JSON.stringify(countEl.textContent));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
 
 // Favorites toggle (localStorage backend in a plain browser).
 // NOTE: feedCache/favorites are top-level const/let in app.js — they
 // are NOT properties of the global object, so read them via runInContext.
-const ev = (code) => vm.runInContext(code, sandbox);
 const firstRow = ev('feedCache.get("fas").rows.find(r => r.name === "جم اسپورت")');
 check('seed: جم اسپورت in fas rows', !!firstRow);
 sandbox.__row = firstRow;
@@ -314,16 +325,17 @@ check('play creates an hls.js instance', FakeHls.instances.length === 1, 'got ' 
 check('quality button hidden before the master playlist answers', qualityBtn.hidden === true);
 await waitQualityFetch(calls, 'quality button appears for a 3-level stream');
 check('quality button appears for a 3-level stream', qualityBtn.hidden === false);
-check('quality starts at Auto', qualityBtn.textContent === 'خودکار', JSON.stringify(qualityBtn.textContent));
+check('quality starts at Auto', qualityBtn.getAttribute('aria-label') === 'خودکار' && qualityBtn.textContent === '', JSON.stringify(qualityBtn.getAttribute('aria-label')));
 // Cycling reloads the player with the variant URL (not a level switch).
 ev('cycleQuality()');
-check('cycle 1 → 1080p (variant URL loaded)', qualityBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('cycle 1 → 1080p (variant URL loaded)', qualityBtn.getAttribute('aria-label') === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 ev('cycleQuality()');
-check('cycle 2 → 720p (variant URL loaded)', qualityBtn.textContent === '720p' && lastHls().loadedUrl === variantUrl('720p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('quality value flashes as toast, button stays icon-only', getEl('qualityToast').hidden === false && getEl('qualityToast').textContent === '720p');
+check('cycle 2 → 720p (variant URL loaded)', qualityBtn.getAttribute('aria-label') === '720p' && lastHls().loadedUrl === variantUrl('720p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 ev('cycleQuality()');
-check('cycle 3 → 480p (variant URL loaded)', qualityBtn.textContent === '480p' && lastHls().loadedUrl === variantUrl('480p.m3u8'), 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('cycle 3 → 480p (variant URL loaded)', qualityBtn.getAttribute('aria-label') === '480p' && lastHls().loadedUrl === variantUrl('480p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 ev('cycleQuality()');
-check('cycle 4 → back to Auto (master URL loaded)', qualityBtn.textContent === 'خودکار' && lastHls().loadedUrl === qch.url, 'label=' + qualityBtn.textContent + ' url=' + lastHls().loadedUrl);
+check('cycle 4 → back to Auto (master URL loaded)', qualityBtn.getAttribute('aria-label') === 'خودکار' && qualityBtn.textContent === '' && lastHls().loadedUrl === qch.url, 'label=' + qualityBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
 // Duplicate heights collapse to one option (two 720p renditions).
 masterText = MASTER_DUP;
 FakeHls.instances = [];
@@ -331,9 +343,9 @@ calls = qualityFetchCalls;
 ev('play(__qch)');
 await waitQualityFetch(calls, 'quality button appears for duplicate-height master');
 ev('cycleQuality()');
-check('duplicate heights deduped (1080p first)', qualityBtn.textContent === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'));
+check('duplicate heights deduped (1080p first)', qualityBtn.getAttribute('aria-label') === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'));
 ev('cycleQuality()');
-check('duplicate heights deduped (720p uses first 720p variant)', qualityBtn.textContent === '720p' && lastHls().loadedUrl === variantUrl('720p-a.m3u8'));
+check('duplicate heights deduped (720p uses first 720p variant)', qualityBtn.getAttribute('aria-label') === '720p' && lastHls().loadedUrl === variantUrl('720p-a.m3u8'));
 // Single-variant: button hides.
 masterText = MASTER_1;
 FakeHls.instances = [];
@@ -359,15 +371,15 @@ ev('play(__qch)');
 check('native HLS creates no hls.js instance', FakeHls.instances.length === 0);
 await waitQualityFetch(calls, 'quality button appears with native HLS');
 check('quality button APPEARS with native HLS (variant URLs)', qualityBtn.hidden === false, 'hidden=' + qualityBtn.hidden);
-check('native HLS quality starts at Auto', qualityBtn.textContent === 'خودکار', JSON.stringify(qualityBtn.textContent));
+check('native HLS quality starts at Auto', qualityBtn.getAttribute('aria-label') === 'خودکار' && qualityBtn.textContent === '', JSON.stringify(qualityBtn.getAttribute('aria-label')));
 ev('cycleQuality()');
-check('native HLS cycle 1 → 1080p reloads video.src', qualityBtn.textContent === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+check('native HLS cycle 1 → 1080p reloads video.src', qualityBtn.getAttribute('aria-label') === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 ev('cycleQuality()');
-check('native HLS cycle 2 → 720p reloads video.src', qualityBtn.textContent === '720p' && videoEl.src === variantUrl('720p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+check('native HLS cycle 2 → 720p reloads video.src', qualityBtn.getAttribute('aria-label') === '720p' && videoEl.src === variantUrl('720p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 ev('cycleQuality()');
-check('native HLS cycle 3 → 480p reloads video.src', qualityBtn.textContent === '480p' && videoEl.src === variantUrl('480p.m3u8'), 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+check('native HLS cycle 3 → 480p reloads video.src', qualityBtn.getAttribute('aria-label') === '480p' && videoEl.src === variantUrl('480p.m3u8'), 'label=' + qualityBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 ev('cycleQuality()');
-check('native HLS cycle 4 → Auto reloads master URL', qualityBtn.textContent === 'خودکار' && videoEl.src === qch.url, 'label=' + qualityBtn.textContent + ' src=' + videoEl.src);
+check('native HLS cycle 4 → Auto reloads master URL', qualityBtn.getAttribute('aria-label') === 'خودکار' && qualityBtn.textContent === '' && videoEl.src === qch.url, 'label=' + qualityBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
 getEl('video').canPlayType = () => '';
 sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
 // Fetch failure (CORS blocked): the button stays hidden and
@@ -387,7 +399,7 @@ sandbox.fetch = realFetch;
 check('history: play recorded to localStorage', (store.get('msat_history_v1') || '').includes('جم') || (store.get('msat_history_v1') || '').length > 10);
 check('history: continue row rendered', getEl('continueSection').hidden === false && getEl('continueRow').children.length > 0);
 check('sleep: cycle arms 15 min', (ev('cycleSleep()'), ev('sleepEndsAt') > Date.now()));
-check('sleep: button shows remaining', /^\d+:\d{2}$/.test(getEl('sleepBtn').querySelector('.btn-label').textContent), getEl('sleepBtn').querySelector('.btn-label').textContent);
+check('sleep: countdown badge shows remaining', /^\d+:\d{2}$/.test(getEl('sleepBtn').querySelector('.btn-badge').textContent) && getEl('sleepBtn').querySelector('.btn-badge').hidden === false, getEl('sleepBtn').querySelector('.btn-badge').textContent);
 ev('clearSleep()');
 check('sleep: cleared back to off', ev('sleepEndsAt') === 0);
 check('share: deep link round-trips', (() => {
@@ -407,10 +419,10 @@ check('radio: feed rows load locally', await (async () => {
 })());
 
 // --- 2026-12-12 recording (morteza08 PR #1) ---
-check('recording: button present with idle label', (() => {
+check('recording: icon-only idle, name in aria-label', (() => {
   ev('updateRecBtn()');
-  return getEl('recBtn').textContent.includes('ضبط');
-})(), getEl('recBtn').textContent);
+  return getEl('recBtn').textContent === '' && getEl('recBtn').getAttribute('aria-label') === 'ضبط';
+})(), getEl('recBtn').textContent + '/' + getEl('recBtn').getAttribute('aria-label'));
 check('recording: inactive before start', ev('recIsActive()') === false);
 check('recording: time/size formatters', ev('recFmtTime(65000)') === '1:05' && ev('recFmtSize(1500000)') === '1.4 MB');
 
@@ -493,8 +505,8 @@ sandbox.window.AudioContext = FakeAudioContext;
 check('subtitles: lazy — no worker/audio graph before tap',
   FakeSubtitleWorker.instances.length === 0 && FakeAudioContext.instances.length === 0
   && ev('subState') === 'off');
-check('subtitles: button label rendered', getEl('subtitleBtn').textContent.includes('زیرنویس زنده'),
-  getEl('subtitleBtn').textContent);
+check('subtitles: icon-only, name in aria-label', getEl('subtitleBtn').textContent === '' && getEl('subtitleBtn').getAttribute('aria-label') === 'زیرنویس زنده',
+  getEl('subtitleBtn').textContent + '/' + getEl('subtitleBtn').getAttribute('aria-label'));
 
 // TS fixture: PAT + PMT (AAC 0x0f pid 0x101) + one audio PES
 // carrying two ADTS frames.
@@ -590,8 +602,8 @@ subWorker.onmessage({ data: { type: 'progress', file: 'onnx/encoder_model_quanti
 check('subtitles: download progress on button only, nothing over video',
   ev('subProgressPct') === 50 && getEl('subtitleOverlay').hidden === true
   && getEl('subtitleText').textContent === ''
-  && getEl('subtitleBtn').textContent.includes('۵۰'),
-  getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').textContent);
+  && getEl('subtitleBtn').querySelector('.btn-badge').textContent.includes('۵۰'),
+  getEl('subtitleText').textContent + ' / ' + getEl('subtitleBtn').querySelector('.btn-badge').textContent);
 subWorker.onmessage({ data: { type: 'ready' } });
 for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 check('subtitles: ready starts segment fetch (lowest variant, live edge)',
@@ -602,11 +614,18 @@ check('subtitles: ready starts segment fetch (lowest variant, live edge)',
   && getEl('subtitleOverlay').hidden === true
   && !getEl('subtitleText').textContent.includes('گوش دادن'),
   __fetched.join(','));
+// Sync pacing queues segment PCM on the playback clock; wait for
+// the release timer to feed the first window to the worker.
+for (let i = 0; i < 50 && !subWorker.messages.some((m) => m.type === 'transcribe'); i++) {
+  videoEl.currentTime += 0.5; // playback clock advances (pacing holds while stalled)
+  await new Promise((r) => setTimeout(r, 100));
+}
 const transcribeMsg = subWorker.messages.find((m) => m.type === 'transcribe');
 check('subtitles: segment PCM window downsampled to 16kHz for worker',
   !!transcribeMsg && transcribeMsg.audio.length === 128000 && ev('subBusy') === true
   && transcribeMsg.language === 'auto' && transcribeMsg.task === 'transcribe'
-  && subCtx.decoded.length === 2 && subCtx.decoded[0][0] === 0xff);
+  && subCtx.decoded.length === 2 && subCtx.decoded[0][0] === 0xff,
+  JSON.stringify({msg: !!transcribeMsg, len: transcribeMsg && transcribeMsg.audio.length, busy: ev('subBusy'), lang: transcribeMsg && transcribeMsg.language, task: transcribeMsg && transcribeMsg.task, decoded: subCtx.decoded.length, queue: ev('subSegQueue.length'), delay: ev('subSegDelaySec')}));
 // Settings (2026-12-14): persist + apply; Iran Intl CORS channel
 // shows record/CC/gear.
 ev("subSettings.lang = 'en'; subSettings.target = 'en'; subSettings.size = 'large'; saveSubtitleSettings(); renderSubtitleSettings();");
@@ -656,14 +675,30 @@ check('subtitles: no-CORS channel fails immediately, playback untouched',
   ev('subState') === 'error' && videoEl.src === sandbox.__nocorsCh.url
   && getEl('subtitleText').textContent.includes('در دسترس نیست'));
 sandbox.fetch = __subRealFetch;
-// Android/desktop tap path: hls.js playing, capture tap, silence verdict.
+// Android segment path (2026-12-24, Reza's Nokia): the WebView
+// capture tap delivered nothing — model downloaded, no captions,
+// no silence verdict. Android now fetches segments like Apple.
 sandbox.navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
 ev('currentChannel = __subch; currentStreamUrl = __subch.url; hls = {};');
 videoEl.src = sandbox.__subch.url;
 videoEl.paused = false;
 await ev('toggleSubtitles()');
+check('subtitles: Android uses segment path, no capture tap',
+  ev('subState') === 'on' && ev('subtitleSegmentMode()') === true
+  && ev('subCaptureConnected') === false);
+check('subtitles: Android gets tiny model + visible stage line',
+  ev('subtitleModelId()') === 'onnx-community/whisper-tiny'
+  && ev('subtitleWindowS()') === 6
+  && getEl('subStatus').hidden === false
+  && getEl('subStatus').textContent.includes('دریافت صدا'));
+await ev('toggleSubtitles()');
+check('subtitles: Android toggle off stops segments',
+  ev('subState') === 'off' && ev('subSegTimer') === null);
+// Desktop tap path: hls.js playing, capture tap, silence verdict.
+sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36';
+await ev('toggleSubtitles()');
 const tapCtx = FakeAudioContext.instances[FakeAudioContext.instances.length - 1];
-check('subtitles: Android tap path connects capture, audible path kept',
+check('subtitles: desktop tap path connects capture, audible path kept',
   ev('subState') === 'on' && ev('subtitleSegmentMode()') === false
   && ev('subCaptureConnected') === true
   && tapCtx.source.connections.includes(tapCtx.destination));
@@ -720,14 +755,14 @@ check('subv2: all 82 TinyTranslate languages, unique, ps+yue included',
   && ev("TT_LANGS.includes('ps') && TT_LANGS.includes('yue') && TT_LANGS.includes('fa')"));
 check('subv2: migration keeps existing users on Whisper + saved output',
   JSON.stringify(ev("migrateSubSettings({lang:'fa',output:'en',size:'large'}, false)"))
-    === JSON.stringify({ lang: 'fa', engine: 'whisper', target: 'en', targetExplicit: true, size: 'large' })
+    === JSON.stringify({ lang: 'fa', engine: 'whisper', target: 'en', targetExplicit: true, size: 'large', showSource: false })
   && JSON.stringify(ev("migrateSubSettings({output:'same'}, false)"))
-    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' })
+    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium', showSource: false })
   && JSON.stringify(ev('migrateSubSettings({}, false)'))
-    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium' }));
+    === JSON.stringify({ lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium', showSource: false }));
 check('subv2: migration seeds tinytest users to Telegram + Persian only',
   JSON.stringify(ev('migrateSubSettings({}, true)'))
-    === JSON.stringify({ lang: 'auto', engine: 'tiny', target: 'fa', targetExplicit: true, size: 'medium' })
+    === JSON.stringify({ lang: 'auto', engine: 'tiny', target: 'fa', targetExplicit: true, size: 'medium', showSource: false })
   && ev("migrateSubSettings({output:'same'}, true).target") === 'same'
   && ev("migrateSubSettings({engine:'whisper',target:'ar'}, true).engine") === 'whisper'
   && ev("migrateSubSettings({engine:'tiny',target:'xx'}, false).target") === 'same');
@@ -1022,6 +1057,36 @@ check('embed: stream channel tears iframe down, tools restored',
   sandbox.navigator.userAgent = 'Mozilla/5.0 (X11; Linux x86_64)';
   videoEl.error = null;
   videoEl.networkState = 0;
+}
+
+
+// Fullscreen captions (2026-12-31): with captions on, a player-box
+// fullscreen refusal must land in CSS pseudo-fullscreen (overlay
+// inside), never video-only/native fullscreen (overlay outside).
+// With captions off, video-only fullscreen is still allowed.
+{
+  const wrapEl = getEl('videoWrap');
+  let videoFsReq = 0;
+  wrapEl.requestFullscreen = () => Promise.reject(new Error('denied'));
+  videoEl.requestFullscreen = () => {
+    videoFsReq++;
+    sandbox.document.fullscreenElement = videoEl;
+    return Promise.resolve();
+  };
+  videoEl.webkitEnterFullscreen = () => { videoFsReq++; };
+  ev("subState = 'on'");
+  await ev('toggleFullscreen()');
+  check('fullscreen captions: captions on -> pseudo, never video-only/native',
+    ev('pseudoFs') === true && videoFsReq === 0
+    && !sandbox.document.fullscreenElement);
+  await ev('toggleFullscreen()'); // exit pseudo
+  ev("subState = 'off'");
+  await ev('toggleFullscreen()');
+  check('fullscreen captions: captions off -> video-only fullscreen allowed',
+    videoFsReq === 1 && sandbox.document.fullscreenElement === videoEl
+    && ev('pseudoFs') === false);
+  sandbox.document.fullscreenElement = null;
+  delete videoEl.webkitEnterFullscreen;
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

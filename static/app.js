@@ -121,6 +121,7 @@ const I18N = {
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     fsEnter: 'تمام صفحه',
     fsExit: 'خروج از تمام صفحه',
+    fsSubtitleHint: 'برای دیدن زیرنویس، تمام‌صفحه‌ی داخلی فعال شد',
     qualityAuto: 'خودکار',
     catchupLabel: 'بازپخش',
     catchupLive: 'زنده',
@@ -242,6 +243,7 @@ const I18N = {
     altNone: 'No other source found for this channel.',
     fsEnter: 'Fullscreen',
     fsExit: 'Exit fullscreen',
+    fsSubtitleHint: 'In-app fullscreen on, so captions stay visible',
     qualityAuto: 'Auto',
     catchupLabel: 'Catch-up',
     catchupLive: 'Live',
@@ -363,6 +365,7 @@ const I18N = {
     altNone: '没有找到该频道的其他来源。',
     fsEnter: '全屏',
     fsExit: '退出全屏',
+    fsSubtitleHint: '已开启应用内全屏，字幕保持可见',
     qualityAuto: '自动',
     catchupLabel: '回看',
     catchupLive: '直播',
@@ -484,6 +487,7 @@ const I18N = {
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     fsEnter: 'ملء الشاشة',
     fsExit: 'الخروج من ملء الشاشة',
+    fsSubtitleHint: 'تم تفعيل ملء الشاشة داخل التطبيق لتبقى الترجمة ظاهرة',
     qualityAuto: 'تلقائي',
     catchupLabel: 'إعادة',
     catchupLive: 'مباشر',
@@ -605,6 +609,7 @@ const I18N = {
     altNone: 'Других источников для этого канала нет.',
     fsEnter: 'На весь экран',
     fsExit: 'Выйти из полноэкранного режима',
+    fsSubtitleHint: 'Включён полноэкранный режим в приложении, субтитры видны',
     qualityAuto: 'Авто',
     catchupLabel: 'Архив',
     catchupLive: 'Прямой эфир',
@@ -867,16 +872,47 @@ async function requestFsOn(el) {
   return !!fsElement();
 }
 
+// Live captions live in an overlay INSIDE .video-wrap, so any
+// fullscreen whose element is the bare <video> (video-only
+// requestFullscreen, Android WebView custom view for the media
+// element, iOS webkitEnterFullscreen's native player) hides the
+// captions entirely (user report 2026-12-31: «subtitles not
+// displayed in fullscreen»). While captions are loading/on, the
+// ONLY real fullscreen allowed is the player box itself; if the
+// engine refuses that, the caller falls back to CSS
+// pseudo-fullscreen, which keeps the overlay (and exit button)
+// on screen. With captions off, the video-only / iOS-native
+// paths stay — true fullscreen is nicer there and nothing is
+// lost outside the element.
+function subtitlesActiveForFs() {
+  try { return subState === 'loading' || subState === 'on'; }
+  catch (e) { return false; }
+}
+
 async function enterRealFullscreen() {
   // Player box first: keeps the exit button and live-subtitle
   // overlay inside fullscreen. Video alone next (some WebViews only
-  // allow media-element fullscreen), then iOS's native player.
+  // allow media-element fullscreen), then iOS's native player —
+  // but never those two while captions are on (see above).
   if (await requestFsOn(videoWrap)) return true;
+  if (subtitlesActiveForFs()) return false;
   if (await requestFsOn(video)) return true;
   try {
     if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return true; }
   } catch (e) { /* iOS only */ }
   return false;
+}
+
+// Honest hint when we swap a native video fullscreen (which
+// cannot show the caption overlay) for the in-app CSS one.
+let fsHintTimer = null;
+function showFsSubtitleHint() {
+  const toast = document.getElementById('qualityToast');
+  if (!toast) return;
+  toast.textContent = S('fsSubtitleHint');
+  toast.hidden = false;
+  if (fsHintTimer) clearTimeout(fsHintTimer);
+  fsHintTimer = setTimeout(() => { toast.hidden = true; }, 2600);
 }
 
 function enterPseudoFullscreen() {
@@ -913,8 +949,26 @@ async function toggleFullscreen() {
 
 fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
 function onFsChange() {
+  // Native-controls fullscreen on the bare <video> (Safari
+  // ignores controlslist=nofullscreen; some WebViews only ever
+  // fullscreen the media element) while captions are on: the
+  // overlay is outside that element and invisible. Swap it for
+  // CSS pseudo-fullscreen so captions stay on screen, and say
+  // why. Guarded so our own exit does not re-enter the swap.
+  if (fsElement() === video && subtitlesActiveForFs() && !pseudoFs) {
+    exitRealFullscreen().then(() => {
+      if (!fsElement() && subtitlesActiveForFs()) {
+        enterPseudoFullscreen();
+        showFsSubtitleHint();
+      }
+    });
+    syncFsBtn();
+    return;
+  }
   // A slow embedder may grant real fullscreen after the timeout
   // already engaged the pseudo fallback — real wins, drop the CSS.
+  // (Only the player box counts: a late video-only grant while
+  // captions are on is handled by the swap above.)
   if (fsElement() && pseudoFs) {
     pseudoFs = false;
     videoWrap.classList.remove('fs-fallback');
@@ -924,6 +978,36 @@ function onFsChange() {
 }
 document.addEventListener('fullscreenchange', onFsChange);
 document.addEventListener('webkitfullscreenchange', onFsChange);
+// iOS native player (webkitEnterFullscreen, incl. the native
+// controls' own fullscreen button): no DOM overlay can render
+// inside it. While captions are on, leave it immediately and
+// use CSS pseudo-fullscreen instead; if the engine will not
+// leave on request, swap as soon as the user exits it.
+let fsNativeSwapPending = false;
+if (video.addEventListener) {
+  video.addEventListener('webkitbeginfullscreen', () => {
+    if (!subtitlesActiveForFs() || pseudoFs) return;
+    fsNativeSwapPending = true;
+    try { if (video.webkitExitFullscreen) video.webkitExitFullscreen(); } catch (e) { /* swap on end */ }
+    setTimeout(() => {
+      if (fsNativeSwapPending && !video.webkitDisplayingFullscreen
+          && subtitlesActiveForFs() && !pseudoFs) {
+        fsNativeSwapPending = false;
+        enterPseudoFullscreen();
+        showFsSubtitleHint();
+      }
+    }, 400);
+  });
+  video.addEventListener('webkitendfullscreen', () => {
+    if (!fsNativeSwapPending) return;
+    fsNativeSwapPending = false;
+    if (subtitlesActiveForFs() && !pseudoFs) {
+      enterPseudoFullscreen();
+      showFsSubtitleHint();
+    }
+    syncFsBtn();
+  });
+}
 try { if (tg && tg.onEvent) tg.onEvent('backButtonClicked', () => { if (pseudoFs) exitPseudoFullscreen(); }); } catch (e) { /* optional */ }
 syncFsBtn();
 const langSelect = document.getElementById('langSelect');
@@ -3227,7 +3311,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=63', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=64', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3256,7 +3340,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=63', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=64', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};

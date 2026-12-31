@@ -3,7 +3,7 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v63-webos-catchup-cast';
+const CACHE = 'mahvareh-v64-fullscreen-tv-subtitles';
 // NOTE: subtitle workers/models are deliberately NOT precached —
 // live subtitles load lazily on CC tap or the settings preload
 // button only. Tiny-engine models live in OPFS
@@ -13,16 +13,16 @@ const CACHE = 'mahvareh-v63-webos-catchup-cast';
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=63',
-  './data.js?v=63',
+  './app.js?v=64',
+  './data.js?v=64',
   './quality.json',
-  './styles.css?v=63',
+  './styles.css?v=64',
   './fonts/vazirmatn-vf.woff2',
   './fonts/vazirmatn-regular.woff2',
   './fonts/vazirmatn-bold.woff2',
   './hls.min.js',
-  './mp4-muxer.js?v=63',
-  './rec-mp4.js?v=63',
+  './mp4-muxer.js?v=64',
+  './rec-mp4.js?v=64',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',

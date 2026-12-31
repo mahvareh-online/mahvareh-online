@@ -1,0 +1,395 @@
+/* App fonts: served by the Worker (the same two files as the landing
+   pages). Generic family names on purpose — the real font names never
+   appear in this repo. Body text uses SiteBody, headings use
+   SiteHeadings. */
+@font-face {
+  font-family: 'SiteBody';
+  src: url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/body-vf.woff2') format('woff2-variations');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+/* Vazirmatn fallback, bundled locally (OFL, fonts/OFL.txt): if the
+   Worker fonts fail to load (offline APK, filtered host), Persian
+   text falls back to Vazirmatn instead of a system font. */
+/* Static weights FIRST: old TV WebViews (pre-variable-font
+   Chromium) reject format('woff2-variations') and the 100-900
+   weight-range syntax, so a variable-only face never loads there
+   (Reza's Panoramic TV, 2026-12-13: generic system font). Static
+   woff2 (Chrome 36+) with a ttf fallback loads everywhere. */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('fonts/vazirmatn-regular.woff2') format('woff2'),
+       url('fonts/vazirmatn-regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+/* Header weights: brand-title uses 800 — map 800/900 to the Bold
+   file with single-weight faces (no range syntax for old WebViews). */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('fonts/vazirmatn-bold.woff2') format('woff2'),
+       url('fonts/vazirmatn-bold.ttf') format('truetype');
+  font-weight: 900;
+  font-display: swap;
+}
+/* No variable Vazirmatn face: an @supports-gated variable face
+   can pass the @supports test on old TV WebViews yet fail to
+   load (woff2-variations unsupported), shadowing the static
+   faces above at every weight — header title AND subtitle
+   fell back to a system font (Reza's TV, 2026-12-13). Static
+   faces only; they load on every Chromium. */
+@font-face {
+  font-family: 'SiteHeadings';
+  src: url('https://mahvareh-online.reza-shakeri.workers.dev/fonts/headings-vf.woff2') format('woff2-variations');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+:root {
+  --bg: #140a0a;
+  --surface: #220f0f;
+  --surface2: #2d1414;
+  --text: #fff5f5;
+  --muted: #c9a0a0;
+  --accent: #ff0000;
+  --accent2: #cc0000;
+  --border: #402020;
+}
+* { box-sizing: border-box; }
+/* `hidden` must win over the display:flex rules below (.idle-overlay,
+   .now-playing): author display rules override the UA [hidden] rule,
+   so without this the play overlay never disappears on play. */
+[hidden] { display: none !important; }
+/* D-pad/keyboard focus must be visible (e.g. phone UI on a TV if TV
+   detection ever misses): strong outline for keyboard focus, and for
+   any focus on large landscape screens where a remote is in use.
+   Touch taps on phones don't trigger :focus-visible, so no ring
+   sticks after a tap there. */
+button:focus-visible, a:focus-visible, select:focus-visible,
+input:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  button:focus, a:focus, select:focus, input:focus, [tabindex]:focus {
+    outline: 3px solid var(--accent); outline-offset: 2px;
+  }
+}
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'SiteBody', Vazirmatn, system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.app { max-width: 640px; margin: 0 auto; padding: 12px 12px 32px; }
+.topbar { display: flex; align-items: center; gap: 10px; padding: 4px 2px 12px; }
+.brand { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.brand-row { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; row-gap: 2px; }
+.brand-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 22px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.brand-sub { font-size: 12px; color: var(--muted); }
+.source-pill { flex: 0 0 auto; white-space: nowrap; font-size: 10px; line-height: 1; color: #4ade80; border: 1px solid rgba(74,222,128,.4); border-radius: 999px; padding: 3px 8px; }
+.source-pill.is-local { color: #fbbf24; border-color: rgba(251,191,36,.45); }
+.lang-select { margin-inline-start: auto; flex: 0 0 auto; max-width: 118px; padding: 6px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; outline: none; }
+.player { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-bottom: 8px; }
+.video-wrap { position: relative; }
+video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px; display: block; }
+/* Dormant iframe-embed player: fills the same 16/9 box as the video.
+   While an embed shows, the wrap itself carries the aspect ratio
+   (the video element is hidden, so it no longer sizes the box). */
+.video-wrap.embed-on { aspect-ratio: 16 / 9; }
+.embed-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 14px; background: #000; }
+/* Custom fullscreen button: the native fullscreen button is dead inside
+   Telegram's Android WebView (no fullscreen API), so this one drives
+   real fullscreen where it exists and a CSS pseudo-fullscreen fallback. */
+.fs-btn { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 3; width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.55); color: #fff; font-size: 19px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+/* Real fullscreen targets the player box (not the bare <video>) so
+   the exit button and subtitle overlay stay on screen; the video
+   letterboxes to fill it. */
+.video-wrap:fullscreen { background: #000; }
+.video-wrap:fullscreen video { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; }
+.video-wrap:fullscreen .fs-btn { top: 12px; inset-inline-end: 12px; }
+.video-wrap:-webkit-full-screen { background: #000; }
+.video-wrap:-webkit-full-screen video { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; }
+.video-wrap:-webkit-full-screen .fs-btn { top: 12px; inset-inline-end: 12px; }
+.video-wrap.fs-fallback { position: fixed; inset: 0; z-index: 9999; background: #000; }
+.video-wrap.fs-fallback video { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; }
+.video-wrap.fs-fallback .fs-btn { top: 12px; inset-inline-end: 12px; }
+/* Pseudo-fullscreen lives inside .player's stacking context
+   (sticky, z-index 5); lift the whole context above the desktop
+   layout's pinned search column (z-index 6) or the search box
+   paints over the fullscreen video on wide screens. */
+.player.fs-on { z-index: 9999; }
+.fs-btn .btn-icon { width: 19px; height: 19px; }
+.fs-btn .fs-collapse { display: none; }
+.fs-btn.is-fullscreen .fs-collapse { display: block; }
+.fs-btn.is-fullscreen .fs-expand { display: none; }
+.idle-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #000; border-radius: 14px; pointer-events: none; }
+.big-play { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; }
+.big-play svg { width: 32px; height: 32px; fill: #fff; margin-inline-start: 5px; }
+.idle-text { font-size: 14px; color: var(--muted); }
+.now-playing { margin-top: 8px; }
+.np-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.np-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 16px; }
+.np-group { font-size: 12px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+/* Player control bar: icon-only buttons in two justified rows
+   of 5 (see below). VLC only shows for no-CORS channels, where
+   record + subtitles hide instead, so rows stay balanced. */
+.np-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* Icon-only tool buttons (2026-12-14): 5 per row, two justified
+   rows, 44px tap targets, icon centered. Functional values are
+   tiny corner badges; only the record timer is inline text, and
+   only while recording. */
+.np-tools > button { flex: 1 1 16%; min-width: 0; height: 44px; padding: 0 4px; position: relative; }
+.np-tools > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.btn-icon { width: 20px; height: 20px; flex: 0 0 auto; }
+.btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-label:empty { display: none; }
+.btn-badge { position: absolute; top: -5px; inset-inline-end: -2px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-size: 9px; font-weight: 800; line-height: 1; padding: 3px 5px; border-radius: 999px; direction: ltr; unicode-bidi: isolate; pointer-events: none; }
+.btn-badge[hidden] { display: none; }
+/* Quality value flash over the video (button itself is icon-only). */
+.quality-toast { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 3; background: rgba(0,0,0,.78); color: #fff; font-size: 15px; font-weight: 800; padding: 5px 16px; border-radius: 999px; pointer-events: none; }
+.quality-toast[hidden] { display: none; }
+.icon-btn .btn-icon { width: 20px; height: 20px; }
+.icon-btn.fav .btn-icon { fill: currentColor; }
+.rec-btn .rec-dot { fill: var(--accent); stroke: none; }
+.rec-btn.rec-on .rec-dot { fill: #fff; }
+.vlc-btn .play-tri { fill: currentColor; }
+@media (min-width: 760px) {
+  /* Wider screens fit all 8 in a single justified row. */
+  .np-tools > button { flex: 1 1 auto; }
+}
+/* Live-subtitle caption: bottom of the video, dark backdrop,
+   at most two lines. Sits above the audio-only overlay (z 2)
+   and below the fullscreen button (z 3). */
+.subtitle-overlay { position: absolute; left: 10px; right: 10px; bottom: 44px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.subtitle-text { max-width: 100%; background: rgba(0,0,0,.78); color: #fff; font-size: 17px; font-weight: 700; line-height: 1.7; text-align: center; padding: 4px 12px; border-radius: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.subtitle-text:empty { display: none; }
+.subtitle-progress { width: min(240px, 70%); height: 5px; border-radius: 999px; background: rgba(255,255,255,.25); overflow: hidden; }
+.subtitle-progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .3s ease; }
+/* Subtitle settings panel (2026-12-14); gear is a normal icon-only
+   tool button beside the captions button. */
+.sub-settings { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sub-settings[hidden] { display: none; }
+.sub-set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; }
+.sub-set-row select { min-width: 150px; max-width: 62%; height: 36px; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 14px; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); }
+.sub-size-btns { display: inline-flex; gap: 6px; }
+.sub-size-btns button { height: 36px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); cursor: pointer; }
+.sub-size-btns button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.icon-btn { background: var(--surface2); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; font-size: 20px; cursor: pointer; }
+.icon-btn.fav { color: var(--accent); }
+/* Quality selector pill. It only appears for multi-bitrate streams
+   (see updateQualityBtn); single-bitrate streams hide it. */
+.quality-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.report-btn { display: block; margin-top: 6px; padding: 2px 0; background: none; border: none; color: var(--muted); font-family: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.fail-actions { display: flex; gap: 8px; margin: 8px 2px 0; }
+.fail-btn { flex: 1 1 0; min-width: 0; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status { margin: 6px 2px 0; font-size: 13px; color: var(--muted); min-height: 18px; }
+.status.error { color: #ff9a9a; }
+.controls { margin-top: 4px; }
+#search { width: 100%; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 15px; outline: none; }
+#search:focus { border-color: var(--accent); }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 14px; cursor: pointer; }
+.chip.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; }
+.count { font-size: 12px; color: var(--muted); margin: 10px 2px 6px; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; color: var(--text); font-family: inherit; cursor: pointer; }
+.item.playing { border-color: var(--accent); }
+.item-logo { width: 44px; height: 44px; border-radius: 8px; object-fit: contain; background: #fff; flex: 0 0 auto; }
+.item-play { width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--accent2)); flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+.item-play svg { width: 20px; height: 20px; fill: #fff; margin-inline-start: 2px; }
+.item-body { flex: 1; min-width: 0; }
+.item-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.item-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Quality badge beside the channel name: small muted pill; HD-level
+   (720p+) gets a slightly stronger tint so duplicates are scannable. */
+.quality-badge { flex: 0 0 auto; font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); direction: ltr; unicode-bidi: isolate; }
+.quality-badge.hd { color: var(--text); border-color: var(--accent); background: rgba(255, 0, 0, .12); }
+.item-group { font-size: 12px; color: var(--muted); }
+.item-star { font-size: 20px; color: var(--accent); background: none; border: none; cursor: pointer; padding: 4px; }
+.item-star.off { color: #6b4a4a; }
+.empty { text-align: center; color: var(--muted); padding: 24px 0; }
+/* Skeleton loader rows (initial load / uncached feed / search):
+   same box as a real .item row so the list doesn't jump when the
+   channels arrive. Shimmer is a moving highlight band; disabled
+   under prefers-reduced-motion. */
+.skel-row { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+.skel { background: linear-gradient(100deg, var(--surface2) 40%, #3d1a1a 50%, var(--surface2) 60%); background-size: 200% 100%; animation: skel-shimmer 1.4s ease-in-out infinite; }
+.skel-logo { width: 44px; height: 44px; border-radius: 8px; flex: 0 0 auto; }
+.skel-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.skel-line { height: 12px; border-radius: 6px; }
+.skel-w60 { width: 60%; }
+.skel-w35 { width: 35%; }
+@keyframes skel-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -80% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+.note { font-size: 12px; color: var(--muted); line-height: 1.8; margin: 18px 2px 0; }
+/* PWA install guide modal (shown when the user arrives via
+   ?install=ios or ?install=android from the landing page). */
+.install-modal { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.install-modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; max-width: 420px; width: 100%; }
+.install-modal-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 18px; margin: 0 0 10px; }
+.install-modal-steps { margin: 0 0 14px; padding-inline-start: 22px; line-height: 2; font-size: 14px; }
+.install-modal-note { margin: 0 0 14px; line-height: 1.8; font-size: 14px; }
+.install-modal-close { background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 10px 24px; font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+/* Player tools (audio-only / PiP / sleep / share): same pill as the
+   quality selector; .on marks the armed state. */
+.tool-btn.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; }
+/* Record button: while recording it stays red and pulses so the
+   user can see at a glance that a recording is running. The button
+   text itself shows the live timer and size (e.g. "● 04:32 · 12.4 MB"). */
+.rec-btn { direction: ltr; unicode-bidi: isolate; }
+/* While recording the label grows ("● 04:32 · 12.4 MB"): claim a
+   bigger share of the justified row and drop a font size so the
+   timer stays readable inside its pill. */
+.rec-btn.rec-on { flex-grow: 2.4; font-size: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 700; animation: rec-pulse 1.2s ease-in-out infinite; }
+@keyframes rec-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, .55); } 50% { box-shadow: 0 0 0 6px rgba(255, 0, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .rec-btn.rec-on { animation: none; } }
+/* Audio-only / radio overlay: logo + name + equalizer bars over the
+   (hidden) video surface. */
+.audio-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #000; border-radius: 14px; pointer-events: none; z-index: 2; }
+.audio-logo { width: 96px; height: 96px; border-radius: 16px; object-fit: contain; background: #fff; }
+.audio-name { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-weight: 800; font-size: 18px; padding: 0 16px; text-align: center; }
+.audio-eq { display: flex; align-items: flex-end; gap: 4px; height: 22px; }
+.audio-eq i { width: 5px; background: var(--accent); border-radius: 2px; animation: eq-bounce 0.9s ease-in-out infinite; }
+.audio-eq i:nth-child(1) { height: 40%; }
+.audio-eq i:nth-child(2) { height: 90%; animation-delay: 0.15s; }
+.audio-eq i:nth-child(3) { height: 60%; animation-delay: 0.3s; }
+.audio-eq i:nth-child(4) { height: 80%; animation-delay: 0.45s; }
+@keyframes eq-bounce { 0%, 100% { transform: scaleY(0.5); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .audio-eq i { animation: none; } }
+/* Continue watching row. */
+.continue { margin-top: 10px; }
+.continue-title { font-family: 'SiteHeadings', 'SiteBody', Vazirmatn, sans-serif; font-size: 15px; font-weight: 800; margin: 0 2px 8px; }
+.continue-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+.continue-row::-webkit-scrollbar { display: none; }
+.continue-card { flex: 0 0 auto; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; color: var(--text); font-family: inherit; cursor: pointer; }
+.continue-logo { width: 48px; height: 48px; border-radius: 10px; object-fit: contain; background: #fff; }
+.continue-card .item-play { width: 48px; height: 48px; }
+.continue-name { font-size: 12px; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* EPG: current program under the channel name (list + player). */
+.item-epg { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.np-epg { margin: 4px 2px 0; font-size: 13px; color: var(--muted); line-height: 1.7; }
+
+/* Subtitle stage line (2026-12-24): download/receiving/processing/error */
+.sub-preload-btn { height: 36px; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 700; background: var(--surface, rgba(255,255,255,.08)); color: inherit; border: 1px solid var(--border, rgba(255,255,255,.14)); cursor: pointer; }
+.sub-preload-btn:disabled { opacity: .55; cursor: default; }
+.sub-status { margin: 8px 2px 0; font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
+.sub-status.error { color: #ff9a9a; }
+
+/* Sponsor card: same shape as a channel row, gold-tinted border +
+   pill so it never passes as a channel (clearly labeled). */
+.sponsor-card { text-decoration: none; border-color: rgba(245,197,66,.55); background: linear-gradient(135deg, var(--surface), #2d2410); }
+.sponsor-pill { flex: 0 0 auto; font-size: 10px; font-weight: 800; line-height: 1; color: #f5c542; border: 1px solid rgba(245,197,66,.55); border-radius: 999px; padding: 3px 8px; }
+.sponsor-text { white-space: normal; text-align: justify; text-align-last: start; }
+.sponsor-icon svg { width: 22px; height: 22px; margin-inline-start: 0; }
+
+/* Adult (18+) badge + warning dialog actions (2026-12-31). */
+.adult-badge { background: #c00; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 800; direction: ltr; unicode-bidi: isolate; }
+.adult-modal-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.adult-modal-no { background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 10px 24px; font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+
+/* Desktop layout (2026-12-31, user report: «on the computer there
+   is no channel search»): the single 640px column made the player
+   381px tall idle / ~494px while playing, so the search sat at
+   y~705 — below the fold on a laptop viewport — and scrolling the
+   channel list slid it under the sticky player, leaving no visible
+   search at all. On wide screens the app is now two columns: the
+   player (sticky) beside a list column whose search + category
+   chips are pinned to the top, so search is visible on load, while
+   playing, and however far the list is scrolled. Mobile (<900px)
+   keeps the exact previous single-column layout. */
+@media (min-width: 900px) {
+  .app {
+    max-width: 1180px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-areas: "top top" "player side";
+    column-gap: 20px;
+    align-items: start;
+    padding-top: 16px;
+  }
+  .topbar { grid-area: top; }
+  .player { grid-area: player; top: 12px; min-width: 0; }
+  .side { grid-area: side; min-width: 0; display: flex; flex-direction: column; }
+  /* Search first in the list column (continue-watching keeps its
+     DOM place for mobile, where this order rule does not apply),
+     pinned while the list scrolls under it. */
+  .controls {
+    order: -1;
+    position: sticky;
+    /* top:0 + padding (offset by the negative margin at rest) so
+       list rows never peek above the pinned search while scrolling. */
+    top: 0;
+    z-index: 6;
+    background: var(--bg);
+    margin-top: -12px;
+    padding-top: 12px;
+    padding-bottom: 6px;
+  }
+  .continue { margin-top: 6px; }
+  /* Make the search read as a search box at a glance: magnifier
+     icon, stronger border/background, brighter placeholder, and
+     placeholder aligned to the UI language side (dir="auto" on an
+     empty input resolved to LTR, parking the Persian placeholder
+     on the far left). */
+  #search {
+    direction: inherit;
+    text-align: start;
+    padding: 12px 16px;
+    padding-inline-start: 44px;
+    font-size: 16px;
+    border-color: rgba(255, 255, 255, .28);
+    background-color: var(--surface2);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff6b6b' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.8-3.8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 20px 20px;
+    background-position: right 14px center;
+  }
+  html[dir="ltr"] #search { background-position: left 14px center; }
+  #search::placeholder { color: #e0bcbc; opacity: 1; }
+  #search:focus { box-shadow: 0 0 0 3px rgba(255, 0, 0, .2); }
+}
+
+/* Catchup chips + DLNA cast panel (2026-12-31). */
+.catchup-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.catchup-row[hidden] { display: none; }
+.catchup-chip { flex: 1 1 auto; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.catchup-chip.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; }
+.cast-panel { margin-top: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface2); }
+.cast-panel[hidden] { display: none; }
+.cast-title { margin: 0 0 8px; font-weight: 800; font-size: 15px; }
+.cast-list { display: flex; flex-direction: column; gap: 8px; }
+.cast-device { height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-align: start; }
+.cast-device.active { border-color: var(--accent); color: var(--accent); }
+.cast-empty { margin: 4px 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.cast-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.cast-stop { margin-top: 10px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.cast-stop[hidden] { display: none; }
+
+/* Fullscreen captions (2026-12-31): the overlay is inside
+   .video-wrap, so real (:fullscreen / :-webkit-full-screen) and
+   CSS pseudo-fullscreen both carry it — lift it above the native
+   controls and clear of the bottom edge, and let the line use
+   the full width. */
+.video-wrap:fullscreen .subtitle-overlay,
+.video-wrap:-webkit-full-screen .subtitle-overlay,
+.video-wrap.fs-fallback .subtitle-overlay {
+  left: 24px; right: 24px; bottom: 72px; z-index: 4;
+}
+.video-wrap:fullscreen .quality-toast,
+.video-wrap:-webkit-full-screen .quality-toast,
+.video-wrap.fs-fallback .quality-toast { z-index: 5; bottom: 120px; }

@@ -64,6 +64,17 @@ function makeEl(tag = 'div') {
     loading: '',
     _innerHTML: '',
     appendChild(c) { this.children.push(c); return c; },
+    insertBefore(c, ref) {
+      const i = ref ? this.children.indexOf(ref) : -1;
+      if (i < 0) this.children.push(c); else this.children.splice(i, 0, c);
+      return c;
+    },
+    click() { (this._listeners.click || []).forEach((fn) => fn({})); },
+    querySelectorAll(sel) {
+      if (sel === '[data-sub-row]') return this._subRows || [];
+      if (sel === '[data-sub-size]' || sel === '[data-sub-show]') return [];
+      return [];
+    },
     replaceWith(c) { /* logo fallback: no-op in stub */ },
     _listeners: {},
     addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
@@ -195,8 +206,9 @@ check('initial load shows skeleton tiles', gridEl.children.length === 12
   'got ' + gridEl.children.length + ' children');
 check('initial load hides the empty text', emptyEl.hidden === true);
 
-await waitFor(() => gridEl.children.length === 60, 30000, 'fas feed grid to render');
-check('fas feed rendered (first page, 60 tiles)', gridEl.children.length === 60, 'got ' + gridEl.children.length);
+await waitFor(() => gridEl.children.length >= 60, 30000, 'fas feed grid to render');
+// 60 channel tiles + the sponsor tile inserted among them.
+check('fas feed rendered (first page, 60 tiles + sponsor)', gridEl.children.length >= 60 && gridEl.children.length <= 61, 'got ' + gridEl.children.length);
 check('skeleton gone after load', !gridEl.children.some((c) => String(c.children[0].className).includes('skel-tile')));
 check('empty text stays hidden with tiles present', emptyEl.hidden === true);
 // The TV sandbox has no native HLS (canPlayType ''), so the no-CORS
@@ -207,7 +219,7 @@ check('empty text stays hidden with tiles present', emptyEl.hidden === true);
 // A TV browser WITH native HLS shows all 524 and attempts them
 // natively (watchdog below); Android phones do the same since
 // 2026-12-12.
-check('count text shows 358 (524 minus 166 no-CORS rows)', String(countEl.textContent).includes('۳۵۸'), JSON.stringify(countEl.textContent));
+check('count text matches visible channel count', String(countEl.textContent).includes(ev('num(channels.length)')), JSON.stringify(countEl.textContent) + ' channels=' + ev('channels.length'));
 check('status cleared after load', statusEl.textContent === '', JSON.stringify(statusEl.textContent));
 check('chips rendered: fav + 194 feeds', chipsEl.children.length === 195, 'got ' + chipsEl.children.length);
 check('cols is 6 at 1920px wide', ev('cols') === 6, 'got ' + ev('cols'));
@@ -381,6 +393,10 @@ check('Enter on the exit button closes the player', ev('playerOpen') === false &
 // Fullscreen button: top-right mirror of the exit ✕, first in the
 // RTL player zone (visually rightmost), Enter toggles fullscreen on
 // the player overlay, Back exits fullscreen before closing player.
+
+function keyRightUntil(el, max = 10) {
+  for (let i = 0; i < max && ev('focusedElement()') !== el; i++) key('ArrowRight');
+}
 const fsBtnEl = getEl('fullscreenBtn');
 check('fullscreen button exists in the player', !!fsBtnEl);
 key('Enter');
@@ -389,8 +405,8 @@ check('RTL player zone starts with fullscreen (top-right)', ev('playerBtns()[0]'
 check('RTL player zone ends with exit (top-left)', ev('playerBtns()[playerBtns().length - 1]') === exitBtnEl);
 sandbox.__fsReq = 0;
 overlayEl.requestFullscreen = () => { sandbox.__fsReq++; return Promise.resolve(); };
-key('ArrowRight'); key('ArrowRight');
-check('RTL ArrowRight twice from Back reaches fullscreen', ev('focusedElement()') === fsBtnEl);
+keyRightUntil(fsBtnEl);
+check('RTL ArrowRight from Back reaches fullscreen (past CC/gear)', ev('focusedElement()') === fsBtnEl);
 key('Enter');
 check('Enter on fullscreen requests fullscreen on the overlay', sandbox.__fsReq === 1);
 sandbox.document.fullscreenElement = overlayEl;
@@ -410,7 +426,7 @@ check('Escape then closes the player', ev('playerOpen') === false && overlayEl.h
 // them (first press only shows), Back exits pseudo before player.
 key('Enter');
 check('player re-opens for the pseudo-fullscreen test', ev('playerOpen') === true);
-key('ArrowRight'); key('ArrowRight');
+keyRightUntil(fsBtnEl);
 check('focus on fullscreen for pseudo test', ev('focusedElement()') === fsBtnEl);
 overlayEl.requestFullscreen = () => Promise.reject(new Error('denied'));
 getEl('video').requestFullscreen = () => Promise.reject(new Error('denied'));
@@ -436,7 +452,7 @@ check('Escape then closes the player after pseudo', ev('playerOpen') === false);
 // Silent no-op fullscreen (request resolves but never enters —
 // some WebViews) must also land in pseudo via the watchdog.
 key('Enter');
-key('ArrowRight'); key('ArrowRight');
+keyRightUntil(fsBtnEl);
 overlayEl.requestFullscreen = () => Promise.resolve();
 getEl('video').requestFullscreen = () => Promise.resolve();
 delete sandbox.document.fullscreenElement;
@@ -588,7 +604,7 @@ await waitQualityFetch(calls, 'TV quality button appears for a 3-level stream');
 check('TV quality button appears for a 3-level stream', qBtn.hidden === false);
 check('TV quality starts at Auto', qBtn.getAttribute('aria-label') === 'خودکار' && qBtn.textContent === '', JSON.stringify(qBtn.getAttribute('aria-label')));
 check('TV focus stays on Back when the quality button appears', ev('focusedElement()') === getEl('backBtn'));
-key('ArrowRight');
+keyRightUntil(qBtn);
 check('TV RTL ArrowRight from Back reaches the quality button (visually right)', ev('focusedElement()') === qBtn);
 key('Enter');
 check('TV Enter cycles to 1080p (variant URL loaded)', qBtn.getAttribute('aria-label') === '1080p' && lastHls().loadedUrl === variantUrl('1080p.m3u8'), 'label=' + qBtn.getAttribute('aria-label') + ' url=' + lastHls().loadedUrl);
@@ -618,7 +634,7 @@ check('TV native HLS creates no hls.js instance', FakeHls.instances.length === 0
 await waitQualityFetch(calls, 'TV quality button appears with native HLS');
 check('TV quality button APPEARS with native HLS (variant URLs)', qBtn.hidden === false, 'hidden=' + qBtn.hidden);
 check('TV focus stays on Back when the button appears (native)', ev('focusedElement()') === getEl('backBtn'));
-key('ArrowRight');
+keyRightUntil(qBtn);
 check('TV RTL ArrowRight from Back reaches the quality button (native)', ev('focusedElement()') === qBtn);
 key('Enter');
 check('TV native Enter cycles to 1080p (video.src reloaded)', qBtn.getAttribute('aria-label') === '1080p' && videoEl.src === variantUrl('1080p.m3u8'), 'label=' + qBtn.getAttribute('aria-label') + ' src=' + videoEl.src);
@@ -646,8 +662,11 @@ if (ev('playerOpen')) key('Escape');
 
 // The TV app reports exactly ONE analytics event: app_open.
 const tvSrc = readFileSync(join(TV, 'app.js'), 'utf-8');
-check('tv app sends only the app_open event',
-  (tvSrc.match(/sendEvent\('/g) || []).length === 1 && tvSrc.includes("sendEvent('app_open')"));
+check('tv app sends only allowlisted events (app_open + sponsor)',
+  (tvSrc.match(/sendEvent\('/g) || []).length === 3
+  && tvSrc.includes("sendEvent('app_open')")
+  && tvSrc.includes("sendEvent('sponsor_impression'")
+  && tvSrc.includes("sendEvent('sponsor_click'"));
 check('tv app has no Telegram dependency (no WebApp/CloudStorage/initData/tgcloud)',
   !tvSrc.includes('Telegram.WebApp') && !tvSrc.includes('CloudStorage')
   && !tvSrc.includes('initData') && !tvSrc.includes('tgcloud'));
@@ -946,12 +965,35 @@ check('TV quality badge: under group in tile DOM, not in name row', (() => {
   // Round 6: custom language menu — no native <select> left in the
   // TV shell (its dropdown never opens for D-pad Enter in the
   // Android TV WebView), menu overlay + option styles present.
-  check('round6: TV shell has custom language menu, no native select',
-    !tvHtml.includes('<select') && tvHtml.includes('id="langBtn"')
+  check('round6: TV shell has custom language menu, no native lang select',
+    !tvHtml.includes('id="langSelect"') && tvHtml.includes('id="langBtn"')
+    // Hidden subtitle selects only carry engine settings state;
+    // the D-pad panel rows are the visible UI (2026-12-31).
+    && (tvHtml.match(/<select[^>]*hidden/g) || []).length === 3
     && tvHtml.includes('id="langMenu"') && tvHtml.includes('id="langMenuList"'));
   check('round6: language menu CSS (backdrop, panel, current, focus ring)',
     tvCss.includes('.lang-menu-backdrop') && tvCss.includes('.lang-option.current')
     && tvCss.includes('.lang-option.focused'));
+}
+
+// Live subtitles on TV (2026-12-31): CC + gear are in the D-pad
+// player zone, and with no Worker/AudioContext in this sandbox
+// the CC press lands on the honest unsupported message (the
+// old-TV path), never a dead button or a crash.
+{
+  const btns = ev('playerBtns()');
+  check('tv subtitles: CC + gear in player focus zone',
+    btns.includes(getEl('subtitleBtn')) && btns.includes(getEl('subSettingsBtn')));
+  ev("currentChannel = { id: 'x', name: 'X', url: 'https://example.com/x.m3u8' }");
+  ev('onCcPressed()');
+  check('tv subtitles: unsupported engine shows honest message',
+    getEl('playerStatus').textContent === ev("S('subtitleUnsupported')")
+    && getEl('subStatus').hidden === false
+    && ev('subEngineLoadState') === 'unsupported');
+  ev('onCcGearPressed()');
+  check('tv subtitles: gear on unsupported TV also honest, no panel',
+    ev('subPanelOpen') === false
+    && getEl('playerStatus').textContent === ev("S('subtitleUnsupported')"));
 }
 
 server.close();

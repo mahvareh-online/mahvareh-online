@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <script>
+    // Native-shell boot router (injected by android-app/scripts/sync-www.mjs):
+    // Android TV / Leanback devices go to the TV UI, phones stay here.
+    // Append ?phone=1 to force the phone UI, ?tv=1 to force the TV UI.
+    (function () {
+      try {
+        if (/[?&]phone=1/.test(location.search)) return;
+        if (/[?&]tv=1/.test(location.search)) { location.replace('tv/index.html'); return; }
+        var ua = navigator.userAgent || '';
+        var uaTv = /Android TV|Leanback|BRAVIA|AFT|SmartTV|SMART-TV|GoogleTV|Chromecast|TV BOX|MIBOX|MiTV|SHIELD|\bTV\b/i.test(ua);
+        var w = screen.width || 0, h = screen.height || 0;
+        var coarse = false;
+        try { coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) {}
+        var touch = navigator.maxTouchPoints || 0;
+        // Large landscape screen driven by a remote/air-mouse, not a
+        // finger: phones/tablets in landscape have a coarse pointer
+        // AND touch points, TVs have neither (or only one of them).
+        var bigNoTouch = w > h && w >= 900 && (touch === 0 || !coarse);
+        if (uaTv || bigNoTouch) location.replace('tv/index.html');
+      } catch (e) {}
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ماهواره آنلاین — تماشای تلویزیون ماهواره‌ای</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d0d0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mahvareh Online">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <!-- Fully static build (2026-12-01): no backend, no /api, no Telegram
+       Serverless. The app fetches the public playlists directly in the
+       browser (both playlist hosts send Access-Control-Allow-Origin: *)
+       and parses them client-side (data.js). Favorites live in
+       localStorage (web) or Telegram CloudStorage (Mini App).
+       Self-hosted copies: telegram-web-app.js is Telegram's WebView SDK
+       (frozen copy of https://telegram.org/js/telegram-web-app.js);
+       hls.min.js is hls.js 1.5.13. Both are loaded because telegram.org
+       and jsdelivr are filtered in Iran — a blocked render-blocking
+       script in <head> stalls the whole Mini App. -->
+  <script src="telegram-web-app.js"></script>
+  <script src="hls.min.js"></script>
+  <script src="data.js?v=64"></script>
+  <link rel="stylesheet" href="styles.css?v=64">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-row"><span class="brand-title" id="brandTitle">ماهواره آنلاین</span><span class="source-pill" id="sourcePill" hidden></span></span>
+        <span class="brand-sub" id="brandSub">پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش</span>
+      </div>
+      <select id="langSelect" class="lang-select" aria-label="Language">
+        <option value="fa">🇮🇷 فارسی</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="zh">🇨🇳 中文</option>
+        <option value="ar">🇸🇦 العربية</option>
+        <option value="ru">🇷🇺 Русский</option>
+      </select>
+    </header>
+
+    <section class="player" id="playerBox">
+      <div class="video-wrap">
+        <video id="video" controls controlslist="nofullscreen" playsinline preload="none"></video>
+        <!-- Dormant iframe-embed mechanism: only used if a channel row
+             ever carries an embed URL (official player page). No
+             current channel does, so this stays hidden. -->
+        <iframe id="embedFrame" class="embed-frame" title="player" hidden
+          allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
+          referrerpolicy="no-referrer"></iframe>
+        <div class="idle-overlay" id="idleOverlay">
+          <span class="big-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+          <span class="idle-text" id="idleText">برای تماشا، یه شبکه رو انتخاب کن</span>
+        </div>
+        <button type="button" class="fs-btn" id="fsBtn" aria-label="تمام صفحه" hidden><svg class="btn-icon fs-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M16 21h3a2 2 0 0 0 2-2v-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg><svg class="btn-icon fs-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg></button>
+        <div class="quality-toast" id="qualityToast" hidden></div>
+        <div class="audio-overlay" id="audioOverlay" hidden>
+          <img class="audio-logo" id="audioLogo" alt="" hidden>
+          <span class="audio-name" id="audioName"></span>
+          <span class="audio-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </div>
+        <!-- Live subtitles (prototype): text is Persian by design,
+             whatever the UI language. Nothing for this feature is
+             loaded until the button below is tapped. -->
+        <div class="subtitle-overlay" id="subtitleOverlay" dir="rtl" lang="fa" aria-live="polite" hidden>
+          <span class="subtitle-text" id="subtitleText"></span>
+          <span class="subtitle-progress" id="subtitleProgress" hidden><i id="subtitleProgressBar"></i></span>
+        </div>
+      </div>
+      <div class="now-playing" id="nowPlaying" hidden>
+        <div class="np-head">
+          <span class="np-name" id="npName"></span>
+          <span class="np-group" id="npGroup"></span>
+        </div>
+        <!-- Control bar: icon-only buttons (2026-12-14, Reza: no
+             text inside buttons), two justified rows of 5. Functional
+             values ride as tiny badges (sleep countdown, subtitle
+             download %) or, for quality, a transient toast over the
+             video; the record timer shows only while recording.
+             Names live in aria-label/title (all 5 languages via
+             app.js). VLC only appears for no-CORS channels, where
+             record/subtitles hide, so visible count stays <= 9. -->
+        <div class="np-tools">
+          <button type="button" class="icon-btn" id="favBtn" aria-label="علاقه‌مندی" title="علاقه‌مندی"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+          <button type="button" class="quality-btn" id="qualityBtn" hidden aria-label="کیفیت" title="کیفیت"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></button>
+          <button type="button" class="quality-btn tool-btn" id="catchupBtn" hidden aria-label="بازپخش" title="بازپخش"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 3"/></svg><span class="btn-badge" hidden></span></button>
+          <button type="button" class="quality-btn tool-btn" id="sleepBtn" aria-label="تایمر خواب" title="تایمر خواب"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="btn-badge" hidden></span></button>
+          <button type="button" class="quality-btn tool-btn" id="pipBtn" hidden aria-label="تصویر در تصویر" title="تصویر در تصویر"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><rect x="10" y="12" width="12" height="8" rx="2"/></svg></button>
+          <button type="button" class="quality-btn tool-btn" id="castBtn" hidden aria-label="ارسال به تلویزیون" title="ارسال به تلویزیون"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16.1A5 5 0 0 1 7.9 22"/><path d="M2 12.05A9 9 0 0 1 11.95 22"/><path d="M2 8A13 13 0 0 1 15.9 21.9"/><line x1="2" y1="20" x2="2.01" y2="20"/><path d="M22 4v16a2 2 0 0 1-2 2H8.5"/><path d="M22 4H4a2 2 0 0 0-2 2v3"/></svg></button>
+          <button type="button" class="quality-btn tool-btn" id="audioBtn" aria-label="فقط صدا" title="فقط صدا"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></button>
+          <button type="button" class="quality-btn tool-btn" id="shareBtn" aria-label="اشتراک‌گذاری" title="اشتراک‌گذاری"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
+          <button type="button" class="quality-btn tool-btn rec-btn" id="recBtn" aria-label="ضبط" title="ضبط"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle class="rec-dot" cx="12" cy="12" r="6"/></svg><span class="btn-label"></span></button>
+          <button type="button" class="quality-btn tool-btn subtitle-btn" id="subtitleBtn" aria-pressed="false" aria-label="زیرنویس زنده" title="زیرنویس زنده"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 15h4M13 15h2M7 11h2M13 11h4"/></svg><span class="btn-badge" hidden></span></button>
+          <button type="button" class="quality-btn tool-btn sub-gear-btn" id="subSettingsBtn" aria-expanded="false" aria-label="تنظیمات زیرنویس" title="تنظیمات زیرنویس"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button type="button" class="quality-btn tool-btn vlc-btn" id="vlcBtn" hidden aria-label="پخش در VLC" title="پخش در VLC"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon class="play-tri" points="7 4 20 12 7 20 7 4"/></svg></button>
+        </div>
+        <!-- Catchup (بازپخش): offset chips, only for channels whose
+             playlist carries a DVR window (probed in app.js). -->
+        <div class="catchup-row" id="catchupRow" hidden></div>
+        <!-- DLNA cast panel (Android app only; button stays hidden
+             on web/iOS where the native bridge does not exist). -->
+        <div class="cast-panel" id="castPanel" hidden>
+          <p class="cast-title" id="castTitle"></p>
+          <div class="cast-list" id="castList"></div>
+          <p class="cast-note" id="castNote"></p>
+          <button type="button" class="cast-stop" id="castStopBtn" hidden></button>
+        </div>
+        <!-- Subtitle settings (2026-12-14 gear; v2 2026-12-30):
+             ASR engine (Whisper / Telegram model), channel
+             language, target caption language (same as channel
+             or any TinyTranslate language), caption size, and
+             an explicit model preload button with its size.
+             Labels/options are filled by renderSubtitleSettings. -->
+        <div class="sub-settings" id="subSettings" hidden>
+          <label class="sub-set-row"><span id="subEngineLabel"></span>
+            <select id="subEngineSelect"></select></label>
+          <label class="sub-set-row"><span id="subLangLabel"></span>
+            <select id="subLangSelect"></select></label>
+          <label class="sub-set-row"><span id="subTargetLabel"></span>
+            <select id="subTargetSelect"></select></label>
+          <div class="sub-set-row"><span id="subSizeLabel"></span>
+            <span class="sub-size-btns">
+              <button type="button" data-sub-size="small" aria-pressed="false"></button>
+              <button type="button" data-sub-size="medium" aria-pressed="false"></button>
+              <button type="button" data-sub-size="large" aria-pressed="false"></button>
+            </span></div>
+          <div class="sub-set-row"><span id="subShowLabel"></span>
+            <span class="sub-size-btns">
+              <button type="button" data-sub-show="only" aria-pressed="true"></button>
+              <button type="button" data-sub-show="both" aria-pressed="false"></button>
+            </span></div>
+          <div class="sub-set-row">
+            <button type="button" class="sub-preload-btn" id="subPreloadBtn"></button>
+          </div>
+        </div>
+        <p class="sub-status" id="subStatus" hidden aria-live="polite"></p>
+        <button type="button" class="report-btn" id="reportBtn">پخش نمی‌شه؟ گزارش بده</button>
+      </div>
+      <p class="np-epg" id="npEpg" hidden></p>
+      <p class="status" id="status">یه شبکه رو از لیست پایین انتخاب کن 👇</p>
+      <!-- Failure panel: «منبع دیگه» always; for no-CORS channels also
+           [پخش با پروکسی] (only once the proxy Worker is deployed
+           and PROXY_BASE is set in app.js), [VLC] and [گزارش], since
+           native playback was the last in-app chance for those
+           streams. -->
+      <div class="fail-actions" id="failActions" hidden>
+        <button type="button" class="fail-btn" id="proxyFailBtn" hidden></button>
+        <button type="button" class="fail-btn" id="vlcFailBtn" hidden></button>
+        <button type="button" class="fail-btn" id="altBtn"></button>
+        <button type="button" class="fail-btn" id="reportFailBtn" hidden></button>
+      </div>
+    </section>
+
+    <!-- Sidebar wrapper (2026-12-31 desktop search fix): on
+         desktop this becomes the list column beside the player,
+         with the search+chips pinned to its top; on mobile it is
+         a plain block, so the phone layout is unchanged. -->
+    <div class="side">
+    <section class="continue" id="continueSection" hidden>
+      <h2 class="continue-title" id="continueTitle">ادامه‌ی تماشا</h2>
+      <div class="continue-row" id="continueRow"></div>
+    </section>
+
+    <section class="controls">
+      <input type="search" id="search" dir="auto" placeholder="جستجوی شبکه…" aria-label="جستجوی شبکه" autocomplete="off">
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <main>
+      <p class="count" id="count"></p>
+      <ul class="list" id="list"></ul>
+      <p class="empty" id="empty" hidden>چیزی پیدا نشد.</p>
+      <p class="note" id="noteText">فقط شبکه‌هایی نشون داده می‌شن که مستقیم توی گوشی پخش می‌شن. اگه شبکه‌ای پخش نشد، دکمه‌ی «گزارش بده» رو بزن تا چت پشتیبانی باز بشه.</p>
+    </main>
+    </div>
+  </div>
+  <div class="install-modal" id="installModal" hidden>
+    <div class="install-modal-card">
+      <p class="install-modal-title" id="installModalTitle"></p>
+      <ol class="install-modal-steps" id="installModalSteps"></ol>
+      <p class="install-modal-note" id="installModalNote" hidden></p>
+      <button type="button" class="install-modal-close" id="installModalClose"></button>
+    </div>
+  </div>
+  <div class="install-modal" id="adultModal" hidden role="alertdialog" aria-modal="true" aria-labelledby="adultModalTitle">
+    <div class="install-modal-card">
+      <p class="install-modal-title" id="adultModalTitle"></p>
+      <p class="install-modal-note" id="adultModalText"></p>
+      <div class="adult-modal-actions">
+        <button type="button" class="adult-modal-no" id="adultModalNo"></button>
+        <button type="button" class="install-modal-close" id="adultModalYes"></button>
+      </div>
+    </div>
+  </div>
+  <script src="mp4-muxer.js?v=64"></script>
+  <script src="rec-mp4.js?v=64"></script>
+  <script src="app.js?v=64"></script>
+  
+</body>
+</html>

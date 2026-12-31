@@ -627,7 +627,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v62-fullscreen', swSrc.includes("CACHE = 'mahvareh-v62-fullscreen'"));
+  check('PWA: sw cache bumped to mahvareh-v64-fullscreen-tv-subtitles', swSrc.includes("CACHE = 'mahvareh-v64-fullscreen-tv-subtitles'"));
   // Desktop fullscreen (2026-12-31 report: icon dead on computer):
   // real fullscreen targets the player box so the exit button +
   // subtitle overlay stay inside it, each attempt is timeout-raced
@@ -647,6 +647,26 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && stylesFs62.includes('.video-wrap:-webkit-full-screen video')
     && stylesFs62.includes('.player.fs-on { z-index: 9999; }')
     && appSrc.includes("playerBox.classList.add('fs-on')"));
+  // Fullscreen captions (2026-12-31, @BehzadSavari: subtitles not
+  // displayed in fullscreen): with captions loading/on, video-only
+  // and iOS-native fullscreen (overlay outside the element) are
+  // never used — player-box real fullscreen or CSS pseudo only;
+  // a native-controls video fullscreen is swapped to pseudo with
+  // an honest hint; overlay lifted above controls in :fullscreen.
+  check('fullscreen captions: video-only/native skipped while captions on',
+    appSrc.includes('function subtitlesActiveForFs()')
+    && appSrc.indexOf('if (subtitlesActiveForFs()) return false;')
+      < appSrc.indexOf('requestFsOn(video)')
+    && (appSrc.match(/fsSubtitleHint:/g) || []).length === 5);
+  check('fullscreen captions: native video FS swapped to pseudo + hint',
+    appSrc.includes('fsElement() === video && subtitlesActiveForFs()')
+    && appSrc.includes('webkitbeginfullscreen')
+    && appSrc.includes('webkitendfullscreen')
+    && appSrc.includes('showFsSubtitleHint()'));
+  check('fullscreen captions: overlay above controls in :fullscreen/pseudo',
+    stylesFs62.includes('.video-wrap:fullscreen .subtitle-overlay')
+    && stylesFs62.includes('.video-wrap:-webkit-full-screen .subtitle-overlay')
+    && stylesFs62.includes('.video-wrap.fs-fallback .subtitle-overlay'));
   // Desktop search (2026-12-31): wide screens get a two-column
   // layout with the search+chips pinned atop the list column, so
   // search can never scroll under the sticky player / below the
@@ -676,7 +696,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   const toolBtnIds = ['favBtn', 'qualityBtn', 'sleepBtn', 'pipBtn', 'audioBtn', 'shareBtn', 'recBtn', 'subtitleBtn', 'subSettingsBtn', 'vlcBtn', 'fsBtn'];
   check('icons: every player tool button carries an inline SVG icon',
     toolBtnIds.every((id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(idxHtml34))
-    && ['favBtn', 'qualityBtn', 'sleepBtn', 'exitBtn', 'fullscreenBtn'].every(
+    && ['favBtn', 'qualityBtn', 'sleepBtn', 'exitBtn', 'fullscreenBtn', 'subtitleBtn', 'subSettingsBtn'].every(
       (id) => new RegExp('id="' + id + '"[^>]*><svg class="btn-icon[ "]').test(tvIdxHtml)));
   check('icons: no emoji left in player buttons (markup or JS labels)',
     !/(?:⏰|🎧|⚙|⧉|↗|●|⛶)/u.test(idxHtml34 + tvIdxHtml)
@@ -710,9 +730,9 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('icon-only: no btn-label except record timer, badges + toast present',
     (idxHtml34.match(/class="btn-label"/g) || []).length === 1
     && idxHtml34.includes('id="recBtn"') && idxHtml34.indexOf('class="btn-label"') > idxHtml34.indexOf('id="recBtn"')
-    && (idxHtml34.match(/class="btn-badge"/g) || []).length === 2
+    && (idxHtml34.match(/class="btn-badge"/g) || []).length === 3
     && !tvIdxHtml.includes('class="btn-label"')
-    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 1
+    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 3
     && idxHtml34.includes('id="qualityToast"')
     && appSrc.includes('showQualityToast') && appSrc.includes('function setBtnName'));
   check('PWA: rec scripts in sw shell precache',
@@ -966,7 +986,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('android live-load: localStorage migration keys', ['msat_favs_v1','msat_history_v1','msat_lang','msat_user'].every((k) => patch.includes(k)));
   check('android live-load: back+fullscreen preserved', patch.includes('__mahvarehHandleBack') && patch.includes('onShowCustomView'));
   check('android live-load: allowNavigation live host', capCfg.includes("allowNavigation: ['mahvareh-online.github.io']"));
-  check('android version 1.0.1 code 2', patch.includes('versionCode 2') && patch.includes('versionName "1.0.1"'));
+  check('android version 1.0.2 code 3', patch.includes('versionCode 3') && patch.includes('versionName "1.0.2"'));
   // 2026-12-24: blob downloads die in Android WebView — native bridge.
   check('android rec save: JS bridge installed', patch.includes('addJavascriptInterface(new RecordingBridge(), "MahvarehNative")'));
   check('android rec save: MediaStore Downloads + legacy permission', patch.includes('MediaStore.Downloads') && patch.includes('WRITE_EXTERNAL_STORAGE') && patch.includes('Mahvareh Online'));
@@ -1631,6 +1651,146 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && tvSrc.includes('orderAdultNearEnd(matches, SEARCH_CAP)'));
 }
 
+
+
+// --- 2026-12-31: LG webOS compat + catchup + DLNA cast ---
+{
+  const tvSrc2 = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvHtml2 = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  const tvCss2 = readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8');
+  const compatJs = readFileSync(join(STATIC, 'tv', 'compat.js'), 'utf-8');
+  const compatCss = readFileSync(join(STATIC, 'tv', 'compat.css'), 'utf-8');
+  const patchSrc = readFileSync(join(STATIC, '..', 'android-app', 'scripts', 'patch-android.mjs'), 'utf-8');
+
+  // webOS: compat loads before data/app, hls.js is lazy, LG UA
+  // forces native HLS, remote keyCodes mapped (461 back, media).
+  check('webos: compat.js+css load before data.js/app.js',
+    tvHtml2.indexOf('compat.css') < tvHtml2.indexOf('styles.css')
+    && tvHtml2.indexOf('src="compat.js') < tvHtml2.indexOf('src="../data.js')
+    && !tvHtml2.includes('<script src="../hls.min.js">'));
+  check('webos: LG UA forces native HLS, hls.js lazy-loaded',
+    tvSrc2.includes('IS_WEBOS') && tvSrc2.includes('loadHlsJs')
+    && tvSrc2.includes("s.src = '../hls.min.js'"));
+  check('webos: remote keyCodes 461/10009/media/color mapped',
+    tvSrc2.includes('kc === 461') && tvSrc2.includes('kc === 10009')
+    && tvSrc2.includes('kc === 415') && tvSrc2.includes('kc === 412')
+    && tvSrc2.includes("'MediaRewind'"));
+  check('webos: compat polyfills fetch/AbortController/play-promise',
+    compatJs.includes('window.fetch') && compatJs.includes('AbortController')
+    && compatJs.includes('HTMLMediaElement.prototype.play')
+    && !/=>|const |let |`/.test(compatJs.replace(/\/\/[^\n]*/g, '')));
+  check('webos: compat.css has concrete colors + grid fallback',
+    compatCss.includes('body { background: #0d0d0f')
+    && compatCss.includes('@supports not (display: grid)'));
+  check('webos: tv styles have no flex gap / inset shorthand',
+    !/^\s*gap\s*:/m.test(tvCss2) && !/^\s*inset\s*:/m.test(tvCss2)
+    && !/[{;]\s*gap\s*:/.test(tvCss2) && !/[{;]\s*inset\s*:/.test(tvCss2));
+
+  // Catchup: window parsing on both players (extract + run).
+  for (const [label, src] of [['phone', appSrc], ['tv', tvSrc2]]) {
+    const m = /function parsePlaylistWindow\(text\) \{[\s\S]*?\n\}/.exec(src);
+    check('catchup ' + label + ': parsePlaylistWindow present', !!m);
+    if (m) {
+      const fn = new Function(m[0] + '; return parsePlaylistWindow;')();
+      const media = '#EXTM3U\n#EXT-X-PLAYLIST-TYPE:EVENT\n'
+        + Array.from({ length: 360 }, () => '#EXTINF:10,\nseg.ts').join('\n');
+      const info = fn(media);
+      check('catchup ' + label + ': 360x10s window = 3600s EVENT',
+        info.windowSec === 3600 && info.segments === 360
+        && info.playlistType === 'EVENT');
+      const live = '#EXTM3U\n' + Array.from({ length: 6 },
+        () => '#EXTINF:6,\nseg.ts').join('\n');
+      check('catchup ' + label + ': 36s live window stays unsupported',
+        fn(live).windowSec === 36 && fn(live).windowSec < 1800);
+    }
+    check('catchup ' + label + ': probe + seek + offsets wired',
+      src.includes('probeCatchup(masterUrl, seq, text)')
+      && src.includes('function seekToOffset')
+      && src.includes('CATCHUP_OFFSETS = [1800, 3600, 7200, 14400, 21600]'));
+  }
+  // parseM3u keeps catchup attrs.
+  const rows = D.parseM3u('#EXTM3U\n#EXTINF:-1 catchup="default" '
+    + 'catchup-source="https://x/live.m3u8?utc={utc}" catchup-days="2",Ch\n'
+    + 'https://x/live.m3u8\n');
+  check('catchup: parseM3u keeps catchup attrs',
+    rows.length === 1 && rows[0].catchup === 'default'
+    && rows[0].catchupSource.includes('{utc}')
+    && rows[0].catchupDays === '2');
+
+  // DLNA: native bridge + phone UI, hidden without bridge.
+  check('dlna: native SSDP + AVTransport in android patch',
+    patchSrc.includes('dlnaDiscover') && patchSrc.includes('239.255.255.250')
+    && patchSrc.includes('SetAVTransportURI')
+    && patchSrc.includes('CHANGE_WIFI_MULTICAST_STATE'));
+  check('dlna: phone UI gated on native bridge, no-subtitle note',
+    appSrc.includes('castSupported()')
+    && appSrc.includes('window.__mahvarehDlnaResult')
+    && appSrc.includes('زیرنویس روی تلویزیون نمیاد'));
+}
+
+
+// --- TV live subtitles (2026-12-31, @BehzadSavari: Android TV had
+// no subtitle option) ---
+{
+  const tvHtml = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  const tvSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvStyles = readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8');
+  const tvEngine = readFileSync(join(STATIC, 'tv', 'subtitles.js'), 'utf-8');
+  check('tv subtitles: CC + gear icon buttons in player bar',
+    tvHtml.includes('id="subtitleBtn"') && tvHtml.includes('id="subSettingsBtn"')
+    && tvHtml.indexOf('id="subtitleBtn"') > tvHtml.indexOf('class="player-bar"'));
+  check('tv subtitles: overlay + status inside video-wrap (fullscreen-safe)',
+    tvHtml.indexOf('id="subtitleOverlay"') > tvHtml.indexOf('id="videoWrap"')
+    && tvHtml.indexOf('id="subtitleOverlay"') < tvHtml.indexOf('class="player-bar"')
+    && tvHtml.includes('id="subStatus"')
+    && tvStyles.includes('.subtitle-overlay')
+    && !tvStyles.includes('.controls-hidden .subtitle-overlay'));
+  check('tv subtitles: settings panel rows (engine/lang/target/size/show/preload)',
+    ['engine', 'lang', 'target', 'size', 'show', 'preload'].every(
+      (r) => tvHtml.includes('data-sub-row="' + r + '"'))
+    && tvHtml.includes('id="subEngineSelect"')
+    && tvHtml.includes('id="subLangSelect"')
+    && tvHtml.includes('id="subTargetSelect"')
+    && tvHtml.includes('data-sub-size="large"')
+    && tvHtml.includes('data-sub-show="both"'));
+  check('tv subtitles: remote-focusable (player zone + panel zone + back)',
+    tvSrc.includes('bar.push(ccBtn)') && tvSrc.includes('bar.push(ccGearBtn)')
+    && tvSrc.includes("focusZone === 'subSettings'")
+    && tvSrc.includes('function cycleSubSetting')
+    && tvSrc.includes('if (subPanelOpen) { closeSubSettings(); return true; }'));
+  check('tv subtitles: lazy engine load, capability gate, honest unsupported',
+    tvSrc.includes('function loadSubtitleEngine()')
+    && tvSrc.includes('probeModuleWorker')
+    && tvSrc.includes("loadScriptOnce('subtitles.js?v='")
+    && tvSrc.includes('showSubUnsupported')
+    && !/<script[^>]+subtitles\.js/.test(tvHtml));
+  check('tv subtitles: same engine/settings as phone (generated, segment path)',
+    tvEngine.includes('GENERATED by scripts/gen-tv-subtitles.mjs')
+    && tvEngine.includes('TinyASR') && tvEngine.includes('TinyTranslate')
+    && tvEngine.includes('msat_sub_settings_v1')
+    && tvEngine.includes('function subtitleSegmentLoop')
+    && tvEngine.includes('function preferNativeHls() { return true; }')
+    && tvEngine.includes("../tiny-subtitles-worker.js?v=64")
+    && tvEngine.includes('const SUB_SIZES = { small: 24, medium: 32, large: 42 }'));
+  check('tv subtitles: channel change / exit / quality hooks wired',
+    (tvSrc.match(/onSubtitleChannelChange\(\)/g) || []).length >= 2
+    && tvSrc.includes('if (tvSubtitlesActive()) stopSubtitles(false);'));
+  check('tv subtitles: fullscreen never video-only while captions on',
+    tvSrc.includes('if (tvSubtitlesActive()) {')
+    && tvSrc.includes('fsEl === video && tvSubtitlesActive()'));
+  check('tv subtitles: strings in all 5 languages',
+    ['subtitleLabel', 'subtitleUnsupported', 'subtitleSettings',
+     'subTargetLabel', 'subStageAudio', 'fsSubtitleHint'].every(
+      (k) => (tvSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
+  // Generated engine must match the generator output exactly
+  // (drift guard: edit the phone engine, regenerate, never fork).
+  const { generateTvSubtitles, phoneAssetVersion } =
+    await import('../../scripts/gen-tv-subtitles.mjs');
+  const regen = generateTvSubtitles(appSrc,
+    phoneAssetVersion(readFileSync(join(STATIC, 'index.html'), 'utf-8')));
+  check('tv subtitles: generated engine matches phone engine (no drift)',
+    regen === tvEngine);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ماهواره آنلاین — تلویزیون</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d0d0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="../icon-192.png">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+  <!-- TV build (2026-12-03): the smart-TV version of Mahvareh Online.
+       Fully static, no backend, no Telegram. Same data as the phone
+       app: data.js (FEEDS + parseM3u + filters) is shared, and the
+       playlists are fetched directly in the browser (iptv-org,
+       Persiana, darknama M3Us — all send CORS *). hls.min.js is the
+       self-hosted hls.js 1.5.13 (jsdelivr is filtered in Iran).
+       Navigation is D-pad only: arrows move focus, OK plays, Back
+       exits the player. Shared files (../data.js, ../hls.min.js,
+       ../hidden.json, ../icon-*.png) are copied into docs/tv/ by
+       scripts/build.mjs, which rewrites the ../ paths to ./ there. -->
+  <!-- Old-TV compatibility (LG webOS 3-6, Chromium 38-79):
+       compat.css carries concrete color/spacing fallbacks for
+       engines without var()/grid/logical properties and must load
+       BEFORE styles.css; compat.js polyfills fetch/AbortController/
+       String+Array methods and promise-returning video.play().
+       hls.min.js is NOT loaded here any more: app.js injects it
+       lazily only on TVs without native HLS (webOS plays HLS
+       natively and cannot even parse the hls.js bundle). -->
+  <link rel="stylesheet" href="compat.css?v=64">
+  <link rel="stylesheet" href="styles.css?v=64">
+  <script src="compat.js?v=64"></script>
+  <script src="../data.js?v=64"></script>
+</head>
+<body>
+  <div class="app" id="browseView">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-row"><span class="brand-title" id="brandTitle">ماهواره آنلاین</span><span class="source-pill" id="sourcePill" hidden></span></span>
+        <span class="brand-sub" id="brandSub">پخش زنده‌ی شبکه‌های ماهواره‌ای، بدون دیش</span>
+      </div>
+      <!-- Custom language menu, NOT a native select element: the Android
+           TV WebView never opens the native dropdown for a D-pad
+           Enter press, so the button appeared dead (Reza's TV,
+           2026-12-13). Options are built by app.js. -->
+      <div class="lang-wrap">
+        <button type="button" id="langBtn" class="lang-select" aria-label="Language"
+          aria-haspopup="menu" aria-expanded="false">
+          <span id="langBtnLabel">🇮🇷 فارسی</span><span class="lang-chevron" aria-hidden="true">▾</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="lang-menu-backdrop" id="langMenu" hidden>
+      <div class="lang-menu" id="langMenuList" role="menu" aria-label="Language"></div>
+    </div>
+
+    <nav class="chips" id="chips" aria-label="feeds"></nav>
+
+    <div class="search-row">
+      <input type="search" id="searchInput" class="search-input" autocomplete="off" enterkeyhint="search" aria-label="search">
+      <button type="button" class="search-clear" id="searchClear" hidden>✕</button>
+    </div>
+
+    <p class="count" id="count"></p>
+    <main>
+      <ul class="grid" id="grid"></ul>
+      <p class="empty" id="empty" hidden>چیزی پیدا نشد.</p>
+    </main>
+    <p class="status" id="status"></p>
+    <footer class="hint" id="hint"></footer>
+  </div>
+
+  <div class="player-overlay" id="playerOverlay" hidden>
+    <div class="video-wrap" id="videoWrap">
+      <!-- No native controls: the player bar below is the TV UI. -->
+      <video id="video" playsinline preload="none"></video>
+      <!-- Dormant iframe-embed mechanism (same as the phone app):
+           only used if a channel row ever carries an embed URL.
+           No current channel does, so this stays hidden. -->
+      <iframe id="embedFrame" class="embed-frame" title="player" hidden
+        allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
+        referrerpolicy="no-referrer"></iframe>
+      <!-- Live subtitles (2026-12-31): same TinyASR+TinyTranslate /
+           Whisper engine as the phone app, loaded lazily on first
+           CC/gear press (subtitles.js, generated from the phone
+           engine). The overlay sits INSIDE .video-wrap /
+           #playerOverlay, so real and pseudo fullscreen both
+           carry it; controls auto-hide never hides captions. -->
+      <div class="subtitle-overlay" id="subtitleOverlay" dir="rtl" lang="fa" aria-live="polite" hidden>
+        <span class="subtitle-text" id="subtitleText"></span>
+        <span class="subtitle-progress" id="subtitleProgress" hidden><i id="subtitleProgressBar"></i></span>
+      </div>
+      <p class="sub-status" id="subStatus" hidden aria-live="polite"></p>
+      <div class="audio-overlay" id="audioOverlay" hidden>
+        <img class="audio-logo" id="audioLogo" alt="" hidden>
+        <span class="audio-name" id="audioName"></span>
+      </div>
+      <button type="button" class="player-exit" id="exitBtn" aria-label="خروج"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <button type="button" class="player-fullscreen" id="fullscreenBtn" aria-label="تمام‌صفحه"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M16 21h3a2 2 0 0 0 2-2v-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg></button>
+      <div class="player-bar">
+        <span class="np-name" id="npName"></span>
+        <span class="np-group" id="npGroup"></span>
+        <span class="player-status" id="playerStatus"></span>
+        <span class="np-epg" id="npEpg" hidden></span>
+        <button type="button" class="player-btn" id="altBtn" hidden></button>
+        <button type="button" class="player-btn" id="favBtn" aria-label="علاقه‌مندی"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+        <button type="button" class="player-btn" id="qualityBtn" hidden aria-label="کیفیت" title="کیفیت"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></button>
+        <button type="button" class="player-btn" id="catchupBtn" hidden aria-label="بازپخش" title="بازپخش"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 3"/></svg><span class="btn-badge" hidden></span></button>
+        <button type="button" class="player-btn subtitle-btn" id="subtitleBtn" aria-pressed="false" aria-label="زیرنویس زنده" title="زیرنویس زنده"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 15h4M13 15h2M7 11h2M13 11h4"/></svg><span class="btn-badge" hidden></span></button>
+        <button type="button" class="player-btn sub-gear-btn" id="subSettingsBtn" aria-expanded="false" aria-label="تنظیمات زیرنویس" title="تنظیمات زیرنویس"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button type="button" class="player-btn" id="backBtn"></button>
+        <button type="button" class="player-btn" id="sleepBtn" aria-label="تایمر خواب" title="تایمر خواب"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="btn-badge" hidden></span></button>
+      </div>
+      <!-- Subtitle settings (same settings as phone: engine, channel
+           language, subtitle language, size, show-source, preload).
+           Rows are D-pad focusable; values cycle with Left/Right/OK. -->
+      <div class="sub-settings" id="subSettings" hidden>
+        <div class="sub-set-row" data-sub-row="engine"><span id="subEngineLabel"></span><span class="sub-set-value" id="subEngineValue"></span></div>
+        <div class="sub-set-row" data-sub-row="lang"><span id="subLangLabel"></span><span class="sub-set-value" id="subLangValue"></span></div>
+        <div class="sub-set-row" data-sub-row="target"><span id="subTargetLabel"></span><span class="sub-set-value" id="subTargetValue"></span></div>
+        <div class="sub-set-row" data-sub-row="size"><span id="subSizeLabel"></span><span class="sub-size-btns"><button type="button" data-sub-size="small" aria-pressed="false"></button><button type="button" data-sub-size="medium" aria-pressed="false"></button><button type="button" data-sub-size="large" aria-pressed="false"></button></span></div>
+        <div class="sub-set-row" data-sub-row="show"><span id="subShowLabel"></span><span class="sub-size-btns"><button type="button" data-sub-show="only" aria-pressed="true"></button><button type="button" data-sub-show="both" aria-pressed="false"></button></span></div>
+        <div class="sub-set-row" data-sub-row="preload"><button type="button" class="sub-preload-btn" id="subPreloadBtn"></button></div>
+        <select id="subEngineSelect" hidden aria-hidden="true" tabindex="-1"></select>
+        <select id="subLangSelect" hidden aria-hidden="true" tabindex="-1"></select>
+        <select id="subTargetSelect" hidden aria-hidden="true" tabindex="-1"></select>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=64"></script>
+</body>
+</html>
