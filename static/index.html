@@ -24,8 +24,8 @@
        script in <head> stalls the whole Mini App. -->
   <script src="telegram-web-app.js"></script>
   <script src="hls.min.js"></script>
-  <script src="data.js?v=58"></script>
-  <link rel="stylesheet" href="styles.css?v=58">
+  <script src="data.js?v=59"></script>
+  <link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body>
   <div class="app">
@@ -167,9 +167,19 @@
       <button type="button" class="install-modal-close" id="installModalClose"></button>
     </div>
   </div>
-  <script src="mp4-muxer.js?v=58"></script>
-  <script src="rec-mp4.js?v=58"></script>
-  <script src="app.js?v=58"></script>
+  <div class="install-modal" id="adultModal" hidden role="alertdialog" aria-modal="true" aria-labelledby="adultModalTitle">
+    <div class="install-modal-card">
+      <p class="install-modal-title" id="adultModalTitle"></p>
+      <p class="install-modal-note" id="adultModalText"></p>
+      <div class="adult-modal-actions">
+        <button type="button" class="adult-modal-no" id="adultModalNo"></button>
+        <button type="button" class="install-modal-close" id="adultModalYes"></button>
+      </div>
+    </div>
+  </div>
+  <script src="mp4-muxer.js?v=59"></script>
+  <script src="rec-mp4.js?v=59"></script>
+  <script src="app.js?v=59"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

@@ -821,6 +821,70 @@ function displayChannelName(c) {
   return parseNameQuality(c && c.name).name;
 }
 
+// --- Adult (18+) channels (Reza, 2026-12-31) ---
+// NO separate adult category: each adult channel lives inside its
+// own country feed, so it shows in that country's general list and
+// in search like any other channel. Rows are marked adult:true and
+// play() shows an 18+ confirmation before the first adult playback
+// of a session (app.js / tv/app.js). iptv-org purged its xxx
+// streams (categories/xxx.m3u is empty upstream, checked
+// 2026-12-31), so these are baked rows from public lists
+// (adultiptv.net, mycamtv.com, Amagi FAST, Stingray/Samsung TV
+// Plus), every one probed live 2026-12-31: https playlist +
+// segment HTTP 200 + CORS. Thematic rows sit in their theme's
+// country feed (Russian -> ru, Latina -> mx, Arab -> ae, Asian ->
+// jp); the rest are US-operated services in the us feed, Stingray
+// (Montreal) in ca. Cap: 20 per country.
+const ADULT_BY_FEED = {
+  us: [
+    { name: 'AdultIPTV Live Cams', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/livecams.m3u8' },
+    { name: 'AdultIPTV MILF', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/milf.m3u8' },
+    { name: 'AdultIPTV Big Tits', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/bigtits.m3u8' },
+    { name: 'AdultIPTV Big Ass', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/bigass.m3u8' },
+    { name: 'AdultIPTV Fetish', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/fetish.m3u8' },
+    { name: 'AdultIPTV Pornstar', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/pornstar.m3u8' },
+    { name: 'AdultIPTV Interracial', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/interracial.m3u8' },
+    { name: 'AdultIPTV POV', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/pov.m3u8' },
+    { name: 'AdultIPTV Hardcore', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/hardcore.m3u8' },
+    { name: 'AdultIPTV Threesome', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/threesome.m3u8' },
+    { name: 'AdultIPTV Lesbian', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/lesbian.m3u8' },
+    { name: 'AdultIPTV Compilation', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/compilation.m3u8' },
+    { name: 'AdultIPTV Blonde', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/blonde.m3u8' },
+    { name: 'AdultIPTV Gay', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/gay.m3u8' },
+    { name: 'HerSphere', logo: '', url: 'https://amg00353-lionsgatestudios-amg00353c3-vizio-us-802.playouts.now.amagi.tv/playlist/amg00353-lionsgatetvfast-hersphere-vizious/playlist.m3u8' },
+    { name: 'MyCam TV MILF', logo: '', url: 'https://live.mycamtv.com/milf.m3u8' },
+    { name: 'MyCam TV Mature', logo: '', url: 'https://live.mycamtv.com/bigtits.m3u8' },
+    { name: 'Mycamtv Ebony Girls', logo: '', url: 'https://live.mycamtv.com/ebony.m3u8' },
+    { name: 'Mycamtv White Girls', logo: '', url: 'https://live.mycamtv.com/white.m3u8' },
+    { name: 'Mycamtv Skinny Girls', logo: '', url: 'https://live.mycamtv.com/skinny.m3u8' },
+  ],
+  ca: [
+    { name: 'Stingray Pop Adult', logo: '', url: 'https://lotus.stingray.com/manifest/ose-104ads-montreal/samsungtvplus/master.m3u8' },
+  ],
+  ru: [
+    { name: 'AdultIPTV Russian', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/russian.m3u8' },
+  ],
+  mx: [
+    { name: 'AdultIPTV Latina', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/latina.m3u8' },
+    { name: 'Mycamtv Latina Girls', logo: '', url: 'https://live.mycamtv.com/latina.m3u8' },
+  ],
+  ae: [
+    { name: 'Mycamtv Arab Girls', logo: '', url: 'https://live.mycamtv.com/arab.m3u8' },
+  ],
+  jp: [
+    { name: 'AdultIPTV Asian', logo: 'https://files.adultiptv.net/adultiptvnet.jpg', url: 'https://cdn.adultiptv.net/asian.m3u8' },
+    { name: 'Mycamtv Asian Girls', logo: '', url: 'https://live.mycamtv.com/asian.m3u8' },
+  ],
+};
+const ADULT_URLS = new Set(
+  Object.values(ADULT_BY_FEED).flatMap((rows) => rows.map((r) => r.url))
+);
+// True for baked adult rows and for favorites/history snapshots of
+// them (snapshots may predate the adult flag — the URL decides).
+function isAdultChannel(c) {
+  return !!(c && (c.adult || ADULT_URLS.has(c.url)));
+}
+
 // Per-source filters, same as the server's refreshFeed():
 // - 'fas': only the PLAYABLE_FAS set.
 // - 'persiana': drop radio stations + PERSIANA_DEAD. Telewebion 403s
@@ -837,7 +901,7 @@ function filterSourceRows(rows, sourceKey, feedKey) {
     const url = r.url;
     const tier = url.toLowerCase().startsWith('https://') ? 'https' : 'http';
     const q = parseNameQuality(r.name);
-    out.push({ id: feedKey + '|' + url, feed: feedKey, tvgId: r.tvgId || null, name: q.name, logo: r.logo || '', group: r.group || '', url, tier, qualityHeight: q.height, embed: r.embed || null });
+    out.push({ id: feedKey + '|' + url, feed: feedKey, tvgId: r.tvgId || null, name: q.name, logo: r.logo || '', group: r.group || '', url, tier, qualityHeight: q.height, embed: r.embed || null, adult: ADULT_URLS.has(url) });
   }
   return out;
 }
@@ -867,6 +931,12 @@ function buildFeedRows(feedKey, sourceTexts) {
       const q = parseNameQuality(r.name);
       rows.push({ id: 'fas|' + r.url, feed: 'fas', tvgId: null, name: q.name, logo: r.logo || '', group: r.group || '', url: r.url, tier: 'https', qualityHeight: q.height, embed: r.embed || null });
     }
+  }
+  // Adult rows baked into their country feed (see ADULT_BY_FEED).
+  for (const r of ADULT_BY_FEED[feedKey] || []) {
+    if (seen.has(r.url)) continue;
+    seen.add(r.url);
+    rows.push({ id: feedKey + '|' + r.url, feed: feedKey, tvgId: null, name: r.name, logo: r.logo || '', group: '🔞 18+', url: r.url, tier: 'https', qualityHeight: null, embed: null, adult: true });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
   return rows;

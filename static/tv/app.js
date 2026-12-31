@@ -75,6 +75,10 @@ const I18N = {
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     back: 'بازگشت',
     qualityAuto: 'خودکار',
+    adultTitle: '🔞 هشدار ۱۸+',
+    adultText: 'این شبکه مخصوص بزرگسالانه و محتوای +۱۸ داره. فقط اگه ۱۸ سالت تموم شده ادامه بده.',
+    adultYes: '۱۸ سالمه، پخش کن',
+    adultNo: 'انصراف',
     continueTitle: 'ادامه‌ی تماشا',
     sleepLabel: 'تایمر خواب',
     fullscreenLabel: 'تمام‌صفحه',
@@ -113,6 +117,10 @@ const I18N = {
     altNone: 'No other source found for this channel.',
     back: 'Back',
     qualityAuto: 'Auto',
+    adultTitle: '🔞 18+ warning',
+    adultText: 'This channel is for adults only and contains 18+ content. Continue only if you are 18 or older.',
+    adultYes: 'I am 18+, play',
+    adultNo: 'Cancel',
     continueTitle: 'Continue watching',
     sleepLabel: 'Sleep timer',
     fullscreenLabel: 'Fullscreen',
@@ -151,6 +159,10 @@ const I18N = {
     altNone: '没有找到该频道的其他来源。',
     back: '返回',
     qualityAuto: '自动',
+    adultTitle: '🔞 18+ 警告',
+    adultText: '此频道仅限成人，包含 18+ 内容。仅当您已满 18 岁时继续。',
+    adultYes: '我已满 18 岁，播放',
+    adultNo: '取消',
     continueTitle: '继续观看',
     sleepLabel: '睡眠定时',
     fullscreenLabel: '全屏',
@@ -189,6 +201,10 @@ const I18N = {
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     back: 'رجوع',
     qualityAuto: 'تلقائي',
+    adultTitle: '🔞 تحذير +18',
+    adultText: 'هذه القناة للبالغين فقط وتحتوي على محتوى +18. تابع فقط إذا كان عمرك 18 عامًا أو أكثر.',
+    adultYes: 'عمري 18+، شغّل',
+    adultNo: 'إلغاء',
     continueTitle: 'متابعة المشاهدة',
     sleepLabel: 'مؤقت النوم',
     fullscreenLabel: 'ملء الشاشة',
@@ -227,6 +243,10 @@ const I18N = {
     altNone: 'Других источников для этого канала нет.',
     back: 'Назад',
     qualityAuto: 'Авто',
+    adultTitle: '🔞 Предупреждение 18+',
+    adultText: 'Этот канал только для взрослых и содержит контент 18+. Продолжайте, только если вам исполнилось 18 лет.',
+    adultYes: 'Мне есть 18, играть',
+    adultNo: 'Отмена',
     continueTitle: 'Продолжить просмотр',
     sleepLabel: 'Таймер сна',
     fullscreenLabel: 'Во весь экран',
@@ -508,6 +528,7 @@ function focusedElement() {
   if (focusZone === 'search') return searchEls()[focusIndex] || null;
   if (focusZone === 'grid') return tileEls[focusIndex] || null;
   if (focusZone === 'player') return playerBtns()[focusIndex] || null;
+  if (focusZone === 'adult') return adultEls[focusIndex] || null;
   return null;
 }
 
@@ -520,6 +541,7 @@ function renderFocus() {
   if (focusZone === 'grid') focusIndex = Math.max(0, Math.min(focusIndex, tileEls.length - 1));
   if (focusZone === 'player') focusIndex = Math.max(0, Math.min(focusIndex, playerBtns().length - 1));
   if (focusZone === 'langMenu') focusIndex = Math.max(0, Math.min(focusIndex, langMenuEls.length - 1));
+  if (focusZone === 'adult') focusIndex = Math.max(0, Math.min(focusIndex, adultEls.length - 1));
   if (focusZone === 'lang') focusIndex = 0;
   const el = focusedElement();
   focusedEl = el;
@@ -560,6 +582,10 @@ function horizDelta(dir) {
 }
 
 function moveFocus(dir) {
+  if (focusZone === 'adult') {
+    if (dir === 'left' || dir === 'right') setFocus('adult', Math.max(0, Math.min(adultEls.length - 1, focusIndex + horizDelta(dir))));
+    return;
+  }
   if (focusZone === 'langMenu') {
     if (dir === 'down') setFocus('langMenu', Math.min(langMenuEls.length - 1, focusIndex + 1));
     else if (dir === 'up') setFocus('langMenu', Math.max(0, focusIndex - 1));
@@ -618,6 +644,10 @@ function moveFocus(dir) {
 function activateFocused() {
   const el = focusedElement();
   if (!el) return;
+  if (focusZone === 'adult') {
+    if (focusIndex === 1) confirmAdult(); else hideAdultWarning();
+    return;
+  }
   if (focusZone === 'lang') {
     openLangMenu();
     return;
@@ -693,6 +723,14 @@ function onKey(e) {
   // Open language menu captures the remote: up/down walk the
   // options, Enter applies, Back/Escape closes unchanged. Number
   // keys and grid navigation must not leak through the overlay.
+  if (adultPending) {
+    if (k === 'ArrowLeft') moveFocus('left');
+    else if (k === 'ArrowRight') moveFocus('right');
+    else if (k === 'Enter' || k === 'NumpadEnter') activateFocused();
+    else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack') hideAdultWarning();
+    if (e.preventDefault) e.preventDefault();
+    return;
+  }
   if (langMenuOpen) {
     if (k === 'ArrowDown') moveFocus('down');
     else if (k === 'ArrowUp') moveFocus('up');
@@ -840,7 +878,7 @@ function saveFavorites() {
 
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
-  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null });
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null , adult: isAdultChannel(c) });
   favBtn.classList.toggle('fav', favorites.has(c.id));
   saveFavorites();
   renderGrid();
@@ -959,6 +997,78 @@ async function loadQualityMap() {
   } catch (e) { /* badges fall back to name markers only */ }
 }
 
+function adultBadge() {
+  const b = document.createElement('span');
+  b.className = 'adult-badge';
+  b.textContent = '18+';
+  b.setAttribute('aria-label', '18+');
+  return b;
+}
+
+// --- Adult (18+) gate (2026-12-31) ---
+// First adult playback of a session shows an 18+ warning; the
+// remote moves between Cancel (focused first — the safe default)
+// and confirm, OK activates, Back cancels. Confirmation is
+// remembered for the session only (sessionStorage), so a shared
+// family TV asks again after the app is closed.
+let adultConfirmed = false;
+try { adultConfirmed = sessionStorage.getItem('msat_adult_ok') === '1'; } catch (e) { /* private mode */ }
+let adultPending = null;
+let adultEls = [];
+let adultModalEl = null;
+function showAdultWarning(c, keepTried) {
+  adultPending = { c, keepTried };
+  if (!adultModalEl) {
+    adultModalEl = document.createElement('div');
+    adultModalEl.className = 'adult-modal';
+    const card = document.createElement('div');
+    card.className = 'adult-modal-card';
+    const title = document.createElement('p');
+    title.className = 'adult-modal-title';
+    const text = document.createElement('p');
+    text.className = 'adult-modal-text';
+    const actions = document.createElement('div');
+    actions.className = 'adult-modal-actions';
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'adult-modal-btn';
+    no.addEventListener('click', hideAdultWarning);
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.className = 'adult-modal-btn adult-modal-yes';
+    yes.addEventListener('click', confirmAdult);
+    actions.appendChild(no);
+    actions.appendChild(yes);
+    card.appendChild(title);
+    card.appendChild(text);
+    card.appendChild(actions);
+    adultModalEl.appendChild(card);
+    document.body.appendChild(adultModalEl);
+    adultModalEl._title = title;
+    adultModalEl._text = text;
+    adultEls = [no, yes];
+  }
+  adultModalEl._title.textContent = S('adultTitle');
+  adultModalEl._text.textContent = S('adultText');
+  adultEls[0].textContent = S('adultNo');
+  adultEls[1].textContent = S('adultYes');
+  adultModalEl.hidden = false;
+  setFocus('adult', 0); // Cancel first
+}
+function hideAdultWarning() {
+  if (adultModalEl) adultModalEl.hidden = true;
+  adultPending = null;
+  if (focusZone === 'adult') setFocus('grid', Math.max(0, Math.min(focusIndex, tileEls.length - 1)));
+}
+function confirmAdult() {
+  const pending = adultPending;
+  if (adultModalEl) adultModalEl.hidden = true;
+  adultPending = null;
+  adultConfirmed = true;
+  try { sessionStorage.setItem('msat_adult_ok', '1'); } catch (e) { /* private mode */ }
+  if (pending) play(pending.c, pending.keepTried);
+}
+
 function makeTile(c) {
   const li = document.createElement('li');
   const btn = document.createElement('button');
@@ -985,10 +1095,12 @@ function makeTile(c) {
   // Badge on its own small row under the category (اخبار/موزیک…),
   // aligned with the text start — never beside the name.
   const badge = qualityBadge(c);
-  if (badge) {
+  const aBadge = isAdultChannel(c) ? adultBadge() : null;
+  if (badge || aBadge) {
     const badgeRow = document.createElement('div');
     badgeRow.className = 'tile-badge-row';
-    badgeRow.appendChild(badge);
+    if (aBadge) badgeRow.appendChild(aBadge);
+    if (badge) badgeRow.appendChild(badge);
     body.appendChild(badgeRow);
   }
   const epg = document.createElement('div');
@@ -1230,7 +1342,7 @@ try {
 function pushHistory(c) {
   try {
     watchHistory = watchHistory.filter((x) => x.url !== c.url);
-    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, embed: c.embed || null, ts: Date.now() });
+    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, embed: c.embed || null, adult: isAdultChannel(c), ts: Date.now() });
     if (watchHistory.length > HIST_CAP) watchHistory.length = HIST_CAP;
     try { localStorage.setItem(HIST_KEY, JSON.stringify(watchHistory)); } catch (e) { /* storage unavailable */ }
     renderChips();
@@ -2005,6 +2117,7 @@ function cycleQuality() {
 }
 
 function play(c, keepTried) {
+  if (isAdultChannel(c) && !adultConfirmed) { showAdultWarning(c, keepTried); return; }
   const seq = ++playSeq;
   currentChannel = c;
   if (!keepTried) {

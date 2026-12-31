@@ -198,6 +198,10 @@ const I18N = {
     installIosStep3: 'دکمه‌ی Add رو بزن — آیکون Mahvareh Online میاد روی هوم‌اسکرین',
     installAndroidHint: 'برای نصب، از منوی مرورگر گزینه‌ی «Install app» رو بزن',
     installClose: 'باشه',
+    adultTitle: '🔞 هشدار ۱۸+',
+    adultText: 'این شبکه مخصوص بزرگسالانه و محتوای +۱۸ داره. فقط اگه ۱۸ سالت تموم شده ادامه بده.',
+    adultYes: '۱۸ سالمه، پخش کن',
+    adultNo: 'انصراف',
   },
   en: {
     brandTitle: 'Mahvareh Online',
@@ -303,6 +307,10 @@ const I18N = {
     installIosStep3: 'Tap Add — the Mahvareh Online icon appears on your home screen',
     installAndroidHint: 'To install, open the browser menu and choose “Install app”',
     installClose: 'Got it',
+    adultTitle: '🔞 18+ warning',
+    adultText: 'This channel is for adults only and contains 18+ content. Continue only if you are 18 or older.',
+    adultYes: 'I am 18+, play',
+    adultNo: 'Cancel',
   },
   zh: {
     brandTitle: '卫星在线',
@@ -408,6 +416,10 @@ const I18N = {
     installIosStep3: '点击“添加”——“Mahvareh Online”图标会出现在主屏幕上',
     installAndroidHint: '要安装，请打开浏览器菜单并选择“安装应用”',
     installClose: '知道了',
+    adultTitle: '🔞 18+ 警告',
+    adultText: '此频道仅限成人，包含 18+ 内容。仅当您已满 18 岁时继续。',
+    adultYes: '我已满 18 岁，播放',
+    adultNo: '取消',
   },
   ar: {
     brandTitle: 'البث الفضائي عبر الإنترنت',
@@ -513,6 +525,10 @@ const I18N = {
     installIosStep3: 'اضغط «إضافة» — ستظهر أيقونة «Mahvareh Online» على شاشتك الرئيسية',
     installAndroidHint: 'للتثبيت، افتح قائمة المتصفح واختر «تثبيت التطبيق»',
     installClose: 'حسنًا',
+    adultTitle: '🔞 تحذير +18',
+    adultText: 'هذه القناة للبالغين فقط وتحتوي على محتوى +18. تابع فقط إذا كان عمرك 18 عامًا أو أكثر.',
+    adultYes: 'عمري 18+، شغّل',
+    adultNo: 'إلغاء',
   },
   ru: {
     brandTitle: 'Спутник онлайн',
@@ -618,6 +634,10 @@ const I18N = {
     installIosStep3: 'Нажмите «Добавить» — значок «Mahvareh Online» появится на главном экране',
     installAndroidHint: 'Чтобы установить, откройте меню браузера и выберите «Установить приложение»',
     installClose: 'Понятно',
+    adultTitle: '🔞 Предупреждение 18+',
+    adultText: 'Этот канал только для взрослых и содержит контент 18+. Продолжайте, только если вам исполнилось 18 лет.',
+    adultYes: 'Мне есть 18, играть',
+    adultNo: 'Отмена',
   },
 };
 
@@ -1154,6 +1174,50 @@ function playIcon() {
 // Probed fas heights come from quality.json (merged in data.js via
 // setQualityMap); other feeds use the quality marker in the name.
 // Unknown quality -> null (no badge, never a guess).
+function adultBadge() {
+  const b = document.createElement('span');
+  b.className = 'adult-badge';
+  b.textContent = '18+';
+  b.setAttribute('aria-label', '18+');
+  return b;
+}
+
+// --- Adult (18+) gate (2026-12-31) ---
+// First adult playback of a session asks for an 18+ confirmation;
+// the answer is remembered for the session only (sessionStorage,
+// so closing the app asks again — a shared family phone/TV never
+// stays unlocked). Cancel plays nothing.
+let adultConfirmed = false;
+try { adultConfirmed = sessionStorage.getItem('msat_adult_ok') === '1'; } catch (e) { /* private mode */ }
+let adultPending = null;
+function showAdultWarning(c, keepTried) {
+  adultPending = { c, keepTried };
+  const modal = document.getElementById('adultModal');
+  if (!modal) { // no dialog in the shell: never play ungated
+    adultPending = null;
+    return;
+  }
+  document.getElementById('adultModalTitle').textContent = S('adultTitle');
+  document.getElementById('adultModalText').textContent = S('adultText');
+  document.getElementById('adultModalYes').textContent = S('adultYes');
+  document.getElementById('adultModalNo').textContent = S('adultNo');
+  modal.hidden = false;
+  const no = document.getElementById('adultModalNo');
+  if (no && no.focus) no.focus(); // safe default: Cancel focused
+}
+function hideAdultWarning() {
+  const modal = document.getElementById('adultModal');
+  if (modal) modal.hidden = true;
+  adultPending = null;
+}
+function confirmAdult() {
+  const pending = adultPending;
+  hideAdultWarning();
+  adultConfirmed = true;
+  try { sessionStorage.setItem('msat_adult_ok', '1'); } catch (e) { /* private mode */ }
+  if (pending) play(pending.c, pending.keepTried);
+}
+
 function qualityBadge(c) {
   const q = channelQuality(c);
   if (!q) return null;
@@ -1197,6 +1261,7 @@ function appendRows(rows) {
     nameRow.appendChild(name);
     const badge = qualityBadge(c);
     if (badge) nameRow.appendChild(badge);
+    if (isAdultChannel(c)) nameRow.appendChild(adultBadge());
     const group = document.createElement('div');
     group.className = 'item-group';
     group.textContent = c.group || '';
@@ -1439,7 +1504,7 @@ try {
 function pushHistory(c) {
   try {
     watchHistory = watchHistory.filter((x) => x.url !== c.url);
-    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, embed: c.embed || null, ts: Date.now() });
+    watchHistory.unshift({ id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, tvgId: c.tvgId || null, embed: c.embed || null, adult: isAdultChannel(c), ts: Date.now() });
     if (watchHistory.length > HIST_CAP) watchHistory.length = HIST_CAP;
     try { localStorage.setItem(HIST_KEY, JSON.stringify(watchHistory)); } catch (e) { /* storage unavailable */ }
     renderContinue();
@@ -3039,7 +3104,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=58', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=59', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3068,7 +3133,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=58', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=59', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -5728,6 +5793,7 @@ function cycleQuality() {
 }
 
 function play(c, keepTried) {
+  if (isAdultChannel(c) && !adultConfirmed) { showAdultWarning(c, keepTried); return; }
   const seq = ++playSeq;
   // A new channel ends any in-progress recording (its part is downloaded).
   if (recIsActive()) stopRecording('change');
@@ -5932,7 +5998,7 @@ async function tryAlternate() {
 
 function toggleFav(c) {
   if (favorites.has(c.id)) favorites.delete(c.id);
-  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null });
+  else favorites.set(c.id, { id: c.id, feed: c.feed, name: c.name, logo: c.logo || '', group: c.group || '', url: c.url, embed: c.embed || null, adult: isAdultChannel(c) });
   if (currentChannel && currentChannel.id === c.id) {
     favBtn.classList.toggle('fav', favorites.has(c.id));
   }
@@ -6078,6 +6144,10 @@ const installModalTitle = document.getElementById('installModalTitle');
 const installModalSteps = document.getElementById('installModalSteps');
 const installModalNote = document.getElementById('installModalNote');
 const installModalClose = document.getElementById('installModalClose');
+const adultModalYes = document.getElementById('adultModalYes');
+const adultModalNo = document.getElementById('adultModalNo');
+if (adultModalYes) adultModalYes.addEventListener('click', confirmAdult);
+if (adultModalNo) adultModalNo.addEventListener('click', hideAdultWarning);
 function showInstallModal(title, steps, note) {
   if (!installModal) return;
   installModalTitle.textContent = title;

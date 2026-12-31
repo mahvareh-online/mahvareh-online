@@ -24,7 +24,7 @@ function check(name, cond, extra = '') {
 
 const dataSrc = readFileSync(join(STATIC, 'data.js'), 'utf-8');
 const appSrc = readFileSync(join(STATIC, 'app.js'), 'utf-8');
-const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds,parseNameQuality,qualityBadgeLabel,channelQuality,setQualityMap,displayChannelName};')();
+const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds,parseNameQuality,qualityBadgeLabel,channelQuality,setQualityMap,displayChannelName,ADULT_BY_FEED,ADULT_URLS,isAdultChannel};')();
 
 // --- data integrity ---
 check('FEEDS: 195 feeds', Object.keys(D.FEEDS).length === 195, String(Object.keys(D.FEEDS).length));
@@ -187,7 +187,8 @@ check('app.js: no other event is sent',
   && !appSrc.includes("sendEvent('report'") && !appSrc.includes("sendEvent('play_failed'"));
 check('app.js: user id is persistent per browser (localStorage, not sessionStorage)',
   appSrc.includes('msat_user') && appSrc.includes('localStorage')
-  && !appSrc.includes('msat_session') && !appSrc.includes('sessionStorage'));
+  && !appSrc.includes('msat_session')
+  && (appSrc.match(/sessionStorage\./g) || []).length === (appSrc.match(/sessionStorage\.(get|set)Item\('msat_adult_ok'/g) || []).length);
 {
   const fnBody = appSrc.slice(appSrc.indexOf('function sendEvent'), appSrc.indexOf('function sendEvent') + 900);
   check('app.js: sendEvent payload has no query text', !fnBody.includes('query'));
@@ -626,7 +627,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v58-show-source', swSrc.includes("CACHE = 'mahvareh-v58-show-source'"));
+  check('PWA: sw cache bumped to mahvareh-v59-adult-gate', swSrc.includes("CACHE = 'mahvareh-v59-adult-gate'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -885,7 +886,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && embedRows[0].name === 'Test TV');
   const embedFeed = D.buildFeedRows('us', { us: '#EXTM3U\n#EXTINF:-1 embed-url="https://example.com/player",Test TV\nhttps://example.com/x.m3u8\n' });
   check('embed: buildFeedRows carries embed onto the row',
-    embedFeed.length === 1 && embedFeed[0].embed === 'https://example.com/player');
+    embedFeed.some((r) => r.name === 'Test TV' && r.embed === 'https://example.com/player'));
   check('embed: no current fas/darknama row carries an embed URL',
     !darknamaRows.some((r) => r.embed) && !darknamaAltRows.some((r) => r.embed));
   check('embed: iframe mechanism in phone+tv shells and players',
@@ -1484,6 +1485,48 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     check('subv2fix: download parallelism capped at 2', maxActive === 2,
       'maxActive=' + maxActive);
   }
+}
+
+
+// --- Adult (18+) channels (2026-12-31): inside country feeds, no
+// separate adult category, marked for the play() warning gate ---
+{
+  check('adult: no separate adult/xxx feed', !D.FEEDS.adult && !D.FEEDS.xxx);
+  const counts = Object.fromEntries(Object.entries(D.ADULT_BY_FEED).map(([k, v]) => [k, v.length]));
+  check('adult: counts us20 ca1 ru1 mx2 ae1 jp2',
+    counts.us === 20 && counts.ca === 1 && counts.ru === 1 && counts.mx === 2 && counts.ae === 1 && counts.jp === 2,
+    JSON.stringify(counts));
+  check('adult: every feed key is a real country feed',
+    Object.keys(D.ADULT_BY_FEED).every((k) => D.FEEDS[k] && D.FEEDS[k].url));
+  check('adult: cap 20 per country',
+    Object.values(D.ADULT_BY_FEED).every((v) => v.length <= 20));
+  check('adult: all https, no dup urls',
+    [...D.ADULT_URLS].every((u) => u.startsWith('https://'))
+    && D.ADULT_URLS.size === Object.values(D.ADULT_BY_FEED).flat().length);
+  const usRows = D.buildFeedRows('us', { us: '#EXTM3U\n#EXTINF:-1,Regular TV\nhttps://example.com/reg.m3u8\n' });
+  const usAdult = usRows.filter((r) => r.adult);
+  check('adult: us feed rows carry adult:true + 18+ group',
+    usAdult.length === 20 && usAdult.every((r) => r.feed === 'us' && r.group.includes('18+')));
+  check('adult: regular row not marked',
+    usRows.find((r) => r.name === 'Regular TV').adult === false);
+  const ruRows = D.buildFeedRows('ru', { ru: '#EXTM3U\n' });
+  check('adult: ru feed has the Russian row', ruRows.length === 1 && ruRows[0].adult === true);
+  const fasRows = D.buildFeedRows('fas', {});
+  check('adult: none in the Iran feed', fasRows.every((r) => !r.adult));
+  check('adult: isAdultChannel by flag and by snapshot url',
+    D.isAdultChannel({ adult: true, url: 'https://x/y.m3u8' })
+    && D.isAdultChannel({ url: 'https://cdn.adultiptv.net/milf.m3u8' })
+    && !D.isAdultChannel({ url: 'https://example.com/reg.m3u8' })
+    && !D.isAdultChannel(null));
+  check('adult: gate wired in phone app (5 languages + session)',
+    (appSrc.match(/adultTitle:/g) || []).length === 5
+    && appSrc.includes('isAdultChannel(c) && !adultConfirmed')
+    && appSrc.includes("sessionStorage.setItem('msat_adult_ok'"));
+  const tvSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  check('adult: gate wired in TV app (5 languages + remote zone)',
+    (tvSrc.match(/adultTitle:/g) || []).length === 5
+    && tvSrc.includes('isAdultChannel(c) && !adultConfirmed')
+    && tvSrc.includes("setFocus('adult', 0)"));
 }
 
 

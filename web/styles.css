@@ -282,3 +282,8 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
 .sponsor-pill { flex: 0 0 auto; font-size: 10px; font-weight: 800; line-height: 1; color: #f5c542; border: 1px solid rgba(245,197,66,.55); border-radius: 999px; padding: 3px 8px; }
 .sponsor-text { white-space: normal; text-align: justify; text-align-last: start; }
 .sponsor-icon svg { width: 22px; height: 22px; margin-inline-start: 0; }
+
+/* Adult (18+) badge + warning dialog actions (2026-12-31). */
+.adult-badge { background: #c00; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 800; direction: ltr; unicode-bidi: isolate; }
+.adult-modal-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.adult-modal-no { background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 10px 24px; font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
