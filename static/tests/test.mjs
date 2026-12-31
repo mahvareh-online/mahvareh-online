@@ -627,7 +627,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v62-fullscreen', swSrc.includes("CACHE = 'mahvareh-v62-fullscreen'"));
+  check('PWA: sw cache bumped to mahvareh-v63-webos-catchup-cast', swSrc.includes("CACHE = 'mahvareh-v63-webos-catchup-cast'"));
   // Desktop fullscreen (2026-12-31 report: icon dead on computer):
   // real fullscreen targets the player box so the exit button +
   // subtitle overlay stay inside it, each attempt is timeout-raced
@@ -710,9 +710,9 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('icon-only: no btn-label except record timer, badges + toast present',
     (idxHtml34.match(/class="btn-label"/g) || []).length === 1
     && idxHtml34.includes('id="recBtn"') && idxHtml34.indexOf('class="btn-label"') > idxHtml34.indexOf('id="recBtn"')
-    && (idxHtml34.match(/class="btn-badge"/g) || []).length === 2
+    && (idxHtml34.match(/class="btn-badge"/g) || []).length === 3
     && !tvIdxHtml.includes('class="btn-label"')
-    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 1
+    && (tvIdxHtml.match(/class="btn-badge"/g) || []).length === 2
     && idxHtml34.includes('id="qualityToast"')
     && appSrc.includes('showQualityToast') && appSrc.includes('function setBtnName'));
   check('PWA: rec scripts in sw shell precache',
@@ -966,7 +966,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('android live-load: localStorage migration keys', ['msat_favs_v1','msat_history_v1','msat_lang','msat_user'].every((k) => patch.includes(k)));
   check('android live-load: back+fullscreen preserved', patch.includes('__mahvarehHandleBack') && patch.includes('onShowCustomView'));
   check('android live-load: allowNavigation live host', capCfg.includes("allowNavigation: ['mahvareh-online.github.io']"));
-  check('android version 1.0.1 code 2', patch.includes('versionCode 2') && patch.includes('versionName "1.0.1"'));
+  check('android version 1.0.2 code 3', patch.includes('versionCode 3') && patch.includes('versionName "1.0.2"'));
   // 2026-12-24: blob downloads die in Android WebView — native bridge.
   check('android rec save: JS bridge installed', patch.includes('addJavascriptInterface(new RecordingBridge(), "MahvarehNative")'));
   check('android rec save: MediaStore Downloads + legacy permission', patch.includes('MediaStore.Downloads') && patch.includes('WRITE_EXTERNAL_STORAGE') && patch.includes('Mahvareh Online'));
@@ -1629,6 +1629,83 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('adult order: search wired the same on phone + TV',
     appSrc.includes('orderAdultNearEnd(matches, SEARCH_CAP)')
     && tvSrc.includes('orderAdultNearEnd(matches, SEARCH_CAP)'));
+}
+
+
+
+// --- 2026-12-31: LG webOS compat + catchup + DLNA cast ---
+{
+  const tvSrc2 = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvHtml2 = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  const tvCss2 = readFileSync(join(STATIC, 'tv', 'styles.css'), 'utf-8');
+  const compatJs = readFileSync(join(STATIC, 'tv', 'compat.js'), 'utf-8');
+  const compatCss = readFileSync(join(STATIC, 'tv', 'compat.css'), 'utf-8');
+  const patchSrc = readFileSync(join(STATIC, '..', 'android-app', 'scripts', 'patch-android.mjs'), 'utf-8');
+
+  // webOS: compat loads before data/app, hls.js is lazy, LG UA
+  // forces native HLS, remote keyCodes mapped (461 back, media).
+  check('webos: compat.js+css load before data.js/app.js',
+    tvHtml2.indexOf('compat.css') < tvHtml2.indexOf('styles.css')
+    && tvHtml2.indexOf('src="compat.js') < tvHtml2.indexOf('src="../data.js')
+    && !tvHtml2.includes('<script src="../hls.min.js">'));
+  check('webos: LG UA forces native HLS, hls.js lazy-loaded',
+    tvSrc2.includes('IS_WEBOS') && tvSrc2.includes('loadHlsJs')
+    && tvSrc2.includes("s.src = '../hls.min.js'"));
+  check('webos: remote keyCodes 461/10009/media/color mapped',
+    tvSrc2.includes('kc === 461') && tvSrc2.includes('kc === 10009')
+    && tvSrc2.includes('kc === 415') && tvSrc2.includes('kc === 412')
+    && tvSrc2.includes("'MediaRewind'"));
+  check('webos: compat polyfills fetch/AbortController/play-promise',
+    compatJs.includes('window.fetch') && compatJs.includes('AbortController')
+    && compatJs.includes('HTMLMediaElement.prototype.play')
+    && !/=>|const |let |`/.test(compatJs.replace(/\/\/[^\n]*/g, '')));
+  check('webos: compat.css has concrete colors + grid fallback',
+    compatCss.includes('body { background: #0d0d0f')
+    && compatCss.includes('@supports not (display: grid)'));
+  check('webos: tv styles have no flex gap / inset shorthand',
+    !/^\s*gap\s*:/m.test(tvCss2) && !/^\s*inset\s*:/m.test(tvCss2)
+    && !/[{;]\s*gap\s*:/.test(tvCss2) && !/[{;]\s*inset\s*:/.test(tvCss2));
+
+  // Catchup: window parsing on both players (extract + run).
+  for (const [label, src] of [['phone', appSrc], ['tv', tvSrc2]]) {
+    const m = /function parsePlaylistWindow\(text\) \{[\s\S]*?\n\}/.exec(src);
+    check('catchup ' + label + ': parsePlaylistWindow present', !!m);
+    if (m) {
+      const fn = new Function(m[0] + '; return parsePlaylistWindow;')();
+      const media = '#EXTM3U\n#EXT-X-PLAYLIST-TYPE:EVENT\n'
+        + Array.from({ length: 360 }, () => '#EXTINF:10,\nseg.ts').join('\n');
+      const info = fn(media);
+      check('catchup ' + label + ': 360x10s window = 3600s EVENT',
+        info.windowSec === 3600 && info.segments === 360
+        && info.playlistType === 'EVENT');
+      const live = '#EXTM3U\n' + Array.from({ length: 6 },
+        () => '#EXTINF:6,\nseg.ts').join('\n');
+      check('catchup ' + label + ': 36s live window stays unsupported',
+        fn(live).windowSec === 36 && fn(live).windowSec < 1800);
+    }
+    check('catchup ' + label + ': probe + seek + offsets wired',
+      src.includes('probeCatchup(masterUrl, seq, text)')
+      && src.includes('function seekToOffset')
+      && src.includes('CATCHUP_OFFSETS = [1800, 3600, 7200, 14400, 21600]'));
+  }
+  // parseM3u keeps catchup attrs.
+  const rows = D.parseM3u('#EXTM3U\n#EXTINF:-1 catchup="default" '
+    + 'catchup-source="https://x/live.m3u8?utc={utc}" catchup-days="2",Ch\n'
+    + 'https://x/live.m3u8\n');
+  check('catchup: parseM3u keeps catchup attrs',
+    rows.length === 1 && rows[0].catchup === 'default'
+    && rows[0].catchupSource.includes('{utc}')
+    && rows[0].catchupDays === '2');
+
+  // DLNA: native bridge + phone UI, hidden without bridge.
+  check('dlna: native SSDP + AVTransport in android patch',
+    patchSrc.includes('dlnaDiscover') && patchSrc.includes('239.255.255.250')
+    && patchSrc.includes('SetAVTransportURI')
+    && patchSrc.includes('CHANGE_WIFI_MULTICAST_STATE'));
+  check('dlna: phone UI gated on native bridge, no-subtitle note',
+    appSrc.includes('castSupported()')
+    && appSrc.includes('window.__mahvarehDlnaResult')
+    && appSrc.includes('زیرنویس روی تلویزیون نمیاد'));
 }
 
 

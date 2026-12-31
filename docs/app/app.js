@@ -122,6 +122,18 @@ const I18N = {
     fsEnter: 'تمام صفحه',
     fsExit: 'خروج از تمام صفحه',
     qualityAuto: 'خودکار',
+    catchupLabel: 'بازپخش',
+    catchupLive: 'زنده',
+    catchupAgo: '{t} پیش',
+    catchupMin: 'دقیقه',
+    catchupHour: 'ساعت',
+    castLabel: 'ارسال به تلویزیون',
+    castSearching: 'در حال جستجوی تلویزیون…',
+    castNone: 'تلویزیونی پیدا نشد — مطمئن شو گوشی و تلویزیون روی یک وای‌فای‌ان و تلویزیون روشنه.',
+    castNote: 'زیرنویس روی تلویزیون نمیاد؛ فقط خود شبکه پخش می‌شه.',
+    castStop: 'قطع ارسال',
+    castPlaying: 'در حال پخش روی تلویزیون: ',
+    castFail: 'ارسال نشد — تلویزیون جواب نداد. دوباره امتحان کن.',
     continueTitle: 'ادامه‌ی تماشا',
     audioOnly: 'فقط صدا',
     pipLabel: 'تصویر در تصویر',
@@ -231,6 +243,18 @@ const I18N = {
     fsEnter: 'Fullscreen',
     fsExit: 'Exit fullscreen',
     qualityAuto: 'Auto',
+    catchupLabel: 'Catch-up',
+    catchupLive: 'Live',
+    catchupAgo: '{t} ago',
+    catchupMin: 'min',
+    catchupHour: 'h',
+    castLabel: 'Send to TV',
+    castSearching: 'Searching for TVs…',
+    castNone: 'No TV found — make sure phone and TV are on the same Wi-Fi and the TV is on.',
+    castNote: 'Subtitles do not go to the TV; only the channel itself plays.',
+    castStop: 'Stop casting',
+    castPlaying: 'Playing on TV: ',
+    castFail: 'Cast failed — the TV did not answer. Try again.',
     continueTitle: 'Continue watching',
     audioOnly: 'Audio only',
     pipLabel: 'Picture in picture',
@@ -340,6 +364,18 @@ const I18N = {
     fsEnter: '全屏',
     fsExit: '退出全屏',
     qualityAuto: '自动',
+    catchupLabel: '回看',
+    catchupLive: '直播',
+    catchupAgo: '{t}前',
+    catchupMin: '分钟',
+    catchupHour: '小时',
+    castLabel: '投屏到电视',
+    castSearching: '正在搜索电视…',
+    castNone: '未找到电视——请确认手机和电视在同一 Wi-Fi 且电视已开机。',
+    castNote: '字幕不会投到电视，只播放频道本身。',
+    castStop: '停止投屏',
+    castPlaying: '正在电视上播放：',
+    castFail: '投屏失败——电视无响应，请重试。',
     continueTitle: '继续观看',
     audioOnly: '仅音频',
     pipLabel: '画中画',
@@ -449,6 +485,18 @@ const I18N = {
     fsEnter: 'ملء الشاشة',
     fsExit: 'الخروج من ملء الشاشة',
     qualityAuto: 'تلقائي',
+    catchupLabel: 'إعادة',
+    catchupLive: 'مباشر',
+    catchupAgo: 'قبل {t}',
+    catchupMin: 'دقيقة',
+    catchupHour: 'ساعة',
+    castLabel: 'إرسال إلى التلفاز',
+    castSearching: 'جارٍ البحث عن تلفاز…',
+    castNone: 'لم يتم العثور على تلفاز — تأكد أن الهاتف والتلفاز على نفس الواي فاي وأن التلفاز يعمل.',
+    castNote: 'الترجمة لا تصل إلى التلفاز؛ تُعرض القناة فقط.',
+    castStop: 'إيقاف الإرسال',
+    castPlaying: 'يُعرض على التلفاز: ',
+    castFail: 'فشل الإرسال — التلفاز لم يرد. حاول مجدداً.',
     continueTitle: 'متابعة المشاهدة',
     audioOnly: 'الصوت فقط',
     pipLabel: 'صورة داخل صورة',
@@ -558,6 +606,18 @@ const I18N = {
     fsEnter: 'На весь экран',
     fsExit: 'Выйти из полноэкранного режима',
     qualityAuto: 'Авто',
+    catchupLabel: 'Архив',
+    catchupLive: 'Прямой эфир',
+    catchupAgo: '{t} назад',
+    catchupMin: 'мин',
+    catchupHour: 'ч',
+    castLabel: 'Отправить на ТВ',
+    castSearching: 'Поиск телевизоров…',
+    castNone: 'ТВ не найден — проверьте, что телефон и ТВ в одной Wi-Fi сети и ТВ включён.',
+    castNote: 'Субтитры на ТВ не передаются; играет только сам канал.',
+    castStop: 'Остановить',
+    castPlaying: 'Играет на ТВ: ',
+    castFail: 'Не удалось — ТВ не ответил. Попробуйте ещё раз.',
     continueTitle: 'Продолжить просмотр',
     audioOnly: 'Только звук',
     pipLabel: 'Картинка в картинке',
@@ -709,6 +769,14 @@ const subEngineSelect = document.getElementById('subEngineSelect');
 const subTargetSelect = document.getElementById('subTargetSelect');
 const subPreloadBtn = document.getElementById('subPreloadBtn');
 const vlcBtn = document.getElementById('vlcBtn');
+const catchupBtn = document.getElementById('catchupBtn');
+const catchupRow = document.getElementById('catchupRow');
+const castBtn = document.getElementById('castBtn');
+const castPanel = document.getElementById('castPanel');
+const castTitleEl = document.getElementById('castTitle');
+const castListEl = document.getElementById('castList');
+const castNoteEl = document.getElementById('castNote');
+const castStopBtn = document.getElementById('castStopBtn');
 const embedFrame = document.getElementById('embedFrame');
 const subtitleOverlay = document.getElementById('subtitleOverlay');
 const subtitleTextEl = document.getElementById('subtitleText');
@@ -1169,6 +1237,8 @@ function applyLang(l) {
   renderSubtitleSettings();
   if (continueTitleEl) continueTitleEl.textContent = S('continueTitle');
   updateSleepBtn();
+  updateCatchupBtn();
+  updateCastBtn();
   searchEl.placeholder = S('searchPh');
   searchEl.setAttribute('aria-label', S('searchPh'));
   emptyEl.textContent = S('empty');
@@ -3157,7 +3227,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=62', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=63', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3186,7 +3256,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=62', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=63', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -5585,6 +5655,7 @@ function parseMasterPlaylist(text, masterUrl) {
 async function fetchQualityLevels(masterUrl, seq) {
   qualityLevels = [];
   qualitySel = 0;
+  resetCatchup();
   audioRenditions = [];
   try {
     const ctrl = new AbortController();
@@ -5598,6 +5669,7 @@ async function fetchQualityLevels(masterUrl, seq) {
     if (!res || !res.ok) return;
     const text = await res.text();
     if (seq !== playSeq) return; // stale: the user already switched channel
+    probeCatchup(masterUrl, seq, text);
     qualityLevels = parseMasterPlaylist(text, masterUrl);
     audioRenditions = parseAudioRenditions(text, masterUrl);
   } catch (e) {
@@ -5605,6 +5677,337 @@ async function fetchQualityLevels(masterUrl, seq) {
     audioRenditions = [];
   }
   if (seq === playSeq) updateQualityBtn();
+}
+
+// --- Catchup / بازپخش (2026-12-31) ---
+// Some channels' HLS playlists carry a long DVR window (the
+// playlist lists hours of segments — EXT-X-PLAYLIST-TYPE:EVENT or
+// just a big sliding window), so the viewer can seek back hours
+// with no server help. Others mark catchup in the m3u row
+// (catchup-source URL template). We probe the real playlist after
+// play() starts and only show the catchup control when the
+// window is at least 30 minutes — most channels have a 1-3
+// minute window and honestly get no button. Seeking uses the
+// media element's seekable range (works on hls.js AND native
+// HLS: LG webOS / iOS included); template channels reload with
+// the constructed catchup URL instead.
+const CATCHUP_MIN_WINDOW = 1800; // 30 min
+const CATCHUP_OFFSETS = [1800, 3600, 7200, 14400, 21600];
+let catchupWindow = 0;   // seconds we can go back (0 = unsupported)
+let catchupOffset = 0;   // current offset from live (0 = live)
+let catchupBaseUrl = ''; // stream URL probed for this channel
+let catchupTemplate = ''; // catchup-source template, if the row had one
+
+function parsePlaylistWindow(text) {
+  // Sum of EXTINF durations = how far back the playlist reaches.
+  let total = 0;
+  let segments = 0;
+  let playlistType = '';
+  const lines = String(text || '').split('\n');
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.startsWith('#EXTINF:')) {
+      const d = parseFloat(line.slice(8));
+      if (d > 0) { total += d; segments++; }
+    } else if (line.startsWith('#EXT-X-PLAYLIST-TYPE:')) {
+      playlistType = line.slice(21).trim();
+    }
+  }
+  return { windowSec: Math.floor(total), segments, playlistType };
+}
+
+function catchupOffsets() {
+  // Offsets that fit inside the probed window (keep 2 min of
+  // headroom so the target is never exactly at the window edge,
+  // which slides forward while the user decides).
+  return CATCHUP_OFFSETS.filter((o) => o <= catchupWindow - 120);
+}
+
+function catchupOffsetLabel(offset) {
+  if (!offset) return S('catchupLive');
+  if (offset < 3600) return num(Math.round(offset / 60)) + ' ' + S('catchupMin');
+  const h = offset / 3600;
+  return num(Number.isInteger(h) ? h : h.toFixed(1)) + ' ' + S('catchupHour');
+}
+
+function resetCatchup() {
+  catchupWindow = 0;
+  catchupOffset = 0;
+  catchupBaseUrl = '';
+  catchupTemplate = '';
+  updateCatchupBtn();
+}
+
+// Probe the channel's playlist for a DVR window. Called from
+// fetchQualityLevels with the master text already in hand: a
+// media playlist is parsed directly; a master playlist's lowest
+// variant is fetched (window is the same across variants, the
+// lowest is the cheapest to ask). A catchup-source template on
+// the channel row counts as support without a probe.
+async function probeCatchup(masterUrl, seq, masterText) {
+  catchupBaseUrl = masterUrl;
+  const ch = currentChannel;
+  if (ch && ch.catchupSource && /\{(utc|start|end|offset|timestamp)\}|\$\{(start|end|offset)\}/.test(ch.catchupSource)) {
+    catchupTemplate = ch.catchupSource;
+    const days = parseFloat(ch.catchupDays);
+    catchupWindow = days > 0 ? Math.floor(days * 86400) : 21600;
+    if (seq === playSeq) updateCatchupBtn();
+    return;
+  }
+  try {
+    let info = parsePlaylistWindow(masterText);
+    if (!info.segments) {
+      const variants = parseMasterPlaylist(masterText, masterUrl);
+      if (!variants.length) return;
+      const variantUrl = variants[variants.length - 1].url;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      let res;
+      try {
+        res = await fetch(variantUrl, { signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!res || !res.ok || seq !== playSeq) return;
+      info = parsePlaylistWindow(await res.text());
+    }
+    if (seq !== playSeq) return;
+    catchupWindow = info.windowSec >= CATCHUP_MIN_WINDOW ? info.windowSec : 0;
+  } catch (e) {
+    catchupWindow = 0;
+  }
+  if (seq === playSeq) updateCatchupBtn();
+}
+
+function buildCatchupUrl(template, offset) {
+  const now = Math.floor(Date.now() / 1000);
+  const start = now - offset;
+  return template
+    .replace(/\$\{start\}|\{start\}|\{utc\}|\{timestamp\}/g, String(start))
+    .replace(/\$\{end\}|\{end\}/g, String(now))
+    .replace(/\$\{offset\}|\{offset\}/g, String(offset))
+    .replace(/\{duration\}/g, String(offset));
+}
+
+// Seek inside the DVR window. Returns true when the seek was
+// applied. The live edge is seekable.end; hls.js and native HLS
+// both expose the full playlist window there once the manifest
+// is parsed. If the element does not know its seekable range
+// yet, say so honestly instead of pretending.
+function seekToOffset(offset) {
+  if (!currentChannel) return false;
+  if (catchupTemplate) {
+    catchupOffset = offset;
+    updateCatchupBtn();
+    if (!offset) { reloadCatchupLive(); return true; }
+    setCatchupStatus(S('catchupLabel') + ': '
+      + S('catchupAgo').replace('{t}', catchupOffsetLabel(offset)));
+    resetPlayer();
+    loadStream(buildCatchupUrl(catchupTemplate, offset), playSeq);
+    return true;
+  }
+  let start = null;
+  let end = null;
+  try {
+    if (video.seekable && video.seekable.length) {
+      start = video.seekable.start(0);
+      end = video.seekable.end(video.seekable.length - 1);
+    }
+  } catch (e) { /* seekable unavailable */ }
+  if (end === null || !isFinite(end)) {
+    setCatchupStatus(S('playing'));
+    return false;
+  }
+  const target = offset === 0 ? end - 2 : Math.max(start + 1, end - offset);
+  try { video.currentTime = target; } catch (e) { return false; }
+  catchupOffset = offset;
+  updateCatchupBtn();
+  try { video.play().catch(() => {}); } catch (e) { /* stub */ }
+  setCatchupStatus(offset === 0
+    ? S('catchupLive')
+    : S('catchupLabel') + ': '
+      + S('catchupAgo').replace('{t}', catchupOffsetLabel(offset)));
+  return true;
+}
+
+// Remote rewind/fast-forward and ± jumps: move relative to the
+// current position, clamped to the seekable window. Keeps
+// catchupOffset roughly in sync for the badge.
+function seekBy(deltaSec) {
+  let start = null;
+  let end = null;
+  try {
+    if (video.seekable && video.seekable.length) {
+      start = video.seekable.start(0);
+      end = video.seekable.end(video.seekable.length - 1);
+    }
+  } catch (e) { /* seekable unavailable */ }
+  if (end === null || !isFinite(end)) return false;
+  const target = Math.max(start + 1, Math.min(end - 1, (video.currentTime || end) + deltaSec));
+  try { video.currentTime = target; } catch (e) { return false; }
+  catchupOffset = Math.max(0, Math.round(end - target));
+  if (catchupOffset < 60) catchupOffset = 0;
+  updateCatchupBtn();
+  return true;
+}
+
+
+
+
+// Phone catchup UI: icon button (badge = current offset) toggling
+// a chip row [زنده] [-۳۰ دقیقه] [-۱ ساعت] … filtered to the
+// probed window. Hidden entirely when the channel has no DVR
+// window — no dead button, no fake promise.
+function setCatchupStatus(msg) { setStatus(msg); }
+function reloadCatchupLive() {
+  setStatus(S('catchupLive'));
+  resetPlayer();
+  loadStream(catchupBaseUrl || (currentChannel && currentChannel.url), playSeq);
+}
+function updateCatchupBtn() {
+  if (!catchupBtn) return;
+  const offsets = catchupOffsets();
+  catchupBtn.hidden = offsets.length === 0;
+  if (!offsets.length && catchupRow) catchupRow.hidden = true;
+  setBtnBadge(catchupBtn, catchupOffset ? catchupOffsetLabel(catchupOffset) : '');
+  setBtnName(catchupBtn, S('catchupLabel')
+    + (catchupOffset ? ': ' + S('catchupAgo').replace('{t}', catchupOffsetLabel(catchupOffset)) : ''));
+  if (catchupRow && !catchupRow.hidden) renderCatchupRow();
+}
+function renderCatchupRow() {
+  if (!catchupRow) return;
+  catchupRow.innerHTML = '';
+  const mk = (offset) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'catchup-chip' + (catchupOffset === offset ? ' active' : '');
+    b.textContent = offset === 0
+      ? S('catchupLive')
+      : S('catchupAgo').replace('{t}', catchupOffsetLabel(offset));
+    b.addEventListener('click', () => { seekToOffset(offset); });
+    catchupRow.appendChild(b);
+  };
+  mk(0);
+  for (const o of catchupOffsets()) mk(o);
+}
+if (catchupBtn) {
+  catchupBtn.addEventListener('click', () => {
+    if (!catchupRow) return;
+    catchupRow.hidden = !catchupRow.hidden;
+    if (!catchupRow.hidden) renderCatchupRow();
+  });
+}
+
+// --- DLNA cast (Android app only, 2026-12-31) ---
+// The native bridge (MahvarehNative.dlnaDiscover/dlnaCast/
+// dlnaStop, in the Android patch) discovers DLNA renderers on
+// the LAN via SSDP and sends the stream URL with
+// SetAVTransportURI+Play. On web/iOS the bridge does not exist
+// and the button stays hidden — browsers cannot do SSDP.
+// Results come back through window.__mahvarehDlnaResult(json).
+// Subtitles do NOT go to the TV (the TV fetches the raw stream
+// itself); the panel says so plainly.
+let castDevices = [];
+let castActiveId = null;
+function castSupported() {
+  return typeof window !== 'undefined' && !!window.MahvarehNative
+    && typeof window.MahvarehNative.dlnaDiscover === 'function';
+}
+function updateCastBtn() {
+  if (!castBtn) return;
+  castBtn.hidden = !castSupported() || !currentChannel
+    || !!channelEmbedUrl(currentChannel);
+  setBtnName(castBtn, S('castLabel'));
+}
+function renderCastPanel(state) {
+  if (!castPanel) return;
+  castPanel.hidden = false;
+  if (castTitleEl) castTitleEl.textContent = S('castLabel');
+  if (castNoteEl) castNoteEl.textContent = S('castNote');
+  if (castStopBtn) {
+    castStopBtn.hidden = castActiveId === null;
+    castStopBtn.textContent = S('castStop');
+  }
+  if (!castListEl) return;
+  castListEl.innerHTML = '';
+  if (state === 'searching') {
+    const p = document.createElement('p');
+    p.className = 'cast-empty';
+    p.textContent = S('castSearching');
+    castListEl.appendChild(p);
+    return;
+  }
+  if (!castDevices.length) {
+    const p = document.createElement('p');
+    p.className = 'cast-empty';
+    p.textContent = S('castNone');
+    castListEl.appendChild(p);
+    return;
+  }
+  for (const d of castDevices) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cast-device' + (castActiveId === d.id ? ' active' : '');
+    b.textContent = d.name || ('TV ' + (d.id + 1));
+    b.addEventListener('click', () => startCast(d));
+    castListEl.appendChild(b);
+  }
+}
+function startCast(device) {
+  if (!currentChannel || !castSupported()) return;
+  // The TV fetches the stream itself: send the channel's real
+  // URL (never the proxy wrapper, never a blob). A chosen quality
+  // variant is fine to send as-is.
+  let url = currentChannel.url;
+  if (!proxyMode && currentStreamUrl && currentStreamUrl !== url
+      && currentStreamUrl.toLowerCase().includes('.m3u8')) {
+    url = currentStreamUrl;
+  }
+  try {
+    window.MahvarehNative.dlnaCast(device.id, url, currentChannel.name || '');
+  } catch (e) { setStatus(S('castFail'), true); }
+}
+if (typeof window !== 'undefined') {
+  window.__mahvarehDlnaResult = function (json) {
+    let msg = null;
+    try { msg = JSON.parse(json); } catch (e) { return; }
+    if (!msg) return;
+    if (msg.type === 'devices') {
+      castDevices = Array.isArray(msg.devices) ? msg.devices : [];
+      renderCastPanel('done');
+    } else if (msg.type === 'cast') {
+      if (msg.ok) {
+        castActiveId = msg.id;
+        const d = castDevices.find((x) => x.id === msg.id);
+        setStatus(S('castPlaying') + (d ? d.name : 'TV'));
+        try { video.pause(); } catch (e) { /* already paused */ }
+        renderCastPanel('done');
+      } else {
+        setStatus(S('castFail'), true);
+      }
+    } else if (msg.type === 'stopped') {
+      castActiveId = null;
+      renderCastPanel('done');
+    }
+  };
+}
+if (castBtn) {
+  castBtn.addEventListener('click', () => {
+    if (!castSupported()) return;
+    if (castPanel && !castPanel.hidden) { castPanel.hidden = true; return; }
+    castDevices = [];
+    renderCastPanel('searching');
+    try { window.MahvarehNative.dlnaDiscover(); }
+    catch (e) { renderCastPanel('done'); }
+  });
+}
+if (castStopBtn) {
+  castStopBtn.addEventListener('click', () => {
+    if (castActiveId === null || !castSupported()) return;
+    try { window.MahvarehNative.dlnaStop(castActiveId); } catch (e) { /* ignore */ }
+    castActiveId = null;
+    renderCastPanel('done');
+  });
 }
 
 // The fail/playing handlers of the current play() — loadStream
@@ -5773,7 +6176,7 @@ function loadStream(url, seq) {
     video.load();
     video.play().catch(failShort);
   } else if (useHls) {
-    hls = new window.Hls({ maxBufferLength: 30 });
+    hls = new window.Hls({ maxBufferLength: 30, backBufferLength: 120 });
     const inst = hls;
     hls.loadSource(url);
     hls.attachMedia(video);
@@ -5884,6 +6287,9 @@ function play(c, keepTried) {
   if (subSettingsBtn) subSettingsBtn.hidden = !dataAccess || isEmbed;
   if ((!dataAccess || isEmbed) && subSettingsPanel) subSettingsPanel.hidden = true;
   if (pipBtn) pipBtn.hidden = !PIP_SUPPORTED || isEmbed;
+  updateCastBtn();
+  if (castPanel) castPanel.hidden = true;
+  if (catchupRow) catchupRow.hidden = true;
   if (audioBtn) audioBtn.hidden = isEmbed;
   pushHistory(c);
   // Fresh channel: audio-only resets; radio stations show the
@@ -5896,6 +6302,7 @@ function play(c, keepTried) {
   updateNpEpg(c);
   renderList();
   resetQuality();
+  resetCatchup();
   resetPlayer();
   const url = c.url;
   const isHls = url.toLowerCase().includes('.m3u8');

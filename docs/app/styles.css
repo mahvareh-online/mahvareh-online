@@ -363,3 +363,19 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px
   #search::placeholder { color: #e0bcbc; opacity: 1; }
   #search:focus { box-shadow: 0 0 0 3px rgba(255, 0, 0, .2); }
 }
+
+/* Catchup chips + DLNA cast panel (2026-12-31). */
+.catchup-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.catchup-row[hidden] { display: none; }
+.catchup-chip { flex: 1 1 auto; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.catchup-chip.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; }
+.cast-panel { margin-top: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface2); }
+.cast-panel[hidden] { display: none; }
+.cast-title { margin: 0 0 8px; font-weight: 800; font-size: 15px; }
+.cast-list { display: flex; flex-direction: column; gap: 8px; }
+.cast-device { height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-align: start; }
+.cast-device.active { border-color: var(--accent); color: var(--accent); }
+.cast-empty { margin: 4px 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.cast-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.cast-stop { margin-top: 10px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.cast-stop[hidden] { display: none; }

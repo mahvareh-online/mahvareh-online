@@ -19,9 +19,18 @@
        exits the player. Shared files (data.js, hls.min.js,
        hidden.json, ../icon-*.png) are copied into docs/tv/ by
        scripts/build.mjs, which rewrites the ../ paths to ./ there. -->
-  <script src="hls.min.js"></script>
-  <script src="data.js"></script>
-  <link rel="stylesheet" href="styles.css">
+  <!-- Old-TV compatibility (LG webOS 3-6, Chromium 38-79):
+       compat.css carries concrete color/spacing fallbacks for
+       engines without var()/grid/logical properties and must load
+       BEFORE styles.css; compat.js polyfills fetch/AbortController/
+       String+Array methods and promise-returning video.play().
+       hls.min.js is NOT loaded here any more: app.js injects it
+       lazily only on TVs without native HLS (webOS plays HLS
+       natively and cannot even parse the hls.js bundle). -->
+  <link rel="stylesheet" href="compat.css?v=63">
+  <link rel="stylesheet" href="styles.css?v=63">
+  <script src="compat.js?v=63"></script>
+  <script src="data.js?v=63"></script>
 </head>
 <body>
   <div class="app" id="browseView">
@@ -86,12 +95,13 @@
         <button type="button" class="player-btn" id="altBtn" hidden></button>
         <button type="button" class="player-btn" id="favBtn" aria-label="علاقه‌مندی"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
         <button type="button" class="player-btn" id="qualityBtn" hidden aria-label="کیفیت" title="کیفیت"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></button>
+        <button type="button" class="player-btn" id="catchupBtn" hidden aria-label="بازپخش" title="بازپخش"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 3"/></svg><span class="btn-badge" hidden></span></button>
         <button type="button" class="player-btn" id="backBtn"></button>
         <button type="button" class="player-btn" id="sleepBtn" aria-label="تایمر خواب" title="تایمر خواب"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="btn-badge" hidden></span></button>
       </div>
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=63"></script>
 </body>
 </html>

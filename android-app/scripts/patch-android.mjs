@@ -20,8 +20,8 @@
 //   installs a WebChromeClient subclass that really shows HTML5
 //   fullscreen custom views (Capacitor's default instantly cancels
 //   them, so ⛶ did nothing on Reza's TV, 2026-12-13).
-// - Release signing + version: app/build.gradle gets versionCode 2 /
-//   versionName "1.0.1" and a release signingConfig read from env
+// - Release signing + version: app/build.gradle gets versionCode 3 /
+//   versionName "1.0.2" (DLNA cast bridge, 2026-12-31) and a release signingConfig read from env
 //   (KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD).
 //   No env = unsigned release build, so local patching still works;
 //   CI release job supplies the secrets. Keystore never in repo.
@@ -46,6 +46,11 @@ const once = (marker, insert, anchor) => {
   if (!m.includes(marker)) m = m.replace(anchor, insert + anchor);
 };
 
+// DLNA cast: SSDP discovery needs Wi-Fi multicast.
+once('CHANGE_WIFI_MULTICAST_STATE',
+  '    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n' +
+  '    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />\n',
+  '    <application');
 once('WRITE_EXTERNAL_STORAGE',
   '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n',
   '    <application');
@@ -559,6 +564,359 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) { /* ignore */ }
             if (s.tmp != null) s.tmp.delete();
         }
+
+        // --- DLNA cast bridge (2026-12-31) ---
+        // Discovers DLNA renderers (TVs) on the LAN via SSDP and
+        // sends the stream URL with AVTransport
+        // SetAVTransportURI + Play. The TV then fetches the stream
+        // itself, so subtitles (rendered in this WebView) do not
+        // go to the TV — the page says so in the cast panel.
+        // Results return via window.__mahvarehDlnaResult(json).
+        @JavascriptInterface
+        public void dlnaDiscover() {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    discoverDlna();
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void dlnaCast(final int id, final String url, final String title) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    boolean ok = castDlna(id, url, title);
+                    dlnaResult("{\\"type\\":\\"cast\\",\\"id\\":" + id
+                            + ",\\"ok\\":" + ok + "}");
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void dlnaStop(final int id) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    stopDlna(id);
+                    dlnaResult("{\\"type\\":\\"stopped\\",\\"id\\":" + id + "}");
+                }
+            }).start();
+        }
+
+    }
+
+
+    // --- DLNA cast implementation ---
+    // SSDP discovery + AVTransport SOAP over raw sockets. Raw
+    // sockets (not HttpURLConnection) because the app keeps
+    // usesCleartextTraffic=false: DLNA control URLs are plain
+    // http on the LAN, and the cleartext policy must not be
+    // weakened for the whole app just to talk to a TV. A socket
+    // to a LAN address the user picked from discovery is the
+    // narrow exception.
+    private static class DlnaDevice {
+        String name;
+        String controlUrl;
+        String location;
+    }
+
+    private final java.util.List<DlnaDevice> dlnaDevices =
+            new java.util.ArrayList<>();
+
+    private void dlnaResult(final String json) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (getBridge() == null || getBridge().getWebView() == null) return;
+                String js = "window.__mahvarehDlnaResult && "
+                        + "window.__mahvarehDlnaResult("
+                        + org.json.JSONObject.quote(json) + ")";
+                getBridge().getWebView().evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private void discoverDlna() {
+        java.util.LinkedHashMap<String, String> locations =
+                new java.util.LinkedHashMap<>();
+        android.net.wifi.WifiManager.MulticastLock lock = null;
+        java.net.DatagramSocket socket = null;
+        try {
+            android.net.wifi.WifiManager wifi =
+                    (android.net.wifi.WifiManager) getApplicationContext()
+                            .getSystemService(Context.WIFI_SERVICE);
+            if (wifi != null) {
+                lock = wifi.createMulticastLock("mahvareh-dlna");
+                lock.setReferenceCounted(false);
+                lock.acquire();
+            }
+            socket = new java.net.DatagramSocket();
+            socket.setSoTimeout(500);
+            java.net.InetAddress group =
+                    java.net.InetAddress.getByName("239.255.255.250");
+            String[] targets = {
+                    "urn:schemas-upnp-org:device:MediaRenderer:1",
+                    "urn:schemas-upnp-org:service:AVTransport:1"
+            };
+            for (String st : targets) {
+                String msg = "M-SEARCH * HTTP/1.1\\r\\n"
+                        + "HOST: 239.255.255.250:1900\\r\\n"
+                        + "MAN: \\"ssdp:discover\\"\\r\\n"
+                        + "MX: 2\\r\\n"
+                        + "ST: " + st + "\\r\\n\\r\\n";
+                byte[] data = msg.getBytes("UTF-8");
+                socket.send(new java.net.DatagramPacket(
+                        data, data.length, group, 1900));
+            }
+            long deadline = System.currentTimeMillis() + 3500;
+            byte[] buf = new byte[4096];
+            while (System.currentTimeMillis() < deadline) {
+                try {
+                    java.net.DatagramPacket packet =
+                            new java.net.DatagramPacket(buf, buf.length);
+                    socket.receive(packet);
+                    String resp = new String(packet.getData(), 0,
+                            packet.getLength(), "UTF-8");
+                    String location = headerValue(resp, "LOCATION");
+                    if (location != null && !location.isEmpty()) {
+                        locations.put(location, location);
+                    }
+                } catch (java.net.SocketTimeoutException e) {
+                    // keep listening until the deadline
+                }
+            }
+        } catch (Exception e) {
+            // discovery is best-effort; empty list is reported
+        } finally {
+            if (socket != null) socket.close();
+            if (lock != null && lock.isHeld()) lock.release();
+        }
+
+        java.util.List<DlnaDevice> found = new java.util.ArrayList<>();
+        for (String location : locations.keySet()) {
+            try {
+                DlnaDevice d = describeDlna(location);
+                if (d != null) found.add(d);
+            } catch (Exception e) {
+                // skip devices that do not answer their description
+            }
+        }
+        synchronized (dlnaDevices) {
+            dlnaDevices.clear();
+            dlnaDevices.addAll(found);
+        }
+        StringBuilder json = new StringBuilder(
+                "{\\"type\\":\\"devices\\",\\"devices\\":[");
+        for (int i = 0; i < found.size(); i++) {
+            if (i > 0) json.append(",");
+            json.append("{\\"id\\":").append(i)
+                    .append(",\\"name\\":")
+                    .append(org.json.JSONObject.quote(found.get(i).name))
+                    .append("}");
+        }
+        json.append("]}");
+        dlnaResult(json.toString());
+    }
+
+    private String headerValue(String resp, String name) {
+        for (String line : resp.split("\\r?\\n")) {
+            int colon = line.indexOf(':');
+            if (colon > 0 && line.substring(0, colon).trim()
+                    .equalsIgnoreCase(name)) {
+                return line.substring(colon + 1).trim();
+            }
+        }
+        return null;
+    }
+
+    // Fetch the device description XML and pull out the friendly
+    // name + AVTransport control URL. Returns null when the
+    // device has no AVTransport service (not a renderer).
+    private DlnaDevice describeDlna(String location) throws Exception {
+        String xml = httpRaw(location, "GET", null, null);
+        if (xml == null) return null;
+        String control = null;
+        int svc = xml.indexOf("AVTransport");
+        while (svc >= 0 && control == null) {
+            int tag = xml.indexOf("<controlURL>", svc);
+            int end = tag >= 0 ? xml.indexOf("</controlURL>", tag) : -1;
+            if (tag >= 0 && end > tag) {
+                control = xml.substring(tag + 12, end).trim();
+            }
+            svc = xml.indexOf("AVTransport", svc + 1);
+        }
+        if (control == null || control.isEmpty()) return null;
+        DlnaDevice d = new DlnaDevice();
+        d.location = location;
+        d.name = xmlTag(xml, "friendlyName");
+        if (d.name == null || d.name.isEmpty()) d.name = "TV";
+        String base = xmlTag(xml, "URLBase");
+        java.net.URL baseUrl = new java.net.URL(
+                base != null && !base.isEmpty() ? base : location);
+        d.controlUrl = new java.net.URL(baseUrl, control).toString();
+        return d;
+    }
+
+    private String xmlTag(String xml, String tag) {
+        String open = "<" + tag + ">";
+        String close = "</" + tag + ">";
+        int a = xml.indexOf(open);
+        if (a < 0) return null;
+        int b = xml.indexOf(close, a + open.length());
+        if (b < 0) return null;
+        return xmlUnescape(xml.substring(a + open.length(), b).trim());
+    }
+
+    private String xmlEscape(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;").replace("\\"", "&quot;");
+    }
+
+    private String xmlUnescape(String s) {
+        if (s == null) return null;
+        return s.replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\\"").replace("&amp;", "&");
+    }
+
+    private boolean castDlna(int id, String url, String title) {
+        DlnaDevice d;
+        synchronized (dlnaDevices) {
+            if (id < 0 || id >= dlnaDevices.size()) return false;
+            d = dlnaDevices.get(id);
+        }
+        if (url == null || !(url.startsWith("http://")
+                || url.startsWith("https://"))) return false;
+        try {
+            String didl = "<DIDL-Lite "
+                    + "xmlns=\\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\\" "
+                    + "xmlns:dc=\\"http://purl.org/dc/elements/1.1/\\" "
+                    + "xmlns:upnp=\\"urn:schemas-upnp-org:metadata-1-0/upnp/\\">"
+                    + "<item id=\\"0\\" parentID=\\"-1\\" restricted=\\"1\\">"
+                    + "<dc:title>" + xmlEscape(title) + "</dc:title>"
+                    + "<upnp:class>object.item.videoItem</upnp:class>"
+                    + "<res protocolInfo=\\"http-get:*:application/vnd.apple.mpegurl:*\\">"
+                    + xmlEscape(url) + "</res></item></DIDL-Lite>";
+            String setUri = soapEnvelope("SetAVTransportURI",
+                    "<InstanceID>0</InstanceID>"
+                    + "<CurrentURI>" + xmlEscape(url) + "</CurrentURI>"
+                    + "<CurrentURIMetaData>" + xmlEscape(didl)
+                    + "</CurrentURIMetaData>");
+            String resp = httpRaw(d.controlUrl, "POST", setUri,
+                    "urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI");
+            if (resp == null || resp.contains("Fault")) return false;
+            String play = soapEnvelope("Play",
+                    "<InstanceID>0</InstanceID><Speed>1</Speed>");
+            resp = httpRaw(d.controlUrl, "POST", play,
+                    "urn:schemas-upnp-org:service:AVTransport:1#Play");
+            return resp != null && !resp.contains("Fault");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void stopDlna(int id) {
+        DlnaDevice d;
+        synchronized (dlnaDevices) {
+            if (id < 0 || id >= dlnaDevices.size()) return;
+            d = dlnaDevices.get(id);
+        }
+        try {
+            httpRaw(d.controlUrl, "POST",
+                    soapEnvelope("Stop", "<InstanceID>0</InstanceID>"),
+                    "urn:schemas-upnp-org:service:AVTransport:1#Stop");
+        } catch (Exception e) {
+            // stopping is best-effort
+        }
+    }
+
+    private String soapEnvelope(String action, String inner) {
+        return "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>"
+                + "<s:Envelope "
+                + "xmlns:s=\\"http://schemas.xmlsoap.org/soap/envelope/\\" "
+                + "s:encodingStyle=\\"http://schemas.xmlsoap.org/soap/encoding/\\">"
+                + "<s:Body><u:" + action + " "
+                + "xmlns:u=\\"urn:schemas-upnp-org:service:AVTransport:1\\">"
+                + inner + "</u:" + action + "></s:Body></s:Envelope>";
+    }
+
+    // Minimal HTTP/1.1 over a raw socket (see the cleartext note
+    // above). Returns the response body, or null on failure.
+    private String httpRaw(String urlStr, String method, String body,
+                           String soapAction) throws Exception {
+        java.net.URL url = new java.net.URL(urlStr);
+        int port = url.getPort() > 0 ? url.getPort() : 80;
+        String path = url.getFile();
+        if (path == null || path.isEmpty()) path = "/";
+        java.net.Socket socket = new java.net.Socket();
+        try {
+            socket.connect(new java.net.InetSocketAddress(
+                    url.getHost(), port), 4000);
+            socket.setSoTimeout(6000);
+            StringBuilder req = new StringBuilder();
+            req.append(method).append(" ").append(path)
+                    .append(" HTTP/1.1\\r\\n");
+            req.append("Host: ").append(url.getHost())
+                    .append(":").append(port).append("\\r\\n");
+            req.append("Connection: close\\r\\n");
+            req.append("User-Agent: MahvarehOnline/1.0 DLNA\\r\\n");
+            byte[] bodyBytes = body == null ? null : body.getBytes("UTF-8");
+            if (bodyBytes != null) {
+                req.append("Content-Type: text/xml; charset=\\"utf-8\\"\\r\\n");
+                req.append("Content-Length: ")
+                        .append(bodyBytes.length).append("\\r\\n");
+            }
+            if (soapAction != null) {
+                req.append("SOAPAction: \\"").append(soapAction)
+                        .append("\\"\\r\\n");
+            }
+            req.append("\\r\\n");
+            OutputStream out = socket.getOutputStream();
+            out.write(req.toString().getBytes("UTF-8"));
+            if (bodyBytes != null) out.write(bodyBytes);
+            out.flush();
+            InputStream in = socket.getInputStream();
+            java.io.ByteArrayOutputStream all =
+                    new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) all.write(buf, 0, n);
+            String resp = new String(all.toByteArray(), "UTF-8");
+            int split = resp.indexOf("\\r\\n\\r\\n");
+            if (split < 0) return null;
+            String head = resp.substring(0, split);
+            String respBody = resp.substring(split + 4);
+            if (!head.contains(" 200")) return null;
+            if (head.toLowerCase().contains("transfer-encoding: chunked")) {
+                respBody = dechunk(respBody);
+            }
+            return respBody;
+        } finally {
+            try { socket.close(); } catch (Exception e) { /* ignore */ }
+        }
+    }
+
+    private String dechunk(String body) {
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        while (i < body.length()) {
+            int eol = body.indexOf("\\r\\n", i);
+            if (eol < 0) break;
+            int size;
+            try {
+                size = Integer.parseInt(
+                        body.substring(i, eol).trim(), 16);
+            } catch (NumberFormatException e) {
+                break;
+            }
+            if (size <= 0) break;
+            int start = eol + 2;
+            out.append(body, start, Math.min(body.length(), start + size));
+            i = start + size + 2;
+        }
+        return out.toString();
     }
 
     private void installRecordingBridge() {
@@ -829,8 +1187,8 @@ public class MainActivity extends BridgeActivity {
 const gradlePath = join(android, 'app', 'build.gradle');
 if (existsSync(gradlePath)) {
   let g = readFileSync(gradlePath, 'utf8');
-  g = g.replace(/versionCode\s+\d+/, 'versionCode 2');
-  g = g.replace(/versionName\s+"[^"]*"/, 'versionName "1.0.1"');
+  g = g.replace(/versionCode\s+\d+/, 'versionCode 3');
+  g = g.replace(/versionName\s+"[^"]*"/, 'versionName "1.0.2"');
   if (!g.includes('mahvareh-release-signing')) {
     // signingConfig line inside the existing buildTypes.release
     // first (before signingConfigs adds another `release {`).
@@ -857,4 +1215,4 @@ if (existsSync(gradlePath)) {
   writeFileSync(gradlePath, g);
 }
 
-console.log(`android/ patched: leanback + banner + icons + no splash (${splashCount} plain-dark drawables) + TV MainActivity + release v1.0.1 live-load signing (phone & TV, one APK)`);
+console.log(`android/ patched: leanback + banner + icons + no splash (${splashCount} plain-dark drawables) + TV MainActivity + release v1.0.2 live-load signing (phone & TV, one APK)`);

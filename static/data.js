@@ -757,6 +757,14 @@ function parseM3u(text) {
       group: parseAttr(line, 'group-title'),
       url,
       embed: parseAttr(line, 'embed-url'),
+      // Catchup/timeshift hints (2026-12-31): some playlists mark
+      // channels whose stream supports going back in time, either
+      // via a DVR window in the HLS playlist itself or via a
+      // catchup-source URL template. Kept so the players can offer
+      // «بازپخش» only where it can actually work.
+      catchup: parseAttr(line, 'catchup'),
+      catchupSource: parseAttr(line, 'catchup-source'),
+      catchupDays: parseAttr(line, 'catchup-days'),
     });
   }
   return out;

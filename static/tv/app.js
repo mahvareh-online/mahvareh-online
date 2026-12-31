@@ -75,6 +75,11 @@ const I18N = {
     altNone: 'منبع دیگه‌ای برای این شبکه پیدا نشد.',
     back: 'بازگشت',
     qualityAuto: 'خودکار',
+    catchupLabel: 'بازپخش',
+    catchupLive: 'زنده',
+    catchupAgo: '{t} پیش',
+    catchupMin: 'دقیقه',
+    catchupHour: 'ساعت',
     adultTitle: '🔞 هشدار ۱۸+',
     adultText: 'این شبکه مخصوص بزرگسالانه و محتوای +۱۸ داره. فقط اگه ۱۸ سالت تموم شده ادامه بده.',
     adultYes: '۱۸ سالمه، پخش کن',
@@ -117,6 +122,11 @@ const I18N = {
     altNone: 'No other source found for this channel.',
     back: 'Back',
     qualityAuto: 'Auto',
+    catchupLabel: 'Catch-up',
+    catchupLive: 'Live',
+    catchupAgo: '{t} ago',
+    catchupMin: 'min',
+    catchupHour: 'h',
     adultTitle: '🔞 18+ warning',
     adultText: 'This channel is for adults only and contains 18+ content. Continue only if you are 18 or older.',
     adultYes: 'I am 18+, play',
@@ -159,6 +169,11 @@ const I18N = {
     altNone: '没有找到该频道的其他来源。',
     back: '返回',
     qualityAuto: '自动',
+    catchupLabel: '回看',
+    catchupLive: '直播',
+    catchupAgo: '{t}前',
+    catchupMin: '分钟',
+    catchupHour: '小时',
     adultTitle: '🔞 18+ 警告',
     adultText: '此频道仅限成人，包含 18+ 内容。仅当您已满 18 岁时继续。',
     adultYes: '我已满 18 岁，播放',
@@ -201,6 +216,11 @@ const I18N = {
     altNone: 'لم يتم العثور على مصدر آخر لهذه القناة.',
     back: 'رجوع',
     qualityAuto: 'تلقائي',
+    catchupLabel: 'إعادة',
+    catchupLive: 'مباشر',
+    catchupAgo: 'قبل {t}',
+    catchupMin: 'دقيقة',
+    catchupHour: 'ساعة',
     adultTitle: '🔞 تحذير +18',
     adultText: 'هذه القناة للبالغين فقط وتحتوي على محتوى +18. تابع فقط إذا كان عمرك 18 عامًا أو أكثر.',
     adultYes: 'عمري 18+، شغّل',
@@ -243,6 +263,11 @@ const I18N = {
     altNone: 'Других источников для этого канала нет.',
     back: 'Назад',
     qualityAuto: 'Авто',
+    catchupLabel: 'Архив',
+    catchupLive: 'Прямой эфир',
+    catchupAgo: '{t} назад',
+    catchupMin: 'мин',
+    catchupHour: 'ч',
     adultTitle: '🔞 Предупреждение 18+',
     adultText: 'Этот канал только для взрослых и содержит контент 18+. Продолжайте, только если вам исполнилось 18 лет.',
     adultYes: 'Мне есть 18, играть',
@@ -320,6 +345,7 @@ const backBtn = document.getElementById('backBtn');
 const exitBtn = document.getElementById('exitBtn');
 const fullscreenBtn = document.getElementById('fullscreenBtn');
 const sleepBtn = document.getElementById('sleepBtn');
+const catchupBtn = document.getElementById('catchupBtn');
 const npEpgEl = document.getElementById('npEpg');
 const audioOverlay = document.getElementById('audioOverlay');
 const audioLogo = document.getElementById('audioLogo');
@@ -348,8 +374,48 @@ function setBtnName(btn, text) {
 // through hls.js and cannot. Keyed off the capability itself, not
 // the UA — TV browsers vary too much to guess (the phone app uses
 // the same capability rule since 2026-12-12).
+// ONE exception (2026-12-31, LG webOS): webOS TVs play HLS natively
+// in the media pipeline, but old webOS browsers (3-6, Chromium
+// 38-79) answer canPlayType('application/vnd.apple.mpegurl') with
+// '' — and the bundled hls.js 1.5 cannot even parse there
+// (optional chaining). Trusting canPlayType alone sent every LG
+// channel down the dead hls.js path. So a webOS/LG UA forces the
+// native path; if a stream truly cannot play natively, the
+// existing watchdog/fail state still lands the user on
+// «منبع دیگه» instead of a frozen screen.
+let IS_WEBOS = false;
+try {
+  IS_WEBOS = /Web0S|webOS|NetCast|LG Browser|LGE/i.test(
+    (typeof navigator !== 'undefined' && navigator.userAgent) || '');
+} catch (e) { IS_WEBOS = false; }
 let NATIVE_HLS = false;
 try { NATIVE_HLS = !!video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) { NATIVE_HLS = false; }
+if (IS_WEBOS) NATIVE_HLS = true;
+
+// hls.js is loaded LAZILY, only on TVs that actually need it
+// (no native HLS). The bundle uses syntax old webOS Chromium
+// cannot parse; as a classic <script> it failed harmlessly, but
+// it also cost every LG TV a 413KB download+parse attempt for a
+// player it will never use. loadHlsJs() injects it on first use
+// and resolves false when it cannot load/parse, so loadStream
+// can fall back to the native attempt + honest fail state.
+let hlsJsPromise = null;
+function loadHlsJs() {
+  if (typeof window !== 'undefined' && window.Hls) return Promise.resolve(true);
+  if (hlsJsPromise) return hlsJsPromise;
+  hlsJsPromise = new Promise((resolve) => {
+    try {
+      const s = document.createElement('script');
+      // ../hls.min.js in the source tree; the build rewrites it
+      // to hls.min.js in docs/tv/ (copied there).
+      s.src = '../hls.min.js';
+      s.onload = () => resolve(!!window.Hls);
+      s.onerror = () => resolve(false);
+      (document.head || document.documentElement).appendChild(s);
+    } catch (e) { resolve(false); }
+  });
+  return hlsJsPromise;
+}
 
 // --- State ---
 let hls = null;
@@ -503,6 +569,7 @@ function playerBtns() {
   if (!altBtn.hidden) bar.push(altBtn);
   bar.push(favBtn);
   if (qualityBtn && !qualityBtn.hidden) bar.push(qualityBtn);
+  if (catchupBtn && !catchupBtn.hidden) bar.push(catchupBtn);
   bar.push(backBtn);
   if (sleepBtn) bar.push(sleepBtn);
   // Corner buttons join the zone in VISUAL order so ArrowLeft/Right
@@ -679,6 +746,7 @@ function activateFocused() {
     if (el === altBtn) tryAlternate();
     else if (el === favBtn) { if (currentChannel) toggleFav(currentChannel); }
     else if (el === qualityBtn) cycleQuality();
+    else if (el === catchupBtn) cycleCatchup();
     else if (el === sleepBtn) cycleSleep();
     else if (el === backBtn) exitPlayer();
     else if (el === exitBtn) exitPlayer();
@@ -698,16 +766,32 @@ function onKey(e) {
   // Accept all of them so the remote always works.
   let k = e && e.key;
   const kc = e && typeof e.keyCode === 'number' ? e.keyCode : 0;
-  if (!k && kc) {
+  // Remote-specific keyCodes win over e.key: LG webOS sends Back
+  // as keyCode 461 with e.key 'GoBack'/'Unidentified' (varies by
+  // webOS version), Samsung Tizen uses 10009, and the media keys
+  // (play 415 / pause 19 / stop 413 / rewind 412 / fast-forward
+  // 417) often arrive with no useful e.key at all.
+  if (kc === 461 || kc === 10009) k = 'BrowserBack';
+  else if (kc === 415) k = 'MediaPlay';
+  else if (kc === 19) k = 'MediaPause';
+  else if (kc === 413) k = 'MediaStop';
+  else if (kc === 412) k = 'MediaRewind';
+  else if (kc === 417) k = 'MediaFastForward';
+  else if (kc === 403) k = 'ColorRed';
+  else if (kc === 404) k = 'ColorGreen';
+  else if (kc === 405) k = 'ColorYellow';
+  else if (kc === 406) k = 'ColorBlue';
+  if ((!k || k === 'Unidentified') && kc) {
     if (kc === 13) k = 'Enter';
     else if (kc === 37) k = 'ArrowLeft';
     else if (kc === 38) k = 'ArrowUp';
     else if (kc === 39) k = 'ArrowRight';
     else if (kc === 40) k = 'ArrowDown';
     else if (kc === 27) k = 'Escape';
-    else if (kc === 8 || kc === 461) k = 'BrowserBack';
+    else if (kc === 8) k = 'BrowserBack';
     else if (kc >= 49 && kc <= 57) k = String(kc - 48);
   }
+  if (k === 'GoBack') k = 'BrowserBack';
   if (!k) return;
   // Dedup across event types only: keydown and keypress can both
   // fire for one remote press. Ignore a keypress for the same key
@@ -750,6 +834,34 @@ function onKey(e) {
       return;
     }
     showControls(); // visible: restart the auto-hide countdown
+  }
+  // Remote media/color keys (LG webOS, Samsung, Android TV):
+  // play/pause toggle, stop leaves the player, rewind/fast-
+  // forward jump 10 minutes inside the stream's DVR window
+  // (catchup channels; a no-op clamp on plain live streams),
+  // color keys mirror the player-bar buttons.
+  if (playerOpen && (k === 'MediaPlay' || k === 'MediaPause'
+      || k === 'MediaPlayPause' || k === 'MediaStop'
+      || k === 'MediaRewind' || k === 'MediaFastForward'
+      || k === 'ColorRed' || k === 'ColorGreen'
+      || k === 'ColorYellow' || k === 'ColorBlue')) {
+    if (k === 'MediaPlay') { try { video.play().catch(() => {}); } catch (err) { /* stub */ } }
+    else if (k === 'MediaPause') { try { video.pause(); } catch (err) { /* stub */ } }
+    else if (k === 'MediaPlayPause') {
+      try {
+        if (video.paused) video.play().catch(() => {});
+        else video.pause();
+      } catch (err) { /* stub */ }
+    }
+    else if (k === 'MediaStop') exitPlayer();
+    else if (k === 'MediaRewind') seekBy(-600);
+    else if (k === 'MediaFastForward') seekBy(600);
+    else if (k === 'ColorRed') { if (currentChannel) toggleFav(currentChannel); }
+    else if (k === 'ColorGreen') cycleQuality();
+    else if (k === 'ColorYellow') cycleSleep();
+    else if (k === 'ColorBlue') toggleFullscreen();
+    if (e.preventDefault) e.preventDefault();
+    return;
   }
   // Number keys 1-9 jump straight to a feed chip.
   if (playerOpen === false && /^[1-9]$/.test(k)) {
@@ -927,6 +1039,7 @@ function applyLang(l) {
   renderSourcePill();
   backBtn.textContent = S('back');
   updateSleepBtn();
+  updateCatchupBtn();
   altBtn.textContent = S('tryOther');
   if (exitBtn) exitBtn.setAttribute('aria-label', S('back'));
   if (fullscreenBtn) fullscreenBtn.setAttribute('aria-label', S('fullscreenLabel'));
@@ -1962,6 +2075,7 @@ function parseMasterPlaylist(text, masterUrl) {
 async function fetchQualityLevels(masterUrl, seq) {
   qualityLevels = [];
   qualitySel = 0;
+  resetCatchup();
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
@@ -1974,11 +2088,221 @@ async function fetchQualityLevels(masterUrl, seq) {
     if (!res || !res.ok) return;
     const text = await res.text();
     if (seq !== playSeq) return; // stale: the user already switched channel
+    probeCatchup(masterUrl, seq, text);
     qualityLevels = parseMasterPlaylist(text, masterUrl);
   } catch (e) {
     qualityLevels = [];
   }
   if (seq === playSeq) updateQualityBtn();
+}
+
+// --- Catchup / بازپخش (2026-12-31) ---
+// Some channels' HLS playlists carry a long DVR window (the
+// playlist lists hours of segments — EXT-X-PLAYLIST-TYPE:EVENT or
+// just a big sliding window), so the viewer can seek back hours
+// with no server help. Others mark catchup in the m3u row
+// (catchup-source URL template). We probe the real playlist after
+// play() starts and only show the catchup control when the
+// window is at least 30 minutes — most channels have a 1-3
+// minute window and honestly get no button. Seeking uses the
+// media element's seekable range (works on hls.js AND native
+// HLS: LG webOS / iOS included); template channels reload with
+// the constructed catchup URL instead.
+const CATCHUP_MIN_WINDOW = 1800; // 30 min
+const CATCHUP_OFFSETS = [1800, 3600, 7200, 14400, 21600];
+let catchupWindow = 0;   // seconds we can go back (0 = unsupported)
+let catchupOffset = 0;   // current offset from live (0 = live)
+let catchupBaseUrl = ''; // stream URL probed for this channel
+let catchupTemplate = ''; // catchup-source template, if the row had one
+
+function parsePlaylistWindow(text) {
+  // Sum of EXTINF durations = how far back the playlist reaches.
+  let total = 0;
+  let segments = 0;
+  let playlistType = '';
+  const lines = String(text || '').split('\n');
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.startsWith('#EXTINF:')) {
+      const d = parseFloat(line.slice(8));
+      if (d > 0) { total += d; segments++; }
+    } else if (line.startsWith('#EXT-X-PLAYLIST-TYPE:')) {
+      playlistType = line.slice(21).trim();
+    }
+  }
+  return { windowSec: Math.floor(total), segments, playlistType };
+}
+
+function catchupOffsets() {
+  // Offsets that fit inside the probed window (keep 2 min of
+  // headroom so the target is never exactly at the window edge,
+  // which slides forward while the user decides).
+  return CATCHUP_OFFSETS.filter((o) => o <= catchupWindow - 120);
+}
+
+function catchupOffsetLabel(offset) {
+  if (!offset) return S('catchupLive');
+  if (offset < 3600) return num(Math.round(offset / 60)) + ' ' + S('catchupMin');
+  const h = offset / 3600;
+  return num(Number.isInteger(h) ? h : h.toFixed(1)) + ' ' + S('catchupHour');
+}
+
+function resetCatchup() {
+  catchupWindow = 0;
+  catchupOffset = 0;
+  catchupBaseUrl = '';
+  catchupTemplate = '';
+  updateCatchupBtn();
+}
+
+// Probe the channel's playlist for a DVR window. Called from
+// fetchQualityLevels with the master text already in hand: a
+// media playlist is parsed directly; a master playlist's lowest
+// variant is fetched (window is the same across variants, the
+// lowest is the cheapest to ask). A catchup-source template on
+// the channel row counts as support without a probe.
+async function probeCatchup(masterUrl, seq, masterText) {
+  catchupBaseUrl = masterUrl;
+  const ch = currentChannel;
+  if (ch && ch.catchupSource && /\{(utc|start|end|offset|timestamp)\}|\$\{(start|end|offset)\}/.test(ch.catchupSource)) {
+    catchupTemplate = ch.catchupSource;
+    const days = parseFloat(ch.catchupDays);
+    catchupWindow = days > 0 ? Math.floor(days * 86400) : 21600;
+    if (seq === playSeq) updateCatchupBtn();
+    return;
+  }
+  try {
+    let info = parsePlaylistWindow(masterText);
+    if (!info.segments) {
+      const variants = parseMasterPlaylist(masterText, masterUrl);
+      if (!variants.length) return;
+      const variantUrl = variants[variants.length - 1].url;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      let res;
+      try {
+        res = await fetch(variantUrl, { signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!res || !res.ok || seq !== playSeq) return;
+      info = parsePlaylistWindow(await res.text());
+    }
+    if (seq !== playSeq) return;
+    catchupWindow = info.windowSec >= CATCHUP_MIN_WINDOW ? info.windowSec : 0;
+  } catch (e) {
+    catchupWindow = 0;
+  }
+  if (seq === playSeq) updateCatchupBtn();
+}
+
+function buildCatchupUrl(template, offset) {
+  const now = Math.floor(Date.now() / 1000);
+  const start = now - offset;
+  return template
+    .replace(/\$\{start\}|\{start\}|\{utc\}|\{timestamp\}/g, String(start))
+    .replace(/\$\{end\}|\{end\}/g, String(now))
+    .replace(/\$\{offset\}|\{offset\}/g, String(offset))
+    .replace(/\{duration\}/g, String(offset));
+}
+
+// Seek inside the DVR window. Returns true when the seek was
+// applied. The live edge is seekable.end; hls.js and native HLS
+// both expose the full playlist window there once the manifest
+// is parsed. If the element does not know its seekable range
+// yet, say so honestly instead of pretending.
+function seekToOffset(offset) {
+  if (!currentChannel) return false;
+  if (catchupTemplate) {
+    catchupOffset = offset;
+    updateCatchupBtn();
+    if (!offset) { reloadCatchupLive(); return true; }
+    setCatchupStatus(S('catchupLabel') + ': '
+      + S('catchupAgo').replace('{t}', catchupOffsetLabel(offset)));
+    resetPlayer();
+    loadStream(buildCatchupUrl(catchupTemplate, offset), playSeq);
+    return true;
+  }
+  let start = null;
+  let end = null;
+  try {
+    if (video.seekable && video.seekable.length) {
+      start = video.seekable.start(0);
+      end = video.seekable.end(video.seekable.length - 1);
+    }
+  } catch (e) { /* seekable unavailable */ }
+  if (end === null || !isFinite(end)) {
+    setCatchupStatus(S('playing'));
+    return false;
+  }
+  const target = offset === 0 ? end - 2 : Math.max(start + 1, end - offset);
+  try { video.currentTime = target; } catch (e) { return false; }
+  catchupOffset = offset;
+  updateCatchupBtn();
+  try { video.play().catch(() => {}); } catch (e) { /* stub */ }
+  setCatchupStatus(offset === 0
+    ? S('catchupLive')
+    : S('catchupLabel') + ': '
+      + S('catchupAgo').replace('{t}', catchupOffsetLabel(offset)));
+  return true;
+}
+
+// Remote rewind/fast-forward and ± jumps: move relative to the
+// current position, clamped to the seekable window. Keeps
+// catchupOffset roughly in sync for the badge.
+function seekBy(deltaSec) {
+  let start = null;
+  let end = null;
+  try {
+    if (video.seekable && video.seekable.length) {
+      start = video.seekable.start(0);
+      end = video.seekable.end(video.seekable.length - 1);
+    }
+  } catch (e) { /* seekable unavailable */ }
+  if (end === null || !isFinite(end)) return false;
+  const target = Math.max(start + 1, Math.min(end - 1, (video.currentTime || end) + deltaSec));
+  try { video.currentTime = target; } catch (e) { return false; }
+  catchupOffset = Math.max(0, Math.round(end - target));
+  if (catchupOffset < 60) catchupOffset = 0;
+  updateCatchupBtn();
+  return true;
+}
+
+
+
+
+// TV catchup UI: one player-bar button cycling
+// live -> -30m -> -1h -> -2h -> … -> live (offsets filtered to
+// the probed DVR window), badge shows the current offset. The
+// button only appears when the channel actually supports going
+// back (see probeCatchup) — most channels never show it.
+function setCatchupStatus(msg) { setPlayerStatus(msg); }
+function reloadCatchupLive() {
+  setPlayerStatus(S('catchupLive'));
+  resetPlayer();
+  loadStream(catchupBaseUrl || (currentChannel && currentChannel.url), playSeq);
+}
+function updateCatchupBtn() {
+  if (!catchupBtn) return;
+  const offsets = catchupOffsets();
+  catchupBtn.hidden = offsets.length === 0;
+  setBtnBadge(catchupBtn, catchupOffset ? catchupOffsetLabel(catchupOffset) : '');
+  setBtnName(catchupBtn, S('catchupLabel')
+    + (catchupOffset ? ': ' + S('catchupAgo').replace('{t}', catchupOffsetLabel(catchupOffset)) : ''));
+  // Re-anchor D-pad focus like updateQualityBtn: showing/hiding
+  // shifts playerBtns(), keep the ring on the same element.
+  if (playerOpen && focusZone === 'player' && focusedEl) {
+    const idx = playerBtns().indexOf(focusedEl);
+    focusIndex = idx >= 0 ? idx : playerBtns().indexOf(backBtn);
+    renderFocus();
+  }
+}
+function cycleCatchup() {
+  const offsets = [0].concat(catchupOffsets());
+  if (offsets.length <= 1) return;
+  const i = offsets.indexOf(catchupOffset);
+  const next = offsets[(i + 1) % offsets.length];
+  seekToOffset(next);
 }
 
 // The fail/playing handlers of the current play() — loadStream
@@ -2043,9 +2367,24 @@ function beginLoad(url, seq, nativeSrc) {
 // the TV browser supports it, hls.js elsewhere, direct otherwise.
 // Shared by play() (the master URL) and cycleQuality() (a variant
 // URL, or the master URL for Auto).
+let currentStreamUrl = '';
 function loadStream(url, seq) {
+  currentStreamUrl = url;
   clearNativeAttempt();
   const isHls = url.toLowerCase().includes('.m3u8');
+  // hls.js not loaded yet (lazy, see loadHlsJs): fetch it, then
+  // re-enter loadStream for the same channel if it is still the
+  // current one. If it cannot load/parse (old TV browser), fall
+  // through to the native attempt below on the retry.
+  if (isHls && !NATIVE_HLS && !(typeof window !== 'undefined' && window.Hls)) {
+    setPlayerStatus(S('playing'));
+    loadHlsJs().then((ok) => {
+      if (seq !== playSeq || !playerOpen) return;
+      if (!ok) NATIVE_HLS = true; // no hls.js here: native is the only chance
+      loadStream(url, seq);
+    });
+    return;
+  }
   const useHls = isHls && !NATIVE_HLS && window.Hls && window.Hls.isSupported();
   // Token + handlers first, resource second (see beginLoad).
   const load = beginLoad(url, seq, !useHls);
@@ -2081,7 +2420,7 @@ function loadStream(url, seq) {
       video.play().catch(failShort);
     }
   } else if (useHls) {
-    hls = new window.Hls({ maxBufferLength: 30 });
+    hls = new window.Hls({ maxBufferLength: 30, backBufferLength: 120 });
     const inst = hls;
     hls.loadSource(url);
     hls.attachMedia(video);
@@ -2145,6 +2484,7 @@ function play(c, keepTried) {
   // button shrinks playerBtns(), and an index taken before the reset
   // would land on the wrong button.
   resetQuality();
+  resetCatchup();
   setFocus('player', playerBtns().indexOf(backBtn)); // default focus: Back
   renderGrid();
   resetPlayer();
@@ -2331,6 +2671,7 @@ async function tryAlternate() {
 altBtn.addEventListener('click', () => { tryAlternate(); });
 favBtn.addEventListener('click', () => { if (currentChannel) toggleFav(currentChannel); });
 qualityBtn.addEventListener('click', () => { cycleQuality(); });
+if (catchupBtn) catchupBtn.addEventListener('click', () => { cycleCatchup(); });
 backBtn.addEventListener('click', () => { exitPlayer(); });
 exitBtn.addEventListener('click', () => { exitPlayer(); });
 if (fullscreenBtn) fullscreenBtn.addEventListener('click', () => { toggleFullscreen(); });
