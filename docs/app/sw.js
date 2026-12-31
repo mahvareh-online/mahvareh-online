@@ -3,26 +3,26 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v50-tinytest';
-// NOTE: subtitles-worker.js and the Whisper model are deliberately
-// NOT precached — live subtitles load lazily on first tap only.
-// Same for the hidden ?tinytest=1 worker/models (tiny-subtitles-
-// worker.js): its ~83 MB model cache ('mahvareh-tinytest-v1') is
-// created by that worker on first use and preserved across shell
-// cache bumps below; normal users never create it.
+const CACHE = 'mahvareh-v62-fullscreen';
+// NOTE: subtitle workers/models are deliberately NOT precached —
+// live subtitles load lazily on CC tap or the settings preload
+// button only. Tiny-engine models live in OPFS
+// ('mahvareh-models-v2', untouched by this SW) with the
+// 'mahvareh-tinytest-v1' Cache Storage as fallback/migration
+// source, preserved across shell cache bumps below.
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=50',
-  './data.js?v=50',
+  './app.js?v=62',
+  './data.js?v=62',
   './quality.json',
-  './styles.css?v=50',
+  './styles.css?v=62',
   './fonts/vazirmatn-vf.woff2',
   './fonts/vazirmatn-regular.woff2',
   './fonts/vazirmatn-bold.woff2',
   './hls.min.js',
-  './mp4-muxer.js?v=50',
-  './rec-mp4.js?v=50',
+  './mp4-muxer.js?v=62',
+  './rec-mp4.js?v=62',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',

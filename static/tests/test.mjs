@@ -627,7 +627,26 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v61-desktop-search', swSrc.includes("CACHE = 'mahvareh-v61-desktop-search'"));
+  check('PWA: sw cache bumped to mahvareh-v62-fullscreen', swSrc.includes("CACHE = 'mahvareh-v62-fullscreen'"));
+  // Desktop fullscreen (2026-12-31 report: icon dead on computer):
+  // real fullscreen targets the player box so the exit button +
+  // subtitle overlay stay inside it, each attempt is timeout-raced
+  // (embedders that never settle the promise fall through to the
+  // pseudo fallback), webkit-prefixed APIs are covered, and the
+  // pseudo fallback lifts .player above the pinned desktop search.
+  check('fullscreen: player box first, then video, then iOS native',
+    appSrc.includes('requestFsOn(videoWrap)')
+    && appSrc.indexOf('requestFsOn(videoWrap)') < appSrc.indexOf('requestFsOn(video)')
+    && appSrc.includes('video.webkitEnterFullscreen'));
+  check('fullscreen: attempts timeout-raced, webkit prefixes covered',
+    appSrc.includes('Promise.race') && appSrc.includes('webkitRequestFullscreen')
+    && appSrc.includes('webkitFullscreenElement') && appSrc.includes('webkitfullscreenchange'));
+  const stylesFs62 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  check('fullscreen: :fullscreen letterbox + pseudo lifts player over search',
+    stylesFs62.includes('.video-wrap:fullscreen video')
+    && stylesFs62.includes('.video-wrap:-webkit-full-screen video')
+    && stylesFs62.includes('.player.fs-on { z-index: 9999; }')
+    && appSrc.includes("playerBox.classList.add('fs-on')"));
   // Desktop search (2026-12-31): wide screens get a two-column
   // layout with the search+chips pinned atop the list column, so
   // search can never scroll under the sticky player / below the

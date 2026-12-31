@@ -24,7 +24,7 @@ function check(name, cond, extra = '') {
 
 const dataSrc = readFileSync(join(STATIC, 'data.js'), 'utf-8');
 const appSrc = readFileSync(join(STATIC, 'app.js'), 'utf-8');
-const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds,parseNameQuality,qualityBadgeLabel,channelQuality,setQualityMap,displayChannelName};')();
+const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds,parseNameQuality,qualityBadgeLabel,channelQuality,setQualityMap,displayChannelName,ADULT_BY_FEED,ADULT_URLS,isAdultChannel,adultTailCount,orderAdultNearEnd};')();
 
 // --- data integrity ---
 check('FEEDS: 195 feeds', Object.keys(D.FEEDS).length === 195, String(Object.keys(D.FEEDS).length));
@@ -187,7 +187,8 @@ check('app.js: no other event is sent',
   && !appSrc.includes("sendEvent('report'") && !appSrc.includes("sendEvent('play_failed'"));
 check('app.js: user id is persistent per browser (localStorage, not sessionStorage)',
   appSrc.includes('msat_user') && appSrc.includes('localStorage')
-  && !appSrc.includes('msat_session') && !appSrc.includes('sessionStorage'));
+  && !appSrc.includes('msat_session')
+  && (appSrc.match(/sessionStorage\./g) || []).length === (appSrc.match(/sessionStorage\.(get|set)Item\('msat_adult_ok'/g) || []).length);
 {
   const fnBody = appSrc.slice(appSrc.indexOf('function sendEvent'), appSrc.indexOf('function sendEvent') + 900);
   check('app.js: sendEvent payload has no query text', !fnBody.includes('query'));
@@ -626,7 +627,41 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v50-tinytest', swSrc.includes("CACHE = 'mahvareh-v50-tinytest'"));
+  check('PWA: sw cache bumped to mahvareh-v62-fullscreen', swSrc.includes("CACHE = 'mahvareh-v62-fullscreen'"));
+  // Desktop fullscreen (2026-12-31 report: icon dead on computer):
+  // real fullscreen targets the player box so the exit button +
+  // subtitle overlay stay inside it, each attempt is timeout-raced
+  // (embedders that never settle the promise fall through to the
+  // pseudo fallback), webkit-prefixed APIs are covered, and the
+  // pseudo fallback lifts .player above the pinned desktop search.
+  check('fullscreen: player box first, then video, then iOS native',
+    appSrc.includes('requestFsOn(videoWrap)')
+    && appSrc.indexOf('requestFsOn(videoWrap)') < appSrc.indexOf('requestFsOn(video)')
+    && appSrc.includes('video.webkitEnterFullscreen'));
+  check('fullscreen: attempts timeout-raced, webkit prefixes covered',
+    appSrc.includes('Promise.race') && appSrc.includes('webkitRequestFullscreen')
+    && appSrc.includes('webkitFullscreenElement') && appSrc.includes('webkitfullscreenchange'));
+  const stylesFs62 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  check('fullscreen: :fullscreen letterbox + pseudo lifts player over search',
+    stylesFs62.includes('.video-wrap:fullscreen video')
+    && stylesFs62.includes('.video-wrap:-webkit-full-screen video')
+    && stylesFs62.includes('.player.fs-on { z-index: 9999; }')
+    && appSrc.includes("playerBox.classList.add('fs-on')"));
+  // Desktop search (2026-12-31): wide screens get a two-column
+  // layout with the search+chips pinned atop the list column, so
+  // search can never scroll under the sticky player / below the
+  // fold; the sidebar wrapper is a plain block on mobile.
+  const stylesCss61 = readFileSync(join(STATIC, 'styles.css'), 'utf-8');
+  check('desktop: sidebar wraps continue+controls+list',
+    readFileSync(join(STATIC, 'index.html'), 'utf-8').includes('<div class="side">')
+    && readFileSync(join(STATIC, 'index.html'), 'utf-8').indexOf('class="side"') < readFileSync(join(STATIC, 'index.html'), 'utf-8').indexOf('id="search"'));
+  check('desktop: >=900px two-column layout, search pinned sticky',
+    stylesCss61.includes('@media (min-width: 900px)')
+    && stylesCss61.includes('grid-template-areas: "top top" "player side"')
+    && /\.controls \{[^}]*position: sticky/.test(stylesCss61.slice(stylesCss61.indexOf('@media (min-width: 900px)'))));
+  check('desktop: search has magnifier icon + UI-side placeholder',
+    stylesCss61.includes('background-image: url("data:image/svg+xml')
+    && stylesCss61.includes('#search::placeholder'));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -717,10 +752,11 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   check('subtitles: lazy — no worker/model/CDN reference in the shell',
     !indexHtml.includes('subtitles-worker') && !indexHtml.includes('transformers')
     && !indexHtml.includes('huggingface'));
-  check('subtitles: worker created only from the toggle path',
-    appSrc.includes("new Worker(TINY_TEST ? 'tiny-subtitles-worker.js?v=")
-    && appSrc.includes(": 'subtitles-worker.js?v=")
+  check('subtitles: workers created only from toggle/preload/warm paths',
+    appSrc.includes("new Worker('tiny-subtitles-worker.js?v=")
+    && appSrc.includes("new Worker('subtitles-worker.js?v=")
     && appSrc.includes('async function toggleSubtitles()')
+    && appSrc.includes('function preloadSubtitleModels()')
     && !appSrc.includes('@huggingface/transformers'));
   check('subtitles: whisper-base q8, per-request language/task, CDN import in worker',
     workerSrc.includes('onnx-community/whisper-base') && workerSrc.includes("dtype: 'q8'")
@@ -735,7 +771,11 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['subtitleLabel', 'subtitleNoAudio', 'subtitleIosUnsupported',
      'subtitleLoadFail', 'subtitleUnsupported', 'subtitleSettings', 'subLangLabel',
      'subLangAuto', 'subOutputLabel', 'subOutputSame', 'subOutputEn',
-     'subSizeLabel', 'subSizeSmall', 'subSizeMedium', 'subSizeLarge'].every(
+     'subSizeLabel', 'subSizeSmall', 'subSizeMedium', 'subSizeLarge',
+     'subEngineLabel', 'subEngineWhisper', 'subEngineTelegram',
+     'subTargetLabel', 'subPreload', 'subPreloadReady', 'subDetecting',
+     'subStorageCached', 'subStorageSaved', 'subStorageNotSaved',
+     'subDetectFail'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   check('subtitles: audible path kept, only capture tap disconnects',
     appSrc.includes('subSourceNode.connect(subAudioCtx.destination)')
@@ -762,15 +802,20 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
   // English output, size; persisted; no listening overlay.
   check('subtitles: settings persisted, auto default, gear+panel in HTML',
     appSrc.includes("SUB_SETTINGS_KEY = 'msat_sub_settings_v1'")
-    && appSrc.includes("let subSettings = { lang: 'auto', output: 'same', size: 'medium' }")
+    && appSrc.includes("let subSettings = { lang: 'auto', engine: 'whisper', target: 'same', targetExplicit: false, size: 'medium', showSource: false }")
+    && indexHtml.includes('data-sub-show="both"')
+    && appSrc.includes('migrateSubSettings(')
+    && indexHtml.includes('id="subEngineSelect"')
+    && indexHtml.includes('id="subTargetSelect"')
+    && indexHtml.includes('id="subPreloadBtn"')
     && appSrc.includes('localStorage.setItem(SUB_SETTINGS_KEY')
     && indexHtml.includes('id="subSettingsBtn"')
     && indexHtml.includes('id="subSettings"')
     && indexHtml.includes('id="subLangSelect"')
     && indexHtml.includes('data-sub-size="large"'));
-  check('subtitles: dispatch carries language/task, size applies to overlay',
-    appSrc.includes('language: subSettings.lang')
-    && appSrc.includes("task: subSettings.output === 'en' ? 'translate' : 'transcribe'")
+  check('subtitles: dispatch carries plan language/task, size applies to overlay',
+    appSrc.includes('language: subPlan.src || subSettings.lang')
+    && appSrc.includes("task: subPlan.translate === 'whisper-en' ? 'translate' : 'transcribe'")
     && appSrc.includes('subtitleTextEl.style.fontSize'));
   check('subtitles: no listening/loading overlay text over video',
     !appSrc.includes('subtitleListening') && !appSrc.includes('در حال گوش دادن')
@@ -875,7 +920,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     && embedRows[0].name === 'Test TV');
   const embedFeed = D.buildFeedRows('us', { us: '#EXTM3U\n#EXTINF:-1 embed-url="https://example.com/player",Test TV\nhttps://example.com/x.m3u8\n' });
   check('embed: buildFeedRows carries embed onto the row',
-    embedFeed.length === 1 && embedFeed[0].embed === 'https://example.com/player');
+    embedFeed.some((r) => r.name === 'Test TV' && r.embed === 'https://example.com/player'));
   check('embed: no current fas/darknama row carries an embed URL',
     !darknamaRows.some((r) => r.embed) && !darknamaAltRows.some((r) => r.embed));
   check('embed: iframe mechanism in phone+tv shells and players',
@@ -992,37 +1037,600 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
 }
 
 
-// --- 2026-12-30 hidden tinytest en->fa (TinyASR + TinyTranslate) ---
+// --- 2026-12-30 subtitle v2: engine + 82 target languages ---
 {
   const indexHtml = readFileSync(join(STATIC, 'index.html'), 'utf-8');
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
   const tinySrc = readFileSync(join(STATIC, 'tiny-subtitles-worker.js'), 'utf-8');
-  check('tinytest: gated behind ?tinytest=1 / stored flag, invisible in shell',
+  check('subv2: tinytest flag only seeds defaults, settings gear is the UI',
     appSrc.includes('tinyFlagDecision')
     && appSrc.includes("localStorage.getItem('msat_tinytest')")
-    && !indexHtml.includes('tinytest')
-    && !indexHtml.includes('tiny-subtitles'));
-  check('tinytest: worker chosen only when flag on, Whisper default kept',
-    appSrc.includes("TINY_TEST ? 'tiny-subtitles-worker.js?v=50' : 'subtitles-worker.js?v=50'"));
-  check('tinytest: lazy — no model/WASM reference in shell or sw precache',
+    && indexHtml.includes('id="subEngineSelect"')
+    && indexHtml.includes('id="subTargetSelect"')
+    && !indexHtml.includes('tinytest'));
+  check('subv2: lazy — no model/WASM reference in shell or sw precache',
     !indexHtml.includes('dkaraush') && !swSrc.includes('dkaraush')
-    && !swSrc.includes("'./tiny-subtitles-worker.js'"));
-  check('tinytest: worker streams en ASR + en->fa translate, cached models',
-    tinySrc.includes('en-ru-uk.tzf.gz')
-    && tinySrc.includes('silero_vad.onnx.gz')
-    && tinySrc.includes('core.ttpack.gz')
-    && tinySrc.includes('fa_out.ttpack.gz')
-    && tinySrc.includes('tinyasr_session_push')
-    && tinySrc.includes('tinytranslate_stream_new')
-    && tinySrc.includes("CACHE_NAME = 'mahvareh-tinytest-v1'"));
-  check('tinytest: sw preserves model cache across shell bumps',
+    && !swSrc.includes("'./tiny-subtitles-worker.js'")
+    && !swSrc.includes("'./subtitles-worker.js'"));
+  check('subv2: sw preserves tiny model cache across shell bumps',
     swSrc.includes("k !== 'mahvareh-tinytest-v1'"));
-  check('tinytest: sentence split + bounded queue + lag guard in app',
+  check('subv2: worker packs per source language, ps has none (Whisper route)',
+    tinySrc.includes('en-ru-uk.tzf.gz') && tinySrc.includes('fa.tzf.gz')
+    && tinySrc.includes('ar.tzf.gz') && tinySrc.includes('tr-az.tzf.gz')
+    && tinySrc.includes('hi-mr-ur.tzf.gz') && tinySrc.includes('silero_vad.onnx.gz')
+    && tinySrc.includes('tinylid.bin.gz')
+    && appSrc.includes("TINY_ASR_LANGS = ['fa', 'en', 'ar', 'tr', 'ur']"));
+  check('subv2: worker OPFS store + cache migration + persist, errors reported',
+    tinySrc.includes("OPFS_DIR = 'mahvareh-models-v2'")
+    && tinySrc.includes('createModelStore')
+    && tinySrc.includes('getDirectory')
+    && tinySrc.includes("CACHE_NAME = 'mahvareh-tinytest-v1'")
+    && tinySrc.includes('requestPersist')
+    && tinySrc.includes('not-stored'));
+  { // playback-sync pacing (Reza 2026-12-30: captions ahead
+    // of heard audio): start index + release time pure helpers
+    const grab = (name) => {
+      const m = appSrc.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
+      return m ? new Function(m[0] + '; return ' + name + ';')() : null;
+    };
+    const startIdx = grab('subtitleSegStartIndex');
+    const releaseAt = grab('subtitleSegReleaseAt');
+    const segs = Array.from({ length: 20 }, (_, i) => ({ seq: i, dur: 3.84 }));
+    // delay 12s + lead 4s = 16s back from live edge = 5 segments
+    const idx = startIdx ? startIdx(segs, 12, 4) : -1;
+    const rel = releaseAt ? releaseAt(100000, 12, 0, 3.84, 4) : 0;
+    check('subsync: start at player position minus lead, release paced to playback',
+      idx === 15
+      && startIdx(segs, null, 4) === 18
+      && Math.abs(rel - (100000 + (12 - 3.84 - 4) * 1000)) < 1
+      && releaseAt(100000, null, 0, 3.84, 4) === 100000
+      && appSrc.includes('subtitleQueueSegmentPcm')
+      && appSrc.includes('SUB_SYNC_LEAD_S = 4'),
+      'idx=' + idx + ' rel=' + rel);
+  }
+  { // caption tail: newest words must survive the 2-line clamp
+    const m = appSrc.match(/function captionTail\([\s\S]*?\n\}/);
+    const tail = m ? new Function(m[0] + '; return captionTail;')() : null;
+    const long = 'one two three four five six seven eight nine ten eleven twelve';
+    const out = tail ? tail(long, 30) : '';
+    check('subsync: caption tail keeps newest words within two lines',
+      !!tail && tail('short text', 30) === 'short text'
+      && out.startsWith('… ') && out.endsWith('twelve')
+      && out.length <= 34 && !out.includes('one'),
+      out);
+  }
+  { // line pager: complete lines, sentence-aware, reading time
+    const m1 = appSrc.match(/function takeCaptionLine\([\s\S]*?\n\}/);
+    const m2 = appSrc.match(/function captionReadMs\([\s\S]*?\n\}/);
+    const take = m1 ? new Function(m1[0] + '; return takeCaptionLine;')() : null;
+    const read = m2 ? new Function(m2[0] + '; return captionReadMs;')() : null;
+    const words = 'the quick brown fox jumps over the lazy dog near the river bank today'.split(' ');
+    const [line1, rest1] = take ? take(words, 30) : ['', []];
+    const [line2] = take ? take('this is a full sentence. and then more words follow here now'.split(' '), 60) : [''];
+    check('subsync: caption pager takes complete lines with reading time',
+      !!take && !!read
+      && line1.length <= 30 && rest1.join(' ').startsWith('the lazy')
+      && line2 === 'this is a full sentence.'
+      && read(10, 0) >= 1800 && read(60, 0) <= 3600
+      && read(60, 5) < read(60, 0),
+      line1 + ' | ' + line2);
+  }
+  { // stream feed: pager starts from stable partial prefix
+    const m = appSrc.match(/function streamNewWords\([\s\S]*?\n\}/);
+    const feed = m ? new Function(m[0] + '; return streamNewWords;')() : null;
+    const [fresh1, total1] = feed ? feed([], 'one two three four five six', 0) : [[], 0];
+    const [fresh2, total2] = feed
+      ? feed(['one', 'two', 'three'], 'four five six seven', total1) : [[], 0];
+    check('subsync: pager feeds from stable partial, commits do not duplicate',
+      !!feed && fresh1.join(' ') === 'one two three' && total1 === 3
+      && fresh2.join(' ') === 'four' && total2 === 4,
+      fresh1.join(' ') + ' | ' + fresh2.join(' '));
+  }
+  check('subsync: source line opt-in, subtitle language only by default',
+    appSrc.includes("showSource: false")
+    && appSrc.includes('subSettings.showSource === true')
+    && appSrc.includes("data-sub-show")
+    && appSrc.includes('subShowBoth'));
+  check('subv2: sentence split + bounded queue + lag guard in app',
     appSrc.includes('function tinySplitSentences(')
     && appSrc.includes('function tinyEnqueue(')
     && appSrc.includes('function tinyShouldDropAudio(')
-    && appSrc.includes('tinyHandlePcm(chunk, rate)'));
+    && appSrc.includes('function planSubtitles(')
+    && appSrc.includes('function migrateSubSettings('));
+
+  // TT_LANGS completeness vs upstream models/models.json
+  // snapshot fetched 2026-12-30 (83 entries = core + 82 packs).
+  const upstream = ['en', 'ru', 'zh', 'uk', 'uz', 'es', 'ar', 'fa', 'tr', 'de',
+    'fr', 'vi', 'id', 'ko', 'pt', 'it', 'pl', 'he', 'ja', 'sr', 'my', 'ro',
+    'nl', 'cs', 'th', 'el', 'sk', 'bg', 'be', 'hu', 'bn', 'km', 'ms', 'hi',
+    'kk', 'hr', 'az', 'tg', 'am', 'no', 'sv', 'fi', 'da', 'ky', 'hy', 'ca',
+    'bs', 'lt', 'ur', 'mt', 'ka', 'sl', 'mn', 'lv', 'mk', 'af', 'et', 'sq',
+    'ku', 'mr', 'ta', 'te', 'ml', 'si', 'tk', 'kn', 'pa', 'gu', 'or', 'as',
+    'lo', 'is', 'tt', 'ba', 'yue', 'tl', 'gl', 'so', 'cy', 'jv', 'ps', 'ne'];
+  const ttMatch = appSrc.match(/const TT_LANGS = \[([\s\S]*?)\];/);
+  const appLangs = ttMatch ? [...ttMatch[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]) : [];
+  check('subv2: TT_LANGS == upstream 82-language list exactly',
+    JSON.stringify(appLangs) === JSON.stringify(upstream),
+    appLangs.length + ' langs');
+
+  // Model store behavior with fakes (OPFS / Cache / fetch):
+  // download once -> OPFS raw; second run no fetch; v1 cache
+  // hit migrates without fetch; corrupt entry re-downloads;
+  // storage failure is reported, never swallowed.
+  const vm = await import('node:vm');
+  const { gzipSync } = await import('node:zlib');
+  const sandbox = {
+    console, setTimeout, clearTimeout, TextEncoder, TextDecoder,
+    Blob, Response, performance, WebAssembly,
+    DecompressionStream: globalThis.DecompressionStream,
+    self: { postMessage() {}, onmessage: null },
+    navigator: {},
+    fetch: async () => { throw new Error('no fetch in sandbox'); },
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(tinySrc, sandbox);
+  const T = sandbox.__mahvarehTiny;
+  check('subv2: worker test hook exposes store + pack tables',
+    !!T && Object.keys(T.ASR_PACKS).sort().join(',') === 'ar,en,fa,tr,ur'
+    && !('ps' in T.ASR_PACKS));
+
+  const rawModel = new TextEncoder().encode('fake-model-bytes-0123456789');
+  const gzModel = gzipSync(rawModel);
+  const def = { url: 'https://example.com/models/fa.tzf.gz', size: gzModel.length, gz: true, name: 'fa.tzf.gz' };
+  const makeOpfs = () => {
+    const files = new Map();
+    const dir = {
+      files,
+      async getDirectoryHandle() { return dir; },
+      async getFileHandle(name, opts) {
+        if (!files.has(name)) {
+          if (!opts || !opts.create) {
+            const e = new Error('not found'); e.name = 'NotFoundError'; throw e;
+          }
+          files.set(name, new Uint8Array(0));
+        }
+        return {
+          async getFile() {
+            const data = files.get(name);
+            return {
+              arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+              text: async () => new TextDecoder().decode(data),
+            };
+          },
+          async createSyncAccessHandle() {
+            return {
+              truncate() { files.set(name, new Uint8Array(0)); },
+              write(data) { files.set(name, new Uint8Array(data)); },
+              flush() {}, close() {},
+            };
+          },
+        };
+      },
+    };
+    return { storage: { getDirectory: async () => dir, persist: async () => true }, dir };
+  };
+  const makeCaches = (seed) => {
+    const map = new Map(seed || []);
+    return {
+      map,
+      async open() {
+        return {
+          async match(url) {
+            const buf = map.get(url);
+            return buf ? { arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) } : null;
+          },
+          async put(url, res) { map.set(url, new Uint8Array(await res.arrayBuffer())); },
+          async delete(url) { return map.delete(url); },
+        };
+      },
+    };
+  };
+  const okFetch = (counter) => async () => {
+    counter.n++;
+    return {
+      ok: true, status: 200,
+      headers: { get: (h) => (h === 'content-length' ? String(gzModel.length) : null) },
+      body: null,
+      arrayBuffer: async () => gzModel.buffer.slice(gzModel.byteOffset, gzModel.byteOffset + gzModel.byteLength),
+    };
+  };
+  const envOf = (opfs, caches, fetchFn) => ({
+    navigator: opfs ? { storage: opfs.storage } : {},
+    caches, fetch: fetchFn, sleep: async () => {},
+    DecompressionStream: globalThis.DecompressionStream,
+  });
+
+  { // download -> OPFS; second store instance -> OPFS hit, no fetch
+    const opfs = makeOpfs();
+    const counter = { n: 0 };
+    const store1 = T.createModelStore(envOf(opfs, makeCaches(), okFetch(counter)));
+    const buf1 = await store1.get(def);
+    const store2 = T.createModelStore(envOf(opfs, makeCaches(), okFetch(counter)));
+    const buf2 = await store2.get(def);
+    const rep2 = store2.report();
+    check('subv2 store: download stored decompressed in OPFS, reuse without fetch',
+      counter.n === 1
+      && new TextDecoder().decode(buf1) === 'fake-model-bytes-0123456789'
+      && new TextDecoder().decode(buf2) === 'fake-model-bytes-0123456789'
+      && rep2.cachedBytes > 0 && rep2.store === 'opfs'
+      && rep2.errors.length === 0);
+  }
+  { // v1 Cache Storage hit -> migrated to OPFS, no fetch
+    const opfs = makeOpfs();
+    const counter = { n: 0 };
+    const caches = makeCaches([[def.url, new Uint8Array(gzModel)]]);
+    const store = T.createModelStore(envOf(opfs, caches, okFetch(counter)));
+    const buf = await store.get(def);
+    const repM = store.report();
+    check('subv2 store: tinytest v1 cache reused + migrated, not re-downloaded',
+      counter.n === 0
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789'
+      && repM.migratedBytes > 0
+      && opfs.dir.files.has('fa.tzf.gz.raw'));
+  }
+  { // corrupt OPFS entry (meta size mismatch) -> re-download, reported
+    const opfs = makeOpfs();
+    opfs.dir.files.set('fa.tzf.gz.raw', new Uint8Array([1, 2, 3]));
+    opfs.dir.files.set('fa.tzf.gz.meta', new TextEncoder().encode(
+      JSON.stringify({ url: def.url, rawSize: 999 })));
+    const counter = { n: 0 };
+    const store = T.createModelStore(envOf(opfs, makeCaches(), okFetch(counter)));
+    const buf = await store.get(def);
+    const repC = store.report();
+    check('subv2 store: corrupt OPFS entry detected, re-downloaded, reported',
+      counter.n === 1
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789'
+      && repC.errors.some((e) => e.startsWith('opfs-corrupt')));
+  }
+  { // no OPFS + cache.put throws (the v1 silent bug) -> reported
+    const counter = { n: 0 };
+    const badCaches = {
+      async open() {
+        return {
+          async match() { return null; },
+          async put() { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; },
+        };
+      },
+    };
+    const store = T.createModelStore(envOf(null, badCaches, okFetch(counter)));
+    const buf = await store.get(def);
+    const rep = store.report();
+    check('subv2 store: storage failure reported (not swallowed like v1)',
+      new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789'
+      && rep.errors.some((e) => e.startsWith('cache-write'))
+      && rep.errors.some((e) => e.startsWith('not-stored')),
+      JSON.stringify(rep));
+  }
+  // --- 2026-12-30 iPhone fix: gzip accounting, retry/resume,
+  // variant fallback, corrupt-cache eviction, concurrency cap.
+  // Root cause: Pages serves .wasm gzip-encoded (Content-
+  // Length = compressed 303900 for tinyasr.wasm) while fetch
+  // hands over the decoded 885977 bytes; v2 compared them
+  // and called a good download 'short'.
+  const fakeWasm = new Uint8Array(64);
+  fakeWasm.set([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+  const wasmDef = {
+    url: 'https://example.com/web/tinyasr.wasm', size: fakeWasm.length,
+    gz: false, exact: true, name: 'tinyasr.wasm',
+  };
+  const respOf = (bytes, headers, status = 200) => ({
+    ok: status >= 200 && status < 300, status,
+    headers: { get: (h) => (headers && headers[h.toLowerCase()]) || null },
+    body: null,
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  });
+  { // gzip transport encoding: header is compressed size, body decoded
+    const opfs = makeOpfs();
+    let n = 0;
+    const fetchFn = async () => {
+      n++;
+      return respOf(fakeWasm, {
+        'content-length': '21', 'content-encoding': 'gzip',
+      });
+    };
+    const store = T.createModelStore(envOf(opfs, makeCaches(), fetchFn));
+    const buf = await store.get(wasmDef);
+    const store2 = T.createModelStore(envOf(opfs, makeCaches(), fetchFn));
+    const buf2 = await store2.get(wasmDef);
+    check('subv2fix: gzip-encoded wasm accepted (decoded body vs compressed header), cached in OPFS',
+      n === 1 && buf.byteLength === fakeWasm.length
+      && buf2.byteLength === fakeWasm.length
+      && opfs.dir.files.has('tinyasr.wasm.raw'));
+  }
+  { // cross-origin gzip: Content-Encoding hidden from JS (no
+    // Access-Control-Expose-Headers upstream), so the decoded
+    // wasm arrives under the compressed Content-Length with
+    // NO encoding header. Accept it in one fetch, never
+    // Range-resume it (that was Reza's HTTP 416, 2026-12-30:
+    // rejected 885977-byte body kept as resume state, retry
+    // asked bytes=885977- of a 303900-byte encoded file).
+    const seenRanges = [];
+    let n = 0;
+    const fetchFn = async (url, opts) => {
+      n++;
+      seenRanges.push(opts && opts.headers && opts.headers.Range);
+      return respOf(fakeWasm, { 'content-length': '21' });
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const buf = await store.get(wasmDef);
+    check('subv2fix: cross-origin decoded wasm (encoding header hidden) accepted, no Range',
+      n === 1 && buf.byteLength === fakeWasm.length
+      && seenRanges.every((r) => !r),
+      JSON.stringify(seenRanges));
+  }
+  { // HTTP 416 on a resume retry: drop resume, restart clean
+    const seenRanges = [];
+    let n = 0;
+    const fetchFn = async (url, opts) => {
+      n++;
+      seenRanges.push(opts && opts.headers && opts.headers.Range);
+      if (n === 1) {
+        let sent = false;
+        return {
+          ok: true, status: 200,
+          headers: { get: (h) => (h === 'content-length' ? String(gzModel.length) : null) },
+          body: {
+            getReader: () => ({
+              async read() {
+                if (!sent) { sent = true; return { done: false, value: new Uint8Array(gzModel.slice(0, 10)) }; }
+                throw new Error('connection reset');
+              },
+            }),
+          },
+        };
+      }
+      if (n === 2) return respOf(new Uint8Array(0), {}, 416);
+      return respOf(new Uint8Array(gzModel), { 'content-length': String(gzModel.length) });
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const buf = await store.get(def);
+    check('subv2fix: HTTP 416 clears resume and restarts from byte 0',
+      n === 3 && seenRanges[1] === 'bytes=10-' && !seenRanges[2]
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789',
+      JSON.stringify(seenRanges));
+  }
+  { // short download, then success on retry
+    let n = 0;
+    const fetchFn = async () => {
+      n++;
+      return n === 1
+        ? respOf(gzModel.slice(0, 5), { 'content-length': String(gzModel.length) })
+        : respOf(new Uint8Array(gzModel), { 'content-length': String(gzModel.length) });
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const buf = await store.get(def);
+    check('subv2fix: short download retried, then succeeds',
+      n === 2 && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789');
+  }
+  { // mid-stream drop resumes with Range, 206 appends
+    const seenRanges = [];
+    let n = 0;
+    const fetchFn = async (url, opts) => {
+      n++;
+      seenRanges.push(opts && opts.headers && opts.headers.Range);
+      if (n === 1) {
+        let sent = false;
+        return {
+          ok: true, status: 200,
+          headers: { get: (h) => (h === 'content-length' ? String(gzModel.length) : null) },
+          body: {
+            getReader: () => ({
+              async read() {
+                if (!sent) { sent = true; return { done: false, value: new Uint8Array(gzModel.slice(0, 10)) }; }
+                throw new Error('connection reset');
+              },
+            }),
+          },
+        };
+      }
+      return respOf(new Uint8Array(gzModel.slice(10)),
+        { 'content-length': String(gzModel.length - 10) }, 206);
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const buf = await store.get(def);
+    check('subv2fix: dropped stream resumes via Range and completes',
+      n === 2 && seenRanges[1] === 'bytes=10-'
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789',
+      JSON.stringify(seenRanges));
+  }
+  { // network failure: 3 attempts, error names file + attempts + kind
+    let n = 0;
+    const fetchFn = async () => { n++; throw new Error('offline'); };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    let err = null;
+    try { await store.get(def); } catch (e) { err = e; }
+    check('subv2fix: network error after 3 attempts names file/reason/kind',
+      n === 3 && err && err.kind === 'network' && err.attempts === 3
+      && err.message.includes('fa.tzf.gz') && err.message.includes('3 attempts'),
+      err && err.message);
+  }
+  { // HTTP 404 is not retried and is not a 'check internet' error
+    let n = 0;
+    const fetchFn = async () => { n++; return respOf(new Uint8Array(0), {}, 404); };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    let err = null;
+    try { await store.get(def); } catch (e) { err = e; }
+    check('subv2fix: HTTP 404 fails once, kind=http',
+      n === 1 && err && err.kind === 'http' && err.message.includes('HTTP 404'),
+      err && err.message);
+  }
+  { // corrupt Cache Storage entry evicted + re-downloaded
+    const counter = { n: 0 };
+    const caches = makeCaches([[def.url, new Uint8Array([9, 9, 9, 9])]]);
+    const store = T.createModelStore(envOf(makeOpfs(), caches, okFetch(counter)));
+    const buf = await store.get(def);
+    const rep = store.report();
+    check('subv2fix: corrupt cache entry detected, evicted, re-fetched',
+      counter.n === 1
+      && new TextDecoder().decode(buf) === 'fake-model-bytes-0123456789'
+      && rep.errors.some((e) => e.startsWith('cache-corrupt')));
+  }
+  { // corrupt OPFS wasm (bad magic, meta agrees) re-downloaded
+    const opfs = makeOpfs();
+    opfs.dir.files.set('tinyasr.wasm.raw', new Uint8Array(64).fill(7));
+    opfs.dir.files.set('tinyasr.wasm.meta', new TextEncoder().encode(
+      JSON.stringify({ url: wasmDef.url, rawSize: 64 })));
+    let n = 0;
+    const fetchFn = async () => {
+      n++;
+      return respOf(fakeWasm, { 'content-length': String(fakeWasm.length) });
+    };
+    const store = T.createModelStore(envOf(opfs, makeCaches(), fetchFn));
+    const buf = await store.get(wasmDef);
+    check('subv2fix: corrupt OPFS wasm detected by magic, re-fetched',
+      n === 1 && buf.byteLength === 64 && new Uint8Array(buf)[1] === 0x61);
+  }
+  { // variant fallback: relaxed unsupported -> plain loads
+    const badModule = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 9, 9, 9, 9]);
+    const emptyModule = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+    const defs = [
+      { name: 'tinyasr-relaxed.wasm', url: 'x/relaxed', size: 8, gz: false, exact: true },
+      { name: 'tinyasr.wasm', url: 'x/plain', size: 8, gz: false, exact: true },
+    ];
+    const getFn = async (d) => (d.name.includes('relaxed') ? badModule.buffer : emptyModule.buffer);
+    const exportsObj = await T.pickWasm(defs, {}, 'TinyASR', getFn, async () => {});
+    let err = null;
+    try {
+      await T.pickWasm(defs, {}, 'TinyASR',
+        async () => { throw new Error('tinyasr.wasm: network error (offline) (after 3 attempts)'); },
+        async () => {});
+    } catch (e) { err = e; }
+    check('subv2fix: wasm variant fallback + aggregated failure reasons',
+      !!exportsObj && err && err.kind === 'network'
+      && err.message.includes('TinyASR WASM failed')
+      && err.message.includes('network error'));
+  }
+  { // at most 2 downloads in flight at once
+    let active = 0;
+    let maxActive = 0;
+    const fetchFn = async () => {
+      active++; maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 15));
+      active--;
+      return respOf(new Uint8Array(gzModel), { 'content-length': String(gzModel.length) });
+    };
+    const store = T.createModelStore(envOf(makeOpfs(), makeCaches(), fetchFn));
+    const defs = [0, 1, 2, 3, 4].map((i) => ({
+      url: 'https://example.com/models/m' + i + '.tzf.gz',
+      size: gzModel.length, gz: true, name: 'm' + i + '.tzf.gz',
+    }));
+    await Promise.all(defs.map((d) => store.get(d)));
+    check('subv2fix: download parallelism capped at 2', maxActive === 2,
+      'maxActive=' + maxActive);
+  }
 }
+
+
+// --- Adult (18+) channels (2026-12-31): inside country feeds, no
+// separate adult category, marked for the play() warning gate ---
+{
+  check('adult: no separate adult/xxx feed', !D.FEEDS.adult && !D.FEEDS.xxx);
+  const counts = Object.fromEntries(Object.entries(D.ADULT_BY_FEED).map(([k, v]) => [k, v.length]));
+  check('adult: counts us20 ca1 ru1 mx2 ae1 jp2',
+    counts.us === 20 && counts.ca === 1 && counts.ru === 1 && counts.mx === 2 && counts.ae === 1 && counts.jp === 2,
+    JSON.stringify(counts));
+  check('adult: every feed key is a real country feed',
+    Object.keys(D.ADULT_BY_FEED).every((k) => D.FEEDS[k] && D.FEEDS[k].url));
+  check('adult: cap 20 per country',
+    Object.values(D.ADULT_BY_FEED).every((v) => v.length <= 20));
+  check('adult: all https, no dup urls',
+    [...D.ADULT_URLS].every((u) => u.startsWith('https://'))
+    && D.ADULT_URLS.size === Object.values(D.ADULT_BY_FEED).flat().length);
+  const usRows = D.buildFeedRows('us', { us: '#EXTM3U\n#EXTINF:-1,Regular TV\nhttps://example.com/reg.m3u8\n' });
+  const usAdult = usRows.filter((r) => r.adult);
+  check('adult: us feed rows carry adult:true + 18+ group',
+    usAdult.length === 20 && usAdult.every((r) => r.feed === 'us' && r.group.includes('18+')));
+  check('adult: regular row not marked',
+    usRows.find((r) => r.name === 'Regular TV').adult === false);
+  const ruRows = D.buildFeedRows('ru', { ru: '#EXTM3U\n' });
+  check('adult: ru feed has the Russian row', ruRows.length === 1 && ruRows[0].adult === true);
+  const fasRows = D.buildFeedRows('fas', {});
+  check('adult: none in the Iran feed', fasRows.every((r) => !r.adult));
+  check('adult: isAdultChannel by flag and by snapshot url',
+    D.isAdultChannel({ adult: true, url: 'https://x/y.m3u8' })
+    && D.isAdultChannel({ url: 'https://cdn.adultiptv.net/milf.m3u8' })
+    && !D.isAdultChannel({ url: 'https://example.com/reg.m3u8' })
+    && !D.isAdultChannel(null));
+  check('adult: gate wired in phone app (5 languages + session)',
+    (appSrc.match(/adultTitle:/g) || []).length === 5
+    && appSrc.includes('isAdultChannel(c) && !adultConfirmed')
+    && appSrc.includes("sessionStorage.setItem('msat_adult_ok'"));
+  const tvSrc = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  check('adult: gate wired in TV app (5 languages + remote zone)',
+    (tvSrc.match(/adultTitle:/g) || []).length === 5
+    && tvSrc.includes('isAdultChannel(c) && !adultConfirmed')
+    && tvSrc.includes("setFocus('adult', 0)"));
+  check('adult: 18+ badge kept on phone + TV rows',
+    appSrc.includes('adultBadge()') && tvSrc.includes('adultBadge()')
+    && appSrc.includes("b.textContent = '18+'") && tvSrc.includes("b.textContent = '18+'"));
+
+  // --- Adult ordering (Reza, 2026-12-31): near the end of each
+  // country list, not exactly last, a few normal channels after ---
+  const m3uOf = (n) => '#EXTM3U\n' + Array.from({ length: n }, (_, i) =>
+    '#EXTINF:-1,Channel ' + String(i).padStart(3, '0') + '\nhttps://example.com/c' + i + '.m3u8\n').join('');
+  // Large feed (us: 200 normal + 20 adult): adult block starts at
+  // 190, exactly 10 normal channels after it, none before it early.
+  const bigRows = D.buildFeedRows('us', { us: m3uOf(200) });
+  const bigAdultIdx = bigRows.map((r, i) => (r.adult ? i : -1)).filter((i) => i >= 0);
+  check('adult order: big feed adult block near end (190/220, tail 10)',
+    bigRows.length === 220 && bigAdultIdx.length === 20
+    && bigAdultIdx[0] === 190 && bigAdultIdx[19] === 209
+    && bigRows.slice(210).every((r) => !r.adult)
+    && bigRows.slice(0, 190).every((r) => !r.adult),
+    'first=' + bigAdultIdx[0] + ' last=' + bigAdultIdx[19] + ' len=' + bigRows.length);
+  // Small feed (ae: 20 normal + 1 adult): tail scales to 2.
+  const aeRows = D.buildFeedRows('ae', { ae: m3uOf(20) });
+  check('adult order: small feed adult at 18/21, 2 normal after',
+    aeRows.length === 21 && aeRows[18].adult === true
+    && aeRows.slice(19).every((r) => !r.adult)
+    && aeRows.slice(0, 18).every((r) => !r.adult));
+  // Tiny feed (ru: 1 normal + 1 adult): no room for a tail, adult
+  // last rather than first.
+  const ruTiny = D.buildFeedRows('ru', { ru: m3uOf(1) });
+  check('adult order: tiny feed adult after the sole normal row',
+    ruTiny.length === 2 && !ruTiny[0].adult && ruTiny[1].adult === true);
+  // No-adult feed: plain alphabetical order untouched.
+  const deRows = D.buildFeedRows('de', { de: '#EXTM3U\n#EXTINF:-1,Zeta\nhttps://example.com/z.m3u8\n#EXTINF:-1,Alpha\nhttps://example.com/a.m3u8\n' });
+  check('adult order: no-adult feed stays alphabetical',
+    deRows.map((r) => r.name).join(',') === 'Alpha,Zeta');
+  check('adult order: tail counts scale and cap at 10',
+    D.adultTailCount(0) === 0 && D.adultTailCount(1) === 0
+    && D.adultTailCount(2) === 1 && D.adultTailCount(20) === 2
+    && D.adultTailCount(50) === 5 && D.adultTailCount(1000) === 10);
+  // Search results (cap 200): 300 normal + 20 adult matches, input
+  // name-sorted (adult names first) — cap trims the normal bulk,
+  // adult block lands at 170..189 with 10 normal matches after it.
+  const searchIn = [
+    ...Array.from({ length: 20 }, (_, i) => ({ name: 'Adult ' + i, url: 'https://x/a' + i, adult: true })),
+    ...Array.from({ length: 300 }, (_, i) => ({ name: 'Channel ' + String(i).padStart(3, '0'), url: 'https://x/c' + i })),
+  ];
+  const searchOut = D.orderAdultNearEnd(searchIn, 200);
+  check('adult order: search cap keeps adult near end (170/200, tail 10)',
+    searchOut.length === 200
+    && searchOut.slice(0, 170).every((r) => !r.adult)
+    && searchOut.slice(170, 190).every((r) => r.adult)
+    && searchOut.slice(190).every((r) => !r.adult));
+  // Specific search (few matches): adult still not first, 1 normal after.
+  const specific = D.orderAdultNearEnd([
+    { name: 'Adult A', url: 'https://x/aa', adult: true },
+    { name: 'Adult B', url: 'https://x/ab', adult: true },
+    { name: 'Channel 1', url: 'https://x/1' },
+    { name: 'Channel 2', url: 'https://x/2' },
+    { name: 'Channel 3', url: 'https://x/3' },
+  ], 200);
+  check('adult order: specific search adult before last normal match',
+    specific.map((r) => r.name).join(',') === 'Channel 1,Channel 2,Adult A,Adult B,Channel 3');
+  // All-adult / no-adult search results pass through (capped).
+  check('adult order: all-adult and no-adult results unchanged',
+    D.orderAdultNearEnd(searchIn.slice(0, 20), 200).length === 20
+    && D.orderAdultNearEnd(searchIn.slice(20), 200).length === 200
+    && D.orderAdultNearEnd(searchIn.slice(20), 200).every((r) => !r.adult));
+  check('adult order: search wired the same on phone + TV',
+    appSrc.includes('orderAdultNearEnd(matches, SEARCH_CAP)')
+    && tvSrc.includes('orderAdultNearEnd(matches, SEARCH_CAP)'));
+}
+
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

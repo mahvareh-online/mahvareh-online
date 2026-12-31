@@ -753,22 +753,58 @@ function setBtnName(btn, text) {
 // falls back to a CSS "pseudo-fullscreen" that fills the viewport,
 // plus WebApp.requestFullscreen() to hide Telegram's own chrome, and
 // the Telegram Back button to exit (Android system back fires it).
+//
+// Desktop report 2026-12-31 («fullscreen icon doesn't work on the
+// computer»): real fullscreen used to target the <video> alone, so
+// the button itself (and the subtitle overlay) stayed OUTSIDE the
+// fullscreen element — no visible icon to exit with, no captions.
+// Some embedders (Telegram Desktop's WebEngine, WebViews without a
+// fullscreen permission handler) also leave the requestFullscreen
+// promise pending forever, so the pseudo fallback never engaged and
+// the tap did literally nothing. Now: fullscreen targets the player
+// box (.video-wrap, button + overlays included), each attempt is
+// raced against a timeout, webkit-prefixed APIs are covered, and the
+// pseudo fallback lifts the whole .player stacking context above
+// the desktop two-column layout's pinned search (z-index 6), which
+// otherwise painted over the pseudo-fullscreen video.
 let pseudoFs = false;
+const playerBox = document.getElementById('playerBox');
+
+function fsElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
 
 function syncFsBtn() {
-  const active = pseudoFs || !!document.fullscreenElement;
+  const active = pseudoFs || !!fsElement();
   fsBtn.classList.toggle('is-fullscreen', active);
   fsBtn.setAttribute('aria-label', active ? S('fsExit') : S('fsEnter'));
 }
 
-async function enterRealFullscreen() {
+// One real-fullscreen attempt on `el`. Resolves true only when a
+// fullscreen element actually exists afterwards; a rejected, missing
+// or never-settling request (embedder without a fullscreen handler)
+// resolves false so the caller can fall through to the next target
+// or the pseudo fallback instead of hanging on the tap.
+async function requestFsOn(el) {
+  const req = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+  if (!req) return false;
   try {
-    if (video.requestFullscreen) {
-      const p = video.requestFullscreen();
-      if (p && p.catch) await p;
-      return !!document.fullscreenElement;
+    const p = req.call(el);
+    if (p && p.then) {
+      p.catch(() => { /* handled by the fsElement check below */ });
+      await Promise.race([p.catch(() => {}),
+        new Promise((r) => setTimeout(r, 900))]);
     }
-  } catch (e) { /* no fullscreen support in this WebView */ }
+  } catch (e) { return false; }
+  return !!fsElement();
+}
+
+async function enterRealFullscreen() {
+  // Player box first: keeps the exit button and live-subtitle
+  // overlay inside fullscreen. Video alone next (some WebViews only
+  // allow media-element fullscreen), then iOS's native player.
+  if (await requestFsOn(videoWrap)) return true;
+  if (await requestFsOn(video)) return true;
   try {
     if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return true; }
   } catch (e) { /* iOS only */ }
@@ -778,6 +814,7 @@ async function enterRealFullscreen() {
 function enterPseudoFullscreen() {
   pseudoFs = true;
   videoWrap.classList.add('fs-fallback');
+  if (playerBox) playerBox.classList.add('fs-on');
   try { if (tg && tg.requestFullscreen) tg.requestFullscreen(); } catch (e) { /* optional */ }
   try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) { /* optional */ }
   syncFsBtn();
@@ -786,23 +823,39 @@ function enterPseudoFullscreen() {
 function exitPseudoFullscreen() {
   pseudoFs = false;
   videoWrap.classList.remove('fs-fallback');
+  if (playerBox) playerBox.classList.remove('fs-on');
   try { if (tg && tg.exitFullscreen) tg.exitFullscreen(); } catch (e) { /* optional */ }
   try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) { /* optional */ }
   syncFsBtn();
 }
 
+async function exitRealFullscreen() {
+  try {
+    if (document.exitFullscreen) await document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  } catch (e) { /* already out */ }
+}
+
 async function toggleFullscreen() {
   if (pseudoFs) { exitPseudoFullscreen(); return; }
-  if (document.fullscreenElement) {
-    try { await document.exitFullscreen(); } catch (e) { /* already out */ }
-    return;
-  }
+  if (fsElement()) { await exitRealFullscreen(); syncFsBtn(); return; }
   if (!(await enterRealFullscreen())) enterPseudoFullscreen();
   syncFsBtn();
 }
 
 fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
-document.addEventListener('fullscreenchange', syncFsBtn);
+function onFsChange() {
+  // A slow embedder may grant real fullscreen after the timeout
+  // already engaged the pseudo fallback — real wins, drop the CSS.
+  if (fsElement() && pseudoFs) {
+    pseudoFs = false;
+    videoWrap.classList.remove('fs-fallback');
+    if (playerBox) playerBox.classList.remove('fs-on');
+  }
+  syncFsBtn();
+}
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
 try { if (tg && tg.onEvent) tg.onEvent('backButtonClicked', () => { if (pseudoFs) exitPseudoFullscreen(); }); } catch (e) { /* optional */ }
 syncFsBtn();
 const langSelect = document.getElementById('langSelect');
@@ -3104,7 +3157,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=61', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=62', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3133,7 +3186,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=61', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=62', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -6178,10 +6231,7 @@ if (installModal) installModal.addEventListener('click', (e) => { if (e.target =
 // root so Android exits the app.
 window.__mahvarehHandleBack = function () {
   if (pseudoFs) { exitPseudoFullscreen(); return true; }
-  if (document.fullscreenElement && document.exitFullscreen) {
-    try { document.exitFullscreen(); } catch (e) { /* already out */ }
-    return true;
-  }
+  if (fsElement()) { exitRealFullscreen(); return true; }
   if (installModal && !installModal.hidden) { hideInstallModal(); return true; }
   if (query) {
     query = '';
