@@ -2216,7 +2216,12 @@ async function searchAllClient(q, { onProgress } = {}) {
       matches.push(c);
     }
     matches.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
-    if (matches.length > SEARCH_CAP) matches.length = SEARCH_CAP;
+    // Adult matches near the end of the results too, a few normal
+    // matches after them; the cap trims the normal bulk, not the
+    // adult block/tail (see orderAdultNearEnd in data.js).
+    const ordered = orderAdultNearEnd(matches, SEARCH_CAP);
+    matches.length = 0;
+    matches.push(...ordered);
     if (onProgress) onProgress(matches.slice());
   };
   for (const k of keys) {

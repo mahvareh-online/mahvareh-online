@@ -3104,7 +3104,7 @@ function maybeFinishSubtitleLoad(session) {
 
 function ensureWhisperWorker() {
   if (subWhisperWorker) return subWhisperWorker;
-  const worker = new Worker('subtitles-worker.js?v=59', { type: 'module' });
+  const worker = new Worker('subtitles-worker.js?v=60', { type: 'module' });
   subWhisperWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -3133,7 +3133,7 @@ function ensureWhisperWorker() {
 
 function ensureTinyWorker() {
   if (subTinyWorker) return subTinyWorker;
-  const worker = new Worker('tiny-subtitles-worker.js?v=59', { type: 'module' });
+  const worker = new Worker('tiny-subtitles-worker.js?v=60', { type: 'module' });
   subTinyWorker = worker;
   worker.onmessage = (event) => {
     const msg = event.data || {};
@@ -5916,7 +5916,7 @@ function play(c, keepTried) {
 // case-insensitive — better than the D1 build's prefix-only FTS5).
 // Feeds already in memory answer instantly; the rest are fetched in
 // the background (bounded concurrency) and results update as they
-// arrive. Deduped by URL, capped at 200, sorted by name.
+// arrive. Deduped by URL, capped at 200, sorted by name (adult matches near the end).
 const SEARCH_CAP = 200;
 const SEARCH_CONCURRENCY = 6;
 
@@ -5943,7 +5943,12 @@ async function searchAllClient(q, { onProgress } = {}) {
       matches.push(c);
     }
     matches.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
-    if (matches.length > SEARCH_CAP) matches.length = SEARCH_CAP;
+    // Adult matches near the end of the results too, a few normal
+    // matches after them; the cap trims the normal bulk, not the
+    // adult block/tail (see orderAdultNearEnd in data.js).
+    const ordered = orderAdultNearEnd(matches, SEARCH_CAP);
+    matches.length = 0;
+    matches.push(...ordered);
     if (onProgress) onProgress(matches.slice());
   };
   // Loaded feeds first (instant), then the rest in the background.

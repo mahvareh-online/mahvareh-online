@@ -885,6 +885,44 @@ function isAdultChannel(c) {
   return !!(c && (c.adult || ADULT_URLS.has(c.url)));
 }
 
+// Adult ordering (Reza, 2026-12-31): adult rows sit NEAR the end of
+// their country list — not exactly last, but far enough down that
+// reaching them takes a long scroll, with a few normal channels
+// after them. Alphabetical order alone put "AdultIPTV ..." at the
+// very top of the US list. Input must already be name-sorted; the
+// normal bulk and the adult block each keep that order, and the
+// tail is the alphabetically-last normal rows. Tail size scales
+// with the list (a tenth of the normal rows, capped at 10, at
+// least 1 when there are 2+ normal rows) so small countries keep
+// the adult block far down too. With 0-1 normal rows there is no
+// room for a tail — adult goes after them (exactly last beats
+// first). Favorites/history are user-chosen and never reordered.
+// `cap` (search results): the cap trims the normal bulk, never the
+// adult block or the tail, so a generic search still shows adult
+// matches only after a long scroll instead of dropping them — or
+// surfacing them at the top — and a specific search finds them.
+const ADULT_TAIL_MAX = 10;
+function adultTailCount(normalCount) {
+  if (normalCount < 2) return 0;
+  return Math.min(ADULT_TAIL_MAX, Math.max(1, Math.floor(normalCount / 10)));
+}
+function orderAdultNearEnd(rows, cap) {
+  const adult = rows.filter((c) => isAdultChannel(c));
+  if (!adult.length) return cap ? rows.slice(0, cap) : rows.slice();
+  const normal = rows.filter((c) => !isAdultChannel(c));
+  if (!normal.length) return cap ? adult.slice(0, cap) : adult.slice();
+  let shownAdult = adult.length;
+  let shownNormal = normal.length;
+  if (cap && normal.length + adult.length > cap) {
+    shownAdult = Math.min(adult.length, cap);
+    shownNormal = Math.max(0, cap - shownAdult);
+  }
+  const tail = adultTailCount(shownNormal);
+  const bulk = normal.slice(0, shownNormal - tail);
+  const tailRows = tail ? normal.slice(normal.length - tail) : [];
+  return [...bulk, ...adult.slice(0, shownAdult), ...tailRows];
+}
+
 // Per-source filters, same as the server's refreshFeed():
 // - 'fas': only the PLAYABLE_FAS set.
 // - 'persiana': drop radio stations + PERSIANA_DEAD. Telewebion 403s
@@ -939,7 +977,9 @@ function buildFeedRows(feedKey, sourceTexts) {
     rows.push({ id: feedKey + '|' + r.url, feed: feedKey, tvgId: null, name: r.name, logo: r.logo || '', group: '🔞 18+', url: r.url, tier: 'https', qualityHeight: null, embed: null, adult: true });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
-  return rows;
+  // Adult block near the end, a few normal channels after it
+  // (see orderAdultNearEnd). Phone and TV share this via data.js.
+  return orderAdultNearEnd(rows);
 }
 
 // Feeds that can actually be fetched (a URL or sources). 'other' is

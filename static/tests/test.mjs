@@ -24,7 +24,7 @@ function check(name, cond, extra = '') {
 
 const dataSrc = readFileSync(join(STATIC, 'data.js'), 'utf-8');
 const appSrc = readFileSync(join(STATIC, 'app.js'), 'utf-8');
-const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds,parseNameQuality,qualityBadgeLabel,channelQuality,setQualityMap,displayChannelName,ADULT_BY_FEED,ADULT_URLS,isAdultChannel};')();
+const D = new Function(dataSrc + '; return {FEEDS,EXTRA_FAS,PLAYABLE_FAS,PERSIANA_DEAD,DEAD_URLS,NO_CORS_HOSTS,isUnplayableUrl,isNoCorsUrl,parseM3u,buildFeedRows,fetchableFeeds,parseNameQuality,qualityBadgeLabel,channelQuality,setQualityMap,displayChannelName,ADULT_BY_FEED,ADULT_URLS,isAdultChannel,adultTailCount,orderAdultNearEnd};')();
 
 // --- data integrity ---
 check('FEEDS: 195 feeds', Object.keys(D.FEEDS).length === 195, String(Object.keys(D.FEEDS).length));
@@ -627,7 +627,7 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     ['continueTitle', 'audioOnly', 'pipLabel', 'sleepLabel', 'shareLabel'].every(
       (k) => (appSrc.match(new RegExp(k + ':', 'g')) || []).length === 5));
   const swSrc = readFileSync(join(STATIC, 'sw.js'), 'utf-8');
-  check('PWA: sw cache bumped to mahvareh-v59-adult-gate', swSrc.includes("CACHE = 'mahvareh-v59-adult-gate'"));
+  check('PWA: sw cache bumped to mahvareh-v60-adult-near-end', swSrc.includes("CACHE = 'mahvareh-v60-adult-near-end'"));
   // Asset version tokens must match the SW cache version, so a fresh
   // index.html never loads stale cached app.js/styles.css (dead gear
   // button, 2026-12-14). Bump both together on every release.
@@ -1527,6 +1527,74 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     (tvSrc.match(/adultTitle:/g) || []).length === 5
     && tvSrc.includes('isAdultChannel(c) && !adultConfirmed')
     && tvSrc.includes("setFocus('adult', 0)"));
+  check('adult: 18+ badge kept on phone + TV rows',
+    appSrc.includes('adultBadge()') && tvSrc.includes('adultBadge()')
+    && appSrc.includes("b.textContent = '18+'") && tvSrc.includes("b.textContent = '18+'"));
+
+  // --- Adult ordering (Reza, 2026-12-31): near the end of each
+  // country list, not exactly last, a few normal channels after ---
+  const m3uOf = (n) => '#EXTM3U\n' + Array.from({ length: n }, (_, i) =>
+    '#EXTINF:-1,Channel ' + String(i).padStart(3, '0') + '\nhttps://example.com/c' + i + '.m3u8\n').join('');
+  // Large feed (us: 200 normal + 20 adult): adult block starts at
+  // 190, exactly 10 normal channels after it, none before it early.
+  const bigRows = D.buildFeedRows('us', { us: m3uOf(200) });
+  const bigAdultIdx = bigRows.map((r, i) => (r.adult ? i : -1)).filter((i) => i >= 0);
+  check('adult order: big feed adult block near end (190/220, tail 10)',
+    bigRows.length === 220 && bigAdultIdx.length === 20
+    && bigAdultIdx[0] === 190 && bigAdultIdx[19] === 209
+    && bigRows.slice(210).every((r) => !r.adult)
+    && bigRows.slice(0, 190).every((r) => !r.adult),
+    'first=' + bigAdultIdx[0] + ' last=' + bigAdultIdx[19] + ' len=' + bigRows.length);
+  // Small feed (ae: 20 normal + 1 adult): tail scales to 2.
+  const aeRows = D.buildFeedRows('ae', { ae: m3uOf(20) });
+  check('adult order: small feed adult at 18/21, 2 normal after',
+    aeRows.length === 21 && aeRows[18].adult === true
+    && aeRows.slice(19).every((r) => !r.adult)
+    && aeRows.slice(0, 18).every((r) => !r.adult));
+  // Tiny feed (ru: 1 normal + 1 adult): no room for a tail, adult
+  // last rather than first.
+  const ruTiny = D.buildFeedRows('ru', { ru: m3uOf(1) });
+  check('adult order: tiny feed adult after the sole normal row',
+    ruTiny.length === 2 && !ruTiny[0].adult && ruTiny[1].adult === true);
+  // No-adult feed: plain alphabetical order untouched.
+  const deRows = D.buildFeedRows('de', { de: '#EXTM3U\n#EXTINF:-1,Zeta\nhttps://example.com/z.m3u8\n#EXTINF:-1,Alpha\nhttps://example.com/a.m3u8\n' });
+  check('adult order: no-adult feed stays alphabetical',
+    deRows.map((r) => r.name).join(',') === 'Alpha,Zeta');
+  check('adult order: tail counts scale and cap at 10',
+    D.adultTailCount(0) === 0 && D.adultTailCount(1) === 0
+    && D.adultTailCount(2) === 1 && D.adultTailCount(20) === 2
+    && D.adultTailCount(50) === 5 && D.adultTailCount(1000) === 10);
+  // Search results (cap 200): 300 normal + 20 adult matches, input
+  // name-sorted (adult names first) — cap trims the normal bulk,
+  // adult block lands at 170..189 with 10 normal matches after it.
+  const searchIn = [
+    ...Array.from({ length: 20 }, (_, i) => ({ name: 'Adult ' + i, url: 'https://x/a' + i, adult: true })),
+    ...Array.from({ length: 300 }, (_, i) => ({ name: 'Channel ' + String(i).padStart(3, '0'), url: 'https://x/c' + i })),
+  ];
+  const searchOut = D.orderAdultNearEnd(searchIn, 200);
+  check('adult order: search cap keeps adult near end (170/200, tail 10)',
+    searchOut.length === 200
+    && searchOut.slice(0, 170).every((r) => !r.adult)
+    && searchOut.slice(170, 190).every((r) => r.adult)
+    && searchOut.slice(190).every((r) => !r.adult));
+  // Specific search (few matches): adult still not first, 1 normal after.
+  const specific = D.orderAdultNearEnd([
+    { name: 'Adult A', url: 'https://x/aa', adult: true },
+    { name: 'Adult B', url: 'https://x/ab', adult: true },
+    { name: 'Channel 1', url: 'https://x/1' },
+    { name: 'Channel 2', url: 'https://x/2' },
+    { name: 'Channel 3', url: 'https://x/3' },
+  ], 200);
+  check('adult order: specific search adult before last normal match',
+    specific.map((r) => r.name).join(',') === 'Channel 1,Channel 2,Adult A,Adult B,Channel 3');
+  // All-adult / no-adult search results pass through (capped).
+  check('adult order: all-adult and no-adult results unchanged',
+    D.orderAdultNearEnd(searchIn.slice(0, 20), 200).length === 20
+    && D.orderAdultNearEnd(searchIn.slice(20), 200).length === 200
+    && D.orderAdultNearEnd(searchIn.slice(20), 200).every((r) => !r.adult));
+  check('adult order: search wired the same on phone + TV',
+    appSrc.includes('orderAdultNearEnd(matches, SEARCH_CAP)')
+    && tvSrc.includes('orderAdultNearEnd(matches, SEARCH_CAP)'));
 }
 
 
