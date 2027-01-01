@@ -5,6 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0b0b0d">
 <meta name="color-scheme" content="dark">
+<script>
+/* TV browsers (2027-01-01, Samsung TV report): the landing is a
+   marketing page — a TV remote cannot use it, and old Tizen/webOS
+   Chromium renders it broken/light (no CSS var()/clamp()/grid).
+   Detect TV user agents BEFORE any stylesheet/font loads and go
+   straight to the D-pad TV version at /tv/ (location.replace, so
+   Back does not bounce back here and re-redirect). Escape hatch:
+   ?noredirect stays on the landing and shows a TV-version banner
+   instead. The landing language seeds the TV app language
+   (msat_lang) only when the TV app has no saved language yet.
+   Plain ES5: this must parse on Chromium 38-era TV browsers. */
+(function () {
+  var ua = (navigator && navigator.userAgent) || '';
+  var isTv = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|Android TV|Google TV|BRAVIA|HbbTV|VIDAA|Viera|CrKey|AFT[A-Z]|Roku|AppleTV/i.test(ua);
+  var root = document.documentElement;
+  function addClass(c) {
+    if (root.className.indexOf(c) === -1) root.className += (root.className ? ' ' : '') + c;
+  }
+  /* Legacy-engine classes drive the compat CSS at the end of the
+     style block (concrete dark colors, no clamp/grid layout). */
+  var supports = (window.CSS && window.CSS.supports) ? function (p, v) {
+    try { return window.CSS.supports(p, v); } catch (e) { return false; }
+  } : function () { return false; };
+  if (!supports('color', 'var(--x)') || !supports('font-size', 'clamp(1px,2vw,3px)')) addClass('legacy');
+  if (!supports('display', 'grid')) addClass('no-grid');
+  if (!isTv) return;
+  addClass('tv-browser');
+  var search = window.location.search || '';
+  var noRedirect = /[?&]noredirect(=|&|$)/.test(search);
+  if (!noRedirect) {
+    try {
+      if (!window.localStorage.getItem('msat_lang')) {
+        window.localStorage.setItem('msat_lang', 'en');
+      }
+    } catch (e) { /* storage unavailable: TV app defaults to fa */ }
+    window.location.replace('../tv/' + search);
+    return;
+  }
+  /* ?noredirect on a TV: offer the TV version up top, focused so
+     the remote OK button opens it. */
+  function banner() {
+    if (!document.body || document.getElementById('tvBanner')) return;
+    var bar = document.createElement('div');
+    bar.id = 'tvBanner';
+    bar.className = 'tv-banner';
+    var text = document.createElement('span');
+    text.textContent = 'A TV version is ready for this screen.';
+    var link = document.createElement('a');
+    link.href = '../tv/';
+    link.textContent = 'Open the TV version';
+    bar.appendChild(text);
+    bar.appendChild(link);
+    document.body.insertBefore(bar, document.body.firstChild);
+    try { link.focus(); } catch (e) { /* focus is a nicety */ }
+  }
+  if (document.addEventListener) document.addEventListener('DOMContentLoaded', banner);
+})();
+</script>
 <title>Mahvareh Online — Watch Satellite TV Online, Free Live Channels</title>
 <meta name="description" content="Mahvareh Online — watch satellite TV online free; 20,000+ live satellite and TV channels from 185+ countries, no dish required, just the internet. Free and open-source, directly in your browser.">
 <meta name="keywords" content="watch satellite tv online, satellite tv online, free satellite tv, live satellite channels, satellite tv, watch tv online free, free IPTV, live television, IPTV channels, satellite channels">
@@ -139,7 +197,7 @@ nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(11,11,13,.82);bac
 .nav-cta:hover{background:var(--red-d);transform:translateY(-1px)}
 .nav-cta:active{transform:translateY(1px)}
 /* hero: one screen */
-.hero{min-height:100svh;display:flex;align-items:center;padding:120px 0 64px;position:relative}
+.hero{min-height:100vh;min-height:100svh;display:flex;align-items:center;padding:120px 0 64px;position:relative}
 .hero::before{content:"";position:absolute;inset:0;background:radial-gradient(720px 420px at 82% 18%,rgba(242,64,60,.16),transparent 65%),radial-gradient(560px 380px at 8% 88%,rgba(242,64,60,.07),transparent 60%);pointer-events:none}
 .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;position:relative;width:100%}
 .hero-grid>*{min-width:0}
@@ -335,6 +393,114 @@ section[id]{scroll-margin-top:84px}
 .sponsor-card b{display:block;font-size:18px}
 .sponsor-card span{color:var(--muted);display:block;margin-top:6px;line-height:1.7}
 .sponsor-cta{display:inline-block;margin-top:16px;font-weight:800;color:#f5c542}
+
+/* ===== old-TV / legacy-browser compat (2027-01-01) =====
+   Samsung Tizen (Chromium 47-76), LG webOS and other old TV
+   browsers lack CSS var()/clamp()/grid/flex-gap/logical
+   properties: every var() declaration was dropped there, so the
+   page rendered white/broken. Concrete dark colors below apply
+   to ALL browsers (same palette as the variables, so modern
+   rendering is unchanged); layout fallbacks are scoped to the
+   html.legacy / html.no-grid classes the head script sets when
+   the engine lacks clamp()/var()/grid. TV UAs are redirected to
+   /tv/ anyway — this is for ?noredirect and undetected TVs. */
+html{background:#0b0b0d}
+body{background:#0b0b0d;color:#f5f5f4}
+nav{border-bottom:1px solid #2b2b33}
+.nav-links a{color:#b6b6c0}.nav-links a::after{background:#f2403c}
+.nav-links a:hover{color:#f5f5f4}
+.lang-btn{background:#1b1b1f;color:#f5f5f4;border:1px solid #2b2b33}
+.lang-btn:hover,.lang-switch.open .lang-btn{border-color:#f2403c}
+.lang-btn .chev{color:#b6b6c0}
+.lang-menu{background:#141417;border:1px solid #2b2b33}
+.lang-menu a{color:#b6b6c0}
+.lang-menu a:hover,.lang-menu a:focus{background:#1b1b1f;color:#f5f5f4}
+.lang-menu a[aria-current]{color:#f2403c}
+.nav-cta{background:#d92b26;color:#fff}.nav-cta:hover{background:#b91f1c}
+.eyebrow{color:#b6b6c0;border:1px solid #2b2b33}.eyebrow i{background:#f2403c}
+h1 .red,.closing h2 .red{color:#f2403c}
+.lede,.hero-note,.sec-head p,.card p,.step p,.device p,.faq p,.closing p{color:#b6b6c0}
+.btn-red{background:#d92b26;color:#fff}.btn-red:hover{background:#b91f1c}
+.btn-ghost{background:#1b1b1f;color:#f5f5f4;border-color:#2b2b33}
+.btn-ghost:hover{border-color:#f2403c}
+.phone{background:#141417;border:1px solid #2b2b33}
+.chip{color:#b6b6c0;border:1px solid #2b2b33}
+.player .play,.live{background:#d92b26}
+.tools span{border:1px solid #2b2b33;color:#b6b6c0}
+.search{border:1px solid #2b2b33;color:#b6b6c0}
+.row{background:#1b1b1f;border:1px solid #2b2b33}
+.row .thumb{color:#f2403c}.row small{color:#b6b6c0}
+.row .badge{color:#b6b6c0;border:1px solid #2b2b33}
+.stats{border:1px solid #2b2b33;border-radius:18px}
+.stat{background:#141417}.stat b{color:#f2403c}.stat span{color:#b6b6c0}
+.band{background:#141417;border-top:1px solid #2b2b33;border-bottom:1px solid #2b2b33}
+.card{background:#141417;border:1px solid #2b2b33;border-radius:18px}
+.band .card{background:#1b1b1f}
+.card .ic,.device .ic{color:#f2403c}
+.step{border-top:2px solid #2b2b33}.step::before{color:#f2403c}
+.device{background:#141417;border:1px solid #2b2b33;border-radius:18px}
+.device:hover{border-color:#f2403c}.device .go{color:#f2403c}
+.faq details{border:1px solid #2b2b33;background:#141417}
+.faq summary::after,.donate summary::after{color:#f2403c}
+footer{border-top:1px solid #2b2b33;color:#b6b6c0}
+.foot a{color:#b6b6c0}.foot a:hover{color:#f5f5f4}
+.ticker{border-top:1px solid #2b2b33;border-bottom:1px solid #2b2b33;background:#141417}
+.ticker .logo{border:1px solid #2b2b33}
+.donate .box{border:1px solid #2b2b33;background:#141417}
+.donate .lead,.donate .note,.drow .who span,.drow code{color:#b6b6c0}
+.donate details,.drow{border-top:1px solid #2b2b33}
+.dcopy{border:1px solid #2b2b33;color:#f5f5f4}
+.sponsors .box{background:#141417}
+.sponsor-card{border:1px solid #2b2b33}.sponsor-card span{color:#b6b6c0}
+.skip{background:#d92b26}
+/* TV-version banner (?noredirect on a TV browser) */
+.tv-banner{position:relative;z-index:60;background:#1b1b1f;border-bottom:2px solid #f2403c;color:#f5f5f4;text-align:center;padding:88px 20px 20px;font-size:20px;font-weight:700}
+.tv-banner a{display:inline-block;margin:8px 12px 0;background:#d92b26;color:#fff;text-decoration:none;font-weight:800;padding:14px 30px;border-radius:999px}
+.tv-banner a:focus{outline:3px solid #f5f5f4;outline-offset:3px}
+/* legacy layout: no clamp()/svh/inset/logical/flex-gap */
+html.legacy body{font-family:Tahoma,Arial,sans-serif}
+html.legacy nav{top:0;left:0;right:0}
+html.legacy .hero{min-height:0;overflow:hidden}
+html.legacy .hero::after{display:none}
+html.legacy h1{font-size:52px}
+html.legacy .lede{font-size:18px}
+html.legacy .sec-head h2{font-size:38px}
+html.legacy .stat b{font-size:40px}
+html.legacy .donate h2,html.legacy .sponsors h2{font-size:32px}
+html.legacy .closing h2{font-size:52px}
+html.legacy .player{height:210px}
+html.legacy [data-enter]>*{opacity:1;transform:none;animation:none}
+html.legacy .ticker-track{animation:none}
+html.legacy a:focus,html.legacy button:focus,html.legacy summary:focus{outline:3px solid #f2403c;outline-offset:3px}
+html.legacy .nav-in>*,html.legacy .brand>*,html.legacy .actions>*,
+html.legacy .tools>*,html.legacy .foot>*,html.legacy .drow>*{margin-left:6px;margin-right:6px}
+html.legacy .nav-links a{margin-left:11px;margin-right:11px}
+html.legacy .card,html.legacy .step,html.legacy .device,
+html.legacy .row,html.legacy .sponsor-card{margin-bottom:16px}
+html[dir=rtl].legacy .lang-switch,html[dir=rtl].legacy .foot .sp,
+html[dir=rtl].legacy .device .go,html[dir=rtl].legacy .row .badge,
+html[dir=rtl].legacy .lang-menu a svg{margin-right:auto}
+html[dir=ltr].legacy .lang-switch,html[dir=ltr].legacy .foot .sp,
+html[dir=ltr].legacy .device .go,html[dir=ltr].legacy .row .badge,
+html[dir=ltr].legacy .lang-menu a svg{margin-left:auto}
+html[dir=rtl].legacy .lang-menu{left:0}
+html[dir=ltr].legacy .lang-menu{right:0}
+html[dir=rtl].legacy .skip{right:16px}
+html[dir=ltr].legacy .skip{left:16px}
+html[dir=rtl].legacy .live{right:12px}
+html[dir=ltr].legacy .live{left:12px}
+html[dir=rtl].legacy .q{left:12px}
+html[dir=ltr].legacy .q{right:12px}
+html[dir=rtl].legacy .nav-links a::after{right:0}
+html[dir=ltr].legacy .nav-links a::after{left:0}
+html[dir=rtl].legacy .stat+.stat{border-right:1px solid #2b2b33}
+html[dir=ltr].legacy .stat+.stat{border-left:1px solid #2b2b33}
+/* no CSS grid (Tizen <=2018 / webOS <=4): stack the grids */
+html.no-grid .hero-grid,html.no-grid .cards,html.no-grid .steps,
+html.no-grid .devices,html.no-grid .rows,html.no-grid .sponsor-grid{display:block}
+html.no-grid .phone{margin-top:44px}
+html.no-grid .stats{display:block}
+html.no-grid .stat{display:inline-block;width:18%;vertical-align:top}
 </style>
 </head>
 <body>
@@ -524,7 +690,7 @@ io.observe(document.querySelector('.stats'));})();
 </script>
 
 <script>
-(function(){document.querySelectorAll('.dcopy').forEach(function(b){
+(function(){[].slice.call(document.querySelectorAll('.dcopy')).forEach(function(b){
  b.addEventListener('click',function(){
   var v=b.getAttribute('data-copy'),done=b.getAttribute('data-done'),orig=b.textContent;
   function ok(){b.textContent=done;setTimeout(function(){b.textContent=orig},1800)}

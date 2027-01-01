@@ -572,13 +572,24 @@ function setBtnName(btn, text) {
 // existing watchdog/fail state still lands the user on
 // «منبع دیگه» instead of a frozen screen.
 let IS_WEBOS = false;
+let IS_TIZEN = false;
 try {
-  IS_WEBOS = /Web0S|webOS|NetCast|LG Browser|LGE/i.test(
-    (typeof navigator !== 'undefined' && navigator.userAgent) || '');
-} catch (e) { IS_WEBOS = false; }
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  IS_WEBOS = /Web0S|webOS|NetCast|LG Browser|LGE/i.test(ua);
+  // Samsung TVs identify as SMART-TV / Tizen (never a Samsung
+  // phone, whose UA has SamsungBrowser but neither token).
+  IS_TIZEN = /SMART-TV|Tizen/i.test(ua);
+} catch (e) { IS_WEBOS = false; IS_TIZEN = false; }
 let NATIVE_HLS = false;
 try { NATIVE_HLS = !!video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) { NATIVE_HLS = false; }
-if (IS_WEBOS) NATIVE_HLS = true;
+// Samsung Tizen is the same story as webOS (2027-01-01 report):
+// the TV media pipeline plays HLS natively even when the old
+// browser's canPlayType answers '' — trusting it would send every
+// channel down the hls.js path (which old Tizen Chromium may not
+// even parse) and hide every no-CORS channel. Force native; the
+// watchdog/fail state still lands the user on «منبع دیگه» if a
+// stream truly cannot play.
+if (IS_WEBOS || IS_TIZEN) NATIVE_HLS = true;
 
 // hls.js is loaded LAZILY, only on TVs that actually need it
 // (no native HLS). The bundle uses syntax old webOS Chromium
@@ -996,7 +1007,7 @@ function onKey(e) {
     else if (kc === 8) k = 'BrowserBack';
     else if (kc >= 49 && kc <= 57) k = String(kc - 48);
   }
-  if (k === 'GoBack') k = 'BrowserBack';
+  if (k === 'GoBack' || k === 'XF86Back') k = 'BrowserBack';
   if (!k) return;
   // Dedup across event types only: keydown and keypress can both
   // fire for one remote press. Ignore a keypress for the same key

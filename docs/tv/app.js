@@ -551,10 +551,14 @@ function setBtnName(btn, text) {
   btn.setAttribute('title', text);
 }
 var IS_WEBOS = false;
+var IS_TIZEN = false;
 try {
-  IS_WEBOS = /Web0S|webOS|NetCast|LG Browser|LGE/i.test(typeof navigator !== 'undefined' && navigator.userAgent || '');
+  var ua = typeof navigator !== 'undefined' && navigator.userAgent || '';
+  IS_WEBOS = /Web0S|webOS|NetCast|LG Browser|LGE/i.test(ua);
+  IS_TIZEN = /SMART-TV|Tizen/i.test(ua);
 } catch (e) {
   IS_WEBOS = false;
+  IS_TIZEN = false;
 }
 var NATIVE_HLS = false;
 try {
@@ -562,7 +566,7 @@ try {
 } catch (e) {
   NATIVE_HLS = false;
 }
-if (IS_WEBOS) NATIVE_HLS = true;
+if (IS_WEBOS || IS_TIZEN) NATIVE_HLS = true;
 var hlsJsPromise = null;
 function loadHlsJs() {
   if (typeof window !== 'undefined' && window.Hls) return Promise.resolve(true);
@@ -886,7 +890,7 @@ function onKey(e) {
   if ((!k || k === 'Unidentified') && kc) {
     if (kc === 13) k = 'Enter';else if (kc === 37) k = 'ArrowLeft';else if (kc === 38) k = 'ArrowUp';else if (kc === 39) k = 'ArrowRight';else if (kc === 40) k = 'ArrowDown';else if (kc === 27) k = 'Escape';else if (kc === 8) k = 'BrowserBack';else if (kc >= 49 && kc <= 57) k = String(kc - 48);
   }
-  if (k === 'GoBack') k = 'BrowserBack';
+  if (k === 'GoBack' || k === 'XF86Back') k = 'BrowserBack';
   if (!k) return;
   var now = Date.now();
   var type = e && e.type || '';

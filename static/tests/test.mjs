@@ -1792,5 +1792,122 @@ check('STATS_QUERIES.totalUsers: distinct sessions',
     regen === tvEngine);
 }
 
+
+// --- 2027-01-01: Samsung TV landing redirect + legacy compat ---
+{
+  const LANDINGS = [
+    ['index.html', 'fa', 'tv/'],
+    ['en/index.html', 'en', '../tv/'],
+    ['ar/index.html', 'ar', '../tv/'],
+    ['zh/index.html', 'zh', '../tv/'],
+    ['ru/index.html', 'ru', '../tv/'],
+  ];
+  const SAMSUNG_TV = 'Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/4.0 Chrome/76.0.3809.146 TV Safari/537.36';
+  const LG_TV = 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/68.0.3440.106 Safari/537.36 WebAppManager';
+  const ANDROID_TV = 'Mozilla/5.0 (Linux; Android TV 11; BRAVIA 4K) AppleWebKit/537.36 Chrome/90.0.4430.91 Safari/537.36';
+  const SAMSUNG_PHONE = 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/20.0 Chrome/106.0.5249.126 Mobile Safari/537.36';
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+  function runHeadScript(src, ua, search, savedLang, supportsAll) {
+    const m = /<script>\n\/\* TV browsers[\s\S]*?<\/script>/.exec(src);
+    if (!m) return null;
+    const code = m[0].replace(/^<script>/, '').replace(/<\/script>$/, '');
+    const out = { replaced: null, classes: '', banner: null, store: {} };
+    if (savedLang) out.store.msat_lang = savedLang;
+    let domReady = null;
+    const document = {
+      documentElement: { className: '' },
+      body: { firstChild: null, insertBefore(el) { out.banner = el; } },
+      addEventListener(ev, fn) { if (ev === 'DOMContentLoaded') domReady = fn; },
+      getElementById() { return null; },
+      createElement() {
+        return { children: [], appendChild(c) { this.children.push(c); },
+                 focus() { this.focused = true; } };
+      },
+    };
+    const window = {
+      location: { search: search || '',
+                  replace(u) { out.replaced = u; } },
+      localStorage: {
+        getItem(k) { return k in out.store ? out.store[k] : null; },
+        setItem(k, v) { out.store[k] = v; },
+      },
+      CSS: { supports: () => !!supportsAll },
+    };
+    new Function('navigator', 'window', 'document', code)(
+      { userAgent: ua }, window, document);
+    out.classes = document.documentElement.className;
+    if (domReady) domReady();
+    return out;
+  }
+
+  const styles = [];
+  for (const [rel, lang, href] of LANDINGS) {
+    const src = readFileSync(join(ROOT, 'docs', rel), 'utf-8');
+    styles.push(/<style>([\s\S]*?)<\/style>/.exec(src)[1]);
+    check('tv-redirect ' + lang + ': head script before style/title render',
+      src.indexOf('tv-browser') > -1
+      && src.indexOf('tv-browser') < src.indexOf('<style>')
+      && src.indexOf('tv-browser') < src.indexOf('<title>'));
+    const samsung = runHeadScript(src, SAMSUNG_TV, '', null, true);
+    check('tv-redirect ' + lang + ': Samsung Tizen -> ' + href + ' + lang seeded',
+      samsung && samsung.replaced === href
+      && samsung.store.msat_lang === lang
+      && samsung.classes.includes('tv-browser'));
+    const phone = runHeadScript(src, SAMSUNG_PHONE, '', null, true);
+    const iphone = runHeadScript(src, IPHONE, '', null, true);
+    check('tv-redirect ' + lang + ': Samsung phone / iPhone NOT redirected',
+      phone && phone.replaced === null && !phone.classes.includes('tv-browser')
+      && iphone && iphone.replaced === null);
+    const escape = runHeadScript(src, SAMSUNG_TV, '?noredirect', null, true);
+    check('tv-redirect ' + lang + ': ?noredirect stays + focused TV banner',
+      escape && escape.replaced === null && !!escape.banner
+      && escape.banner.children.length === 2
+      && escape.banner.children[1].href === href
+      && escape.banner.children[1].focused === true);
+    const legacy = runHeadScript(src, IPHONE, '', null, false);
+    check('tv-compat ' + lang + ': legacy/no-grid classes on old engine',
+      legacy && legacy.classes.includes('legacy')
+      && legacy.classes.includes('no-grid'));
+  }
+  check('tv-compat: style block identical on all 5 landings',
+    styles.every((s) => s === styles[0]));
+  check('tv-compat: concrete dark colors + banner + grid fallback CSS',
+    styles[0].includes('body{background:#0b0b0d;color:#f5f5f4}')
+    && styles[0].includes('.tv-banner{')
+    && styles[0].includes('html.no-grid .hero-grid')
+    && styles[0].includes('html.legacy h1{font-size:52px}')
+    && styles[0].includes('.hero{min-height:100vh;min-height:100svh;'));
+
+  const faSrc = readFileSync(join(ROOT, 'docs', 'fa', 'index.html'), 'utf-8');
+  const lg = runHeadScript(
+    readFileSync(join(ROOT, 'docs', 'en', 'index.html'), 'utf-8'),
+    LG_TV, '?utm=x', 'ru', true);
+  check('tv-redirect en: LG webOS -> ../tv/ keeping query, saved lang kept',
+    lg && lg.replaced === '../tv/?utm=x' && lg.store.msat_lang === 'ru');
+  const atv = runHeadScript(
+    readFileSync(join(ROOT, 'docs', 'ar', 'index.html'), 'utf-8'),
+    ANDROID_TV, '', null, true);
+  check('tv-redirect ar: Android TV/BRAVIA -> ../tv/',
+    atv && atv.replaced === '../tv/' && atv.store.msat_lang === 'ar');
+  check('tv-redirect fa stub: TV -> ../tv/, noredirect preserved',
+    faSrc.includes("window.location.replace('../tv/' + search)")
+    && faSrc.includes("window.location.replace('../' + search)")
+    && faSrc.includes('noredirect'));
+
+  const tvSrc3 = readFileSync(join(STATIC, 'tv', 'app.js'), 'utf-8');
+  const tvHtml3 = readFileSync(join(STATIC, 'tv', 'index.html'), 'utf-8');
+  check('tizen: UA detected + native HLS forced like webOS',
+    tvSrc3.includes('IS_TIZEN') && tvSrc3.includes('/SMART-TV|Tizen/i')
+    && tvSrc3.includes('if (IS_WEBOS || IS_TIZEN) NATIVE_HLS = true;'));
+  check('tizen: Back 10009 + XF86Back + arrows/Enter mapped',
+    tvSrc3.includes('kc === 10009') && tvSrc3.includes("'XF86Back'")
+    && tvSrc3.includes('kc === 37') && tvSrc3.includes('kc === 13'));
+  check('tizen: tv assets cache-busted to v65',
+    (tvHtml3.match(/\?v=65/g) || []).length === 5
+    && !tvHtml3.includes('?v=64'));
+}
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
