@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const source = fs.readFileSync(__dirname + '/../static/chromecast.js', 'utf8');
 
-function setup({ native = false, fail = false, cancel = false } = {}) {
+function setup({ native = false, fail = false, cancel = false, noDevices = false } = {}) {
   const buttons = () => ({ hidden: true, handlers: {}, classList: { toggle() {} },
     setAttribute() {}, addEventListener(k, f) { this.handlers[k] = f; } });
   const castBtn = buttons(), castStopBtn = buttons();
@@ -15,7 +15,7 @@ function setup({ native = false, fail = false, cancel = false } = {}) {
     async loadMedia(r) { calls.loads.push(r); if (fail) throw new Error('failed'); },
     endSession(stop) { calls.stopped = stop; connected = null; listeners.session({ sessionState: 'ended' }); } };
   const context = { setOptions(o) { calls.options = o; },
-    addEventListener(k, f) { listeners[k] = f; }, getCastState: () => 'available',
+    addEventListener(k, f) { listeners[k] = f; }, getCastState: () => noDevices ? 'none' : 'available',
     getCurrentSession: () => connected,
     async requestSession() { if (cancel) throw { code: 'cancel' }; connected = target; } };
   const sandbox = { URL, window: { isSecureContext: true },
@@ -71,4 +71,9 @@ test('selected HLS variant is used, proxy and blob URLs are excluded', async () 
 test('embed channels hide the button', () => {
   const x = setup(); x.sandbox.currentChannel.embed = 'https://tv.test/player';
   x.sandbox.updateCastBtn(); assert.equal(x.castBtn.hidden, true);
+});
+
+test("Cast stays visible when no receiver is detected", () => {
+  const x = setup({ noDevices: true });
+  assert.equal(x.castBtn.hidden, false);
 });

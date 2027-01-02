@@ -9,8 +9,7 @@
 
   function session() { return context && context.getCurrentSession(); }
   function refresh() {
-    const available = context && context.getCastState() !== cast.framework.CastState.NO_DEVICES_AVAILABLE;
-    castBtn.hidden = !available || !currentChannel || !!channelEmbedUrl(currentChannel);
+    castBtn.hidden = !context || !currentChannel || !!channelEmbedUrl(currentChannel);
     castBtn.classList.toggle('active', !!session());
     castBtn.setAttribute('aria-pressed', String(!!session()));
     if (castStopBtn) {
@@ -69,7 +68,10 @@
       renderSession();
     } catch (error) {
       const code = error && (error.code || error);
-      if (code !== chrome.cast.ErrorCode.CANCEL) setStatus(S('castFail'), true);
+      if (code !== chrome.cast.ErrorCode.CANCEL) {
+        const noDevices = context.getCastState() === cast.framework.CastState.NO_DEVICES_AVAILABLE;
+        setStatus(S(noDevices ? 'castNone' : 'castFail'), true);
+      }
     } finally { busy = false; refresh(); }
   });
 
