@@ -3,7 +3,7 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'mahvareh-v64-fullscreen-tv-subtitles';
+const CACHE = 'mahvareh-v65-chromecast';
 // NOTE: subtitle workers/models are deliberately NOT precached —
 // live subtitles load lazily on CC tap or the settings preload
 // button only. Tiny-engine models live in OPFS
@@ -13,16 +13,17 @@ const CACHE = 'mahvareh-v64-fullscreen-tv-subtitles';
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=64',
-  './data.js?v=64',
+  './app.js?v=65',
+  './chromecast.js?v=65',
+  './data.js?v=65',
   './quality.json',
-  './styles.css?v=64',
+  './styles.css?v=65',
   './fonts/vazirmatn-vf.woff2',
   './fonts/vazirmatn-regular.woff2',
   './fonts/vazirmatn-bold.woff2',
   './hls.min.js',
-  './mp4-muxer.js?v=64',
-  './rec-mp4.js?v=64',
+  './mp4-muxer.js?v=65',
+  './rec-mp4.js?v=65',
   './telegram-web-app.js',
   './manifest.webmanifest',
   './icon-192.png',
@@ -80,3 +81,4 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
